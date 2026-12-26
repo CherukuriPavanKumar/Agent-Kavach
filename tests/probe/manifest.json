@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Kavach early tests",
+  "version": "1.0",
+  "description": "Checks two facts about Chrome that Kavach's design depends on. Remove it afterwards.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "worker.js" },
+  "options_page": "probe.html"
+}

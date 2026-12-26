@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kavach early tests</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
+      button { font: inherit; padding: 0.4rem 0.8rem; }
+      output { display: block; margin: 0.5rem 0 2rem; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <h1>Kavach early tests</h1>
+
+    <h2>1. Connection</h2>
+    <p>First run <code>node tests/probe/server.ts</code> in a terminal.</p>
+    <button id="connect">Check connection</button>
+    <output id="connect-result">Not checked yet</output>
+
+    <h2>2. Storage</h2>
+    <p>Takes 45 seconds, so that Chrome stops the idle worker by itself.</p>
+    <button id="storage">Check storage</button>
+    <output id="storage-result">Not checked yet</output>
+
+    <script src="probe.js"></script>
+  </body>
+</html>

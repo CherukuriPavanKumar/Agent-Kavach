@@ -1,0 +1,30 @@
+{
+  "name": "agent-kavach",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test \"shared/**/*.test.ts\" \"server/**/*.test.ts\" \"extension/**/*.test.ts\"",
+    "build": "node scripts/build-extension.ts",
+    "e2e": "playwright test",
+    "pair": "node server/pair.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@playwright/test": "^1.66.1",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

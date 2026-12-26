@@ -78,7 +78,7 @@ Logic tests sit beside the code as `*.test.ts`. Browser tests are `tests/e2e/*.s
 **Interfaces:**
 - Produces: `launchWithExtension(dir: string): Promise<{ context: BrowserContext; extensionId: string; close(): Promise<void> }>` and `stopWorker(context: BrowserContext, extensionId: string): Promise<void>` in `tests/e2e/browser.ts`.
 
-- [ ] **Step 1: Create the project files**
+- [x] **Step 1: Create the project files**
 
   - `package.json`: `"type": "module"`, `"private": true`, `"engines": { "node": ">=26" }`, and these scripts:
 
@@ -95,12 +95,12 @@ Logic tests sit beside the code as `*.test.ts`. Browser tests are `tests/e2e/*.s
   - `playwright.config.ts`: `testDir: "tests/e2e"`, `workers: 1`.
   - `CLAUDE.md`, under 40 lines: what Kavach is in two sentences, links to the spec and this plan, the Global Constraints above as rules, and the script table.
 
-- [ ] **Step 2: Install**
+- [x] **Step 2: Install**
 
   Run: `npm install @modelcontextprotocol/server zod ws && npm install -D typescript esbuild @playwright/test @modelcontextprotocol/client @types/node @types/chrome @types/ws && npx playwright install chromium`
   Expected: finishes without errors; `package.json` lists exactly the ten packages allowed above.
 
-- [ ] **Step 3: Write the failing test**
+- [x] **Step 3: Write the failing test**
 
 ```ts
 test("session storage survives a worker stop", async () => {
@@ -117,12 +117,12 @@ test("worker can open a WebSocket to 127.0.0.1", async () => {
 ```
   `probe(message)` opens `probe.html` and sends the message with `chrome.runtime.sendMessage`.
 
-- [ ] **Step 4: Run it to see it fail**
+- [x] **Step 4: Run it to see it fail**
 
   Run: `npx playwright test probe`
   Expected: FAIL, because the probe extension doesn't exist.
 
-- [ ] **Step 5: Build the probe**
+- [x] **Step 5: Build the probe**
 
   - `manifest.json`: Manifest V3, `minimum_chrome_version` `"116"`, permission `storage`, host permissions `http://*/*` and `https://*/*` (the same as the real extension).
   - `worker.js`: plain JavaScript. `run` is a random ID made when the worker starts. Handles the three messages above.
@@ -131,7 +131,7 @@ test("worker can open a WebSocket to 127.0.0.1", async () => {
   - `launchWithExtension`: `chromium.launchPersistentContext("", { channel: "chromium", args: [...] })` with `--disable-extensions-except` and `--load-extension`.
   - `stopWorker`: opens an extension page, then `context.newCDPSession(page)`, `ServiceWorker.enable`, `ServiceWorker.stopAllWorkers`. If the `run` check shows the worker wasn't stopped, use `Target.closeTarget` on the worker's target instead.
 
-- [ ] **Step 6: Run the test**
+- [x] **Step 6: Run the test**
 
   Run: `npx playwright test probe`
   Expected: 2 passed.
@@ -141,7 +141,7 @@ test("worker can open a WebSocket to 127.0.0.1", async () => {
   Run `node tests/probe/server.ts`. In `chrome://extensions`, turn on Developer mode, load `tests/probe` unpacked, open `probe.html`, and press both buttons.
   Expected: "Connected: pong" and "Value kept, worker restarted". Remove the probe extension afterwards.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add package.json package-lock.json tsconfig.json .gitignore CLAUDE.md playwright.config.ts tests docs
