@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { APPROVAL_MS } from "./config.ts";
-import { linkMessageSchema, toolRequestSchema, toolResultSchema } from "./messages.ts";
+import { linkMessageSchema, parseLinkMessage, toolRequestSchema, toolResultSchema } from "./messages.ts";
 import { refusalTexts, refuse, type RefusalCode } from "./refusals.ts";
 
 const accepts = (request: unknown) => toolRequestSchema.safeParse(request).success;
@@ -80,4 +80,9 @@ test("messages between server and extension are checked all the way down", () =>
 
 test("an approval plus a click fits inside two minutes", () => {
   assert.ok(APPROVAL_MS + 5_000 < 120_000); // Claude Code moves longer calls to the background
+});
+
+test("a damaged message is refused without an error", () => {
+  assert.deepEqual(parseLinkMessage('{"t":"keepalive"}'), { t: "keepalive" });
+  for (const bad of ["", "not json", "null", '{"t":"unlock"}']) assert.equal(parseLinkMessage(bad), null, bad);
 });

@@ -41,10 +41,12 @@ shared/     config.ts      fixed values above, port, extension ID
             handshake.ts   pairing key and proofs (Web Crypto; runs in Node and Chrome)
 server/     main.ts        starts the MCP server
             tools.ts       the four tools
+            listen.ts      opens the port and checks who connects
             link.ts        WebSocket side facing the extension
             key-file.ts    reads and writes the pairing key
             pair.ts        the pair command
-extension/  manifest.json
+extension/  manifest.json, globals.d.ts (values set by the build)
+            panel-messages.ts  what the panel and the worker say to each other
   worker/   main.ts        connects the pieces to Chrome events
             store.ts       Store type, plus the two Chrome-backed stores
             link.ts        WebSocket side facing the server
@@ -303,17 +305,17 @@ startKavach(): Promise<{ context, extensionId, home: string, port: number, openP
                          pair(): Promise<void>, stopWorker(): Promise<void>, close(): Promise<void> }>
 ```
 
-- [ ] **Step 1: Give the extension a fixed ID**
+- [x] **Step 1: Give the extension a fixed ID**
 
   In the scratchpad, make an RSA-2048 key with `openssl`. Put the base64 DER *public* key in the manifest's `key`. The ID is the first 16 bytes of its SHA-256, with each hex digit mapped `0-f` → `a-p`; put it in `EXTENSION_ID`. Delete the private key: it isn't needed.
 
-- [ ] **Step 2: Write the manifest and build script**
+- [x] **Step 2: Write the manifest and build script**
 
   - Manifest V3, `minimum_chrome_version` `"116"`, permissions `storage`, `scripting`, `sidePanel`, `alarms`; host permissions `http://*/*`, `https://*/*`; module service worker. No `content_scripts` and no `web_accessible_resources`, so no Kavach code runs in other tabs and no page can embed a Kavach window.
   - The build bundles worker, content script, panel and approval window to `dist/extension`, and copies the HTML, CSS and manifest. `buildExtension({ out, port, approvalMs })` lets tests use another port and a 3-second approval.
   - Clicking the toolbar icon opens the panel (`sidePanel.setPanelBehavior`).
 
-- [ ] **Step 3: Write the failing tests**
+- [x] **Step 3: Write the failing tests**
 
   `server/link.test.ts`, using a real `ws` client:
 
@@ -334,16 +336,16 @@ startKavach(): Promise<{ context, extensionId, home: string, port: number, openP
 | `a wrong code does not pair` | No key file is written; the panel still shows "Not paired" |
 | `reconnects after a worker stop` | After `stopWorker()`, `send(...)` gives `locked` within 35 s, with no new pairing |
 
-- [ ] **Step 4: Run them.** `npm test && npm run e2e` → the new tests FAIL.
+- [x] **Step 4: Run them.** `npm test && npm run e2e` → the new tests FAIL.
 
-- [ ] **Step 5: Implement the server side**
+- [x] **Step 5: Implement the server side**
 
   - Order of messages: `hello` → `proof` → `welcome` → requests. Any other order closes the socket.
   - Accept only origin `chrome-extension://<EXTENSION_ID>`. A new proven connection replaces the old one.
   - `send` waits up to 35 s for a connection, then `not_connected`. It waits up to 110 s for a result, then `interrupted`. If the port is taken, every call tries again, so Kavach recovers when the other session ends.
   - `pair.ts`: asks for the code, listens on the same port, and runs the same three messages using `keyFromCode` for the key. Writes the key only after the extension's proof is checked. Prints "Paired." or a plain reason for failing.
 
-- [ ] **Step 6: Implement the extension side**
+- [x] **Step 6: Implement the extension side**
 
   - Tries to connect when the worker starts, when the panel opens, and on a 30-second alarm. Sends `keepalive` every 20 s while connected.
   - While a pairing code is showing, tries every 2 s. The code dies after 2 minutes or one success. The key is saved in `localStore` only after the server's proof is checked.
@@ -351,8 +353,8 @@ startKavach(): Promise<{ context, extensionId, home: string, port: number, openP
   - Panel: connection status in words, and a "Pair" button that shows the code with the instruction to run `npm run pair` in your own terminal.
   - The worker accepts panel messages only when `sender.origin` is the extension's own origin, never from a content script.
 
-- [ ] **Step 7: Run everything.** `npm run check && npm test && npm run e2e` → PASS.
-- [ ] **Step 8: Commit.** `git add server extension scripts shared tests && git commit -m "Pair and connect the server and the extension"`
+- [x] **Step 7: Run everything.** `npm run check && npm test && npm run e2e` → PASS.
+- [x] **Step 8: Commit.** `git add server extension scripts shared tests && git commit -m "Pair and connect the server and the extension"`
 
 ---
 

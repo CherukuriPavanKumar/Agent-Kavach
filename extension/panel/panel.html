@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kavach</title>
+    <link rel="stylesheet" href="panel.css" />
+    <script type="module" src="panel.js"></script>
+  </head>
+  <body>
+    <h1>Kavach</h1>
+    <p id="status" role="status">Checking…</p>
+    <button id="pair" type="button">Pair</button>
+    <section id="pairing" hidden>
+      <p>In your own terminal, in the Kavach folder, run:</p>
+      <pre>npm run pair</pre>
+      <p>Then type this code there. It works once, for two minutes.</p>
+      <output id="code"></output>
+    </section>
+  </body>
+</html>

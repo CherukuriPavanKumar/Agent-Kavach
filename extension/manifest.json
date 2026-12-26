@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Agent Kavach",
+  "version": "0.1.0",
+  "description": "A privacy layer between an AI agent and your browser.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAj4mMcM69x/GVoHAI5gdWtTz52a0hgS7gbyPGjIyByw8jYHupdf16EcNKhO1dT3yfiBJ9rkGiEfpZxFTWvF74gwhMcpvC4p5wYDHbydeJkcSx/dFsSMl4rfut64F5K/Gm74OjPcUa0SqzeSC0rIU33jO3o8k/PlF3CTZaoPUSJOlGUaV/8rS0AKkfFS+UgHfIMoHdFjY6gA8yvdCZoafp1brp6at/cdSWbB7ygEjzKhEK6kgDwwFHcE4chX6GvOJudqwBUE5c232W5JWFpDOERT3ZjBnL9dRCEZycf0CrfeMKZyBOYiRgIdktPpShGswpwFycqaM+lZrXiCs/3VCyHQIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "scripting", "sidePanel", "alarms"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "worker/main.js", "type": "module" },
+  "action": { "default_title": "Open Kavach" },
+  "side_panel": { "default_path": "panel/panel.html" }
+}

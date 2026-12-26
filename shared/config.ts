@@ -23,3 +23,6 @@ export const KDF_ROUNDS = 600_000;
 
 /** Longest part of a page sent at once. Claude Code saves results over 50,000 characters to disk. */
 export const PART_CHARS = 30_000;
+
+/** Chrome makes this ID from the public "key" in the manifest, so it is the same on every computer. */
+export const EXTENSION_ID = "nebabfhknabppbieokkimajlladfjmho";

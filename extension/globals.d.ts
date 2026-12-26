@@ -1,0 +1,3 @@
+// Values that scripts/build-extension.ts writes into the code, so that tests can use others.
+declare const KAVACH_PORT: number;
+declare const KAVACH_APPROVAL_MS: number;

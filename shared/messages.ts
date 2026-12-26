@@ -5,6 +5,9 @@
 import * as z from "zod";
 import { refusalTexts, type RefusalCode } from "./refusals.ts";
 
+// zod normally builds faster checks with "new Function", which Chrome forbids in extensions.
+z.config({ jitless: true });
+
 // ---- What the agent can ask for ----
 
 const itemId = z.int().positive();
@@ -106,3 +109,12 @@ export const linkMessageSchema = z.discriminatedUnion("t", [
   z.strictObject({ t: z.literal("keepalive") }),
 ]);
 export type LinkMessage = z.infer<typeof linkMessageSchema>;
+
+/** Reads a message that has just arrived. Gives null if it isn't exactly one of the messages above. */
+export function parseLinkMessage(text: string): LinkMessage | null {
+  try {
+    return linkMessageSchema.parse(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}

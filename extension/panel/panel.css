@@ -1,0 +1,27 @@
+:root {
+  color-scheme: light dark;
+  font: 15px/1.5 system-ui, sans-serif;
+}
+
+body {
+  margin: 16px;
+}
+
+h1 {
+  font-size: 18px;
+}
+
+button {
+  font: inherit;
+  padding: 6px 16px;
+}
+
+pre,
+#code {
+  display: block;
+  padding: 10px;
+  border: 1px solid GrayText;
+  border-radius: 6px;
+  font: 15px/1.5 monospace;
+  user-select: all; /* one click selects all of it */
+}
