@@ -136,7 +136,7 @@ test("worker can open a WebSocket to 127.0.0.1", async () => {
   Run: `npx playwright test probe`
   Expected: 2 passed.
 
-- [ ] **Step 7: The user checks real Chrome 158**
+- [x] **Step 7: The user checks real Chrome 158**
 
   Run `node tests/probe/server.ts`. In `chrome://extensions`, turn on Developer mode, load `tests/probe` unpacked, open `probe.html`, and press both buttons.
   Expected: "Connected: pong" and "Value kept, worker restarted". Remove the probe extension afterwards.
@@ -222,7 +222,7 @@ type LinkMessage =
 - Produces, in `handshake.ts` (all values are base64url strings):
 
 ```ts
-newCode(): string                      // 16 random bytes as Crockford base32, grouped in fours
+newCode(): string                      // 26 random letters from Crockford's set (130 bits), grouped in fours
 newNonce(): string                     // 32 random bytes
 keyFromCode(code: string, serverNonce: string, extensionNonce: string): Promise<string>
 prove(key: string, role: "server" | "extension", serverNonce: string, extensionNonce: string): Promise<string>
@@ -232,7 +232,7 @@ checkProof(proof: string, key: string, role: "server" | "extension", serverNonce
 
 - Produces, in `config.ts`: `PORT = 47820`, `KEEPALIVE_MS`, `APPROVAL_MS`, `LOCK_AFTER_MS`, `PAIR_CODE_MS`, `KDF_ROUNDS`, `PART_CHARS = 30_000`, `EXTENSION_ID` (set in Task 3).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 test("the same code gives both sides the same key", async () => {
@@ -254,10 +254,10 @@ test("an approval plus a click fits inside two minutes", () => {
 });
 ```
 
-- [ ] **Step 2: Run them.** `npm test` → FAIL, modules not found.
-- [ ] **Step 3: Implement the four files.** Schemas use `z.strictObject`.
-- [ ] **Step 4: Run them.** `npm run check && npm test` → PASS.
-- [ ] **Step 5: Commit.** `git add shared && git commit -m "Add shared messages, refusals and handshake"`
+- [x] **Step 2: Run them.** `npm test` → FAIL, modules not found.
+- [x] **Step 3: Implement the four files.** Schemas use `z.strictObject`.
+- [x] **Step 4: Run them.** `npm run check && npm test` → PASS.
+- [x] **Step 5: Commit.** `git add shared && git commit -m "Add shared messages, refusals and handshake"`
 
 ---
 

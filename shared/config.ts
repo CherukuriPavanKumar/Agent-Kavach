@@ -1,0 +1,25 @@
+// Fixed values used by both the server and the extension.
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+
+/** The server listens here, on 127.0.0.1 only. */
+export const PORT = 47820;
+
+/** Chrome stops an idle worker after 30 seconds, so we speak more often than that. */
+export const KEEPALIVE_MS = 20 * SECOND;
+
+/** Claude Code moves a call to the background after 2 minutes, so an approval must end sooner. */
+export const APPROVAL_MS = 90 * SECOND;
+
+/** The vault locks after this long without agent activity. */
+export const LOCK_AFTER_MS = 30 * MINUTE;
+
+/** A pairing code works for this long. */
+export const PAIR_CODE_MS = 2 * MINUTE;
+
+/** PBKDF2 rounds for the vault passphrase, as OWASP currently recommends. */
+export const KDF_ROUNDS = 600_000;
+
+/** Longest part of a page sent at once. Claude Code saves results over 50,000 characters to disk. */
+export const PART_CHARS = 30_000;

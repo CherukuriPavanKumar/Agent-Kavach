@@ -1,0 +1,108 @@
+// Every message that crosses between the agent, the server and the extension.
+// Each schema checks real data when it arrives. The matching type is made from the schema,
+// so the two can't disagree. "strictObject" refuses any property that isn't listed.
+
+import * as z from "zod";
+import { refusalTexts, type RefusalCode } from "./refusals.ts";
+
+// ---- What the agent can ask for ----
+
+const itemId = z.int().positive();
+
+export const toolRequestSchema = z.discriminatedUnion("tool", [
+  z.strictObject({ tool: z.literal("open_page"), address: z.string() }),
+  z.strictObject({ tool: z.literal("read_page"), part: z.int().positive().optional() }),
+  z.strictObject({ tool: z.literal("click"), id: itemId }),
+  z.strictObject({
+    tool: z.literal("fill"),
+    fields: z
+      .array(z.strictObject({ id: itemId, value: z.union([z.string(), z.boolean()]) }))
+      .min(1)
+      .max(30),
+  }),
+]);
+export type ToolRequest = z.infer<typeof toolRequestSchema>;
+
+// ---- What a page looks like to the agent ----
+
+// Set only for items inside a frame from another site. Holds that site's address.
+const frame = z.string().optional();
+
+export const pageItemSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("text"), text: z.string(), frame }),
+  z.strictObject({ type: z.literal("image"), text: z.string(), frame }),
+  z.strictObject({
+    type: z.enum(["link", "button"]),
+    id: itemId,
+    label: z.string(),
+    disabled: z.literal(true).optional(),
+    frame,
+  }),
+  // A field says whether it is filled, never what it contains.
+  z.strictObject({
+    type: z.literal("field"),
+    id: itemId,
+    label: z.string(),
+    state: z.enum(["empty", "filled"]),
+    matchesTyped: z.boolean().optional(),
+    frame,
+  }),
+  // Also used for radio buttons.
+  z.strictObject({ type: z.literal("checkbox"), id: itemId, label: z.string(), checked: z.boolean(), frame }),
+  z.strictObject({
+    type: z.literal("choice"),
+    id: itemId,
+    label: z.string(),
+    selected: z.string(),
+    options: z.array(z.string()),
+    frame,
+  }),
+]);
+export type PageItem = z.infer<typeof pageItemSchema>;
+
+export const pageSchema = z.strictObject({
+  address: z.string(),
+  title: z.string(),
+  note: z.string(),
+  vault: z.array(z.string()), // names of logins allowed on this site
+  part: z.int().positive(),
+  parts: z.int().positive(),
+  items: z.array(pageItemSchema),
+});
+export type Page = z.infer<typeof pageSchema>;
+
+// ---- What the agent gets back ----
+
+const successSchema = z.discriminatedUnion("tool", [
+  z.strictObject({ ok: z.literal(true), tool: z.literal("open_page"), address: z.string() }),
+  z.strictObject({ ok: z.literal(true), tool: z.literal("read_page"), page: pageSchema }),
+  z.strictObject({ ok: z.literal(true), tool: z.literal("click"), changed: z.boolean() }),
+  z.strictObject({ ok: z.literal(true), tool: z.literal("fill"), filled: z.int().positive() }),
+]);
+
+const refusalSchema = z.strictObject({
+  ok: z.literal(false),
+  code: z.enum(Object.keys(refusalTexts) as RefusalCode[]),
+  message: z.string(),
+});
+
+export const toolResultSchema = z.discriminatedUnion("ok", [successSchema, refusalSchema]);
+export type ToolResult = z.infer<typeof toolResultSchema>;
+
+// ---- What the server and the extension say to each other ----
+
+const requestId = z.string();
+
+export const linkMessageSchema = z.discriminatedUnion("t", [
+  // Proving who they are, in this order. See handshake.ts.
+  z.strictObject({ t: z.literal("hello"), nonce: z.string() }), // from the server
+  z.strictObject({ t: z.literal("proof"), nonce: z.string(), proof: z.string() }), // from the extension
+  z.strictObject({ t: z.literal("welcome"), proof: z.string(), sessionId: z.string() }), // from the server
+
+  // Working together
+  z.strictObject({ t: z.literal("request"), requestId, request: toolRequestSchema }),
+  z.strictObject({ t: z.literal("result"), requestId, result: toolResultSchema }),
+  z.strictObject({ t: z.literal("cancel"), requestId }),
+  z.strictObject({ t: z.literal("keepalive") }),
+]);
+export type LinkMessage = z.infer<typeof linkMessageSchema>;

@@ -1,0 +1,42 @@
+// Every reason Kavach can refuse a request, with the exact words the agent receives.
+// The text is fixed so that a refusal can never carry anything from a web page.
+
+export const refusalTexts = {
+  // Connection
+  not_paired: `Kavach isn't paired with Chrome yet. Ask the user to run "npm run pair" in their own terminal.`,
+  not_connected: "Kavach's Chrome extension isn't connected. Ask the user to check that Chrome is open.",
+  busy: "Another agent session is using Kavach, or its port is in use. Ask the user to close it.",
+  interrupted: "The connection stopped partway. The action may have happened. Use read_page to check.",
+  cancelled: "The request was cancelled.",
+  internal: "Something went wrong inside Kavach.",
+
+  // Vault
+  locked: "The vault is locked. Ask the user to open Kavach's side panel and unlock it.",
+  unknown_secret: "There is no such vault entry.",
+  unknown_label: "Kavach doesn't know that label. It may be from an earlier session.",
+
+  // Pages and items
+  bad_address: "Kavach only opens http and https addresses, with no labels or vault references in them.",
+  no_page: "There is no readable page in the Kavach tab. Use open_page first.",
+  stale_id: "That item is no longer on the page as you saw it. Use read_page again.",
+  wrong_kind: "That item can't be used that way.",
+
+  // Filling
+  bad_value: "A label or vault reference must be the whole value of a field.",
+  wrong_site:
+    "This login isn't allowed on this site. Don't try another way. The user can add the site in the vault.",
+  wrong_field: "This login can't go into that kind of field.",
+  other_site_frame: "Kavach doesn't fill personal values in a frame from another site.",
+  new_site: "That value hasn't been approved for this site.",
+
+  // Asking the user
+  declined: "The user said no. Don't try another way.",
+  no_answer: "The user didn't answer in time. Ask them before trying again.",
+} as const;
+
+export type RefusalCode = keyof typeof refusalTexts;
+export type Refusal = { ok: false; code: RefusalCode; message: string };
+
+export function refuse(code: RefusalCode): Refusal {
+  return { ok: false, code, message: refusalTexts[code] };
+}
