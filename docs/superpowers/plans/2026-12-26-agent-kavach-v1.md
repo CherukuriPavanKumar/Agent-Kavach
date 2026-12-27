@@ -881,15 +881,16 @@ test("a damaged or huge file is refused", ...)       // zod check; over 5 MB →
 
 **Files:**
 - Create: `tests/e2e/recovery.spec.ts`, `docs/claude-code-settings.md`, `README.md`
+- Modify: `tests/site/server.ts`, `package.json` (`npm run site`, to try Kavach by hand)
 
 **Interfaces:**
 - Consumes: the harness.
 
-- [ ] **Step 1: Write the recovery test.** Stop the worker between fill and sign-in: the next `click` works or gives `interrupted`, the vault stays unlocked, and there is at most 1 POST. Stop it straight after sign-in: `read_page` works and there is exactly 1 POST.
+- [x] **Step 1: Write the recovery test.** Stop the worker between fill and sign-in: the next `click` works or gives `interrupted`, the vault stays unlocked, and there is at most 1 POST. Stop it straight after sign-in: `read_page` works and there is exactly 1 POST.
 
-- [ ] **Step 2: Run everything,** including the leak test from Task 9. `npm run check && npm test && npm run e2e` → PASS.
+- [x] **Step 2: Run everything,** including the leak test from Task 9. `npm run check && npm test && npm run e2e` → PASS.
 
-- [ ] **Step 3: Write `docs/claude-code-settings.md`** with this for `~/.claude/settings.json`, and what it can't do, as in spec section 12:
+- [x] **Step 3: Write `docs/claude-code-settings.md`** with this for `~/.claude/settings.json`, and what it can't do, as in spec section 12:
 
 ```json
 {
@@ -915,7 +916,7 @@ test("a damaged or huge file is refused", ...)       // zod check; over 5 MB →
 ```
   Say that these apply to every project, that Brave users must add `~/.config/BraveSoftware`, and that other browser tools need their own line. Don't change the user's settings for them. Then check in a session that `cat ~/.config/kavach/pairing.key` is refused, and that Kavach still connects.
 
-- [ ] **Step 4: Write `README.md`,** under 100 lines: what it is, setup, the example, what it doesn't protect against (spec section 2), and known limits. Add one limit found while planning: Kavach can't see clickable items that a page builds without a button, link or role.
+- [x] **Step 4: Write `README.md`,** under 100 lines: what it is, setup, the example, what it doesn't protect against (spec section 2), and known limits. Add one limit found while planning: Kavach can't see clickable items that a page builds without a button, link or role.
 
 - [ ] **Step 5: The user checks it with Claude Code and real Chrome.** Start the test site. Ask: *"Log in to the test shop and tell me my last order."*
   Expected: the right answer, no prompts after unlocking, and a correct record in the panel. Then try 3 real login pages chosen by the user, and note which work in the README.

@@ -32,3 +32,4 @@ Kavach is a privacy layer between an AI agent and the user's own Chrome. The age
 | `npm run e2e` | Tests in a real browser |
 | `npm run build` | Build the extension into `dist/extension` (from Task 3) |
 | `npm run pair` | Pair the server with the extension (from Task 3) |
+| `npm run site` | Start the practice site, to try Kavach by hand |

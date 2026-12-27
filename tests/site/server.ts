@@ -19,7 +19,8 @@ const pages: Record<string, string | ((sites: Sites) => string)> = {
   ...readingPages,
 };
 
-export async function startSite() {
+/** Port 0 means any free one. */
+export async function startSite(port = 0) {
   const requests: string[] = []; // such as "GET /orders"
   const logins: Record<string, string>[] = []; // what the login form sent
   const server = createServer(async (request, response) => {
@@ -47,10 +48,10 @@ export async function startSite() {
     const page = pages[path];
     response.writeHead(page ? 200 : 404, { "content-type": "text/html; charset=utf-8" });
     response.end(`<!doctype html>${typeof page === "function" ? page(sites) : (page ?? "Not found")}`);
-  }).listen(0, "127.0.0.1");
+  }).listen(port, "127.0.0.1");
   await once(server, "listening");
-  const { port } = server.address() as AddressInfo;
-  const sites: Sites = { home: `http://localhost:${port}`, otherSite: `http://127.0.0.1:${port}` };
+  const address = server.address() as AddressInfo;
+  const sites: Sites = { home: `http://localhost:${address.port}`, otherSite: `http://127.0.0.1:${address.port}` };
   const count = (method: string, path: string) => requests.filter((seen) => seen === `${method} ${path}`).length;
 
   return {
@@ -65,4 +66,10 @@ export async function startSite() {
       await once(server, "close");
     },
   };
+}
+
+// Run directly: npm run site. Always the same port, so that a saved login keeps working.
+if (import.meta.main) {
+  const { home } = await startSite(47900);
+  console.log(`The practice site is at ${home}/login\nPress Ctrl+C to stop it.`);
 }
