@@ -24,7 +24,7 @@ You are asked nothing here. If the agent tries to click "Delete account", Kavach
 
 ## Setup
 
-You need Node 26 and Chrome 140 or newer.
+You need Node 26 and Chrome 140 or newer. Brave works too.
 
 1. `npm install`, then `npm run build`.
 2. In `chrome://extensions`, turn on Developer mode, press "Load unpacked" and choose `dist/extension`.
@@ -53,18 +53,25 @@ To try it without a real account, run `npm run site`. It starts a practice shop 
 - Search boxes that only work with the Enter key don't work.
 - Clickable things that a page builds without a button, link or role are invisible to the agent.
 - The words that make a click risky are English only.
-- Logins that ask for the username on a separate page cause one question.
+- Logins that ask for the username on a separate page cause one question. So do some that aren't built as a real form.
 - Some harmless numbers are hidden, because they look like phone numbers.
 - After Chrome has stopped the extension, the first request can take 30 seconds.
 
-**Real login pages.** With a made-up login, and with sending blocked, filling and clicking worked on GitHub, Wikipedia, Hacker News and PyPI. Real accounts there haven't been tried.
+**Real sites, on 2026-12-27.** In Chrome 158 and Brave 159:
+
+| Site | What was tried |
+|---|---|
+| the-internet.herokuapp.com, saucedemo.com | Logged in, no question |
+| practicetestautomation.com | Logged in, one question |
+| automationexercise.com | Real Claude Code logged in, filled in name and email, and deleted the account after a yes |
+| GitHub, Wikipedia, Hacker News, PyPI | A made-up login was typed and "Log in" clicked, with sending blocked (Chrome only) |
 
 ## For developers
 
 | Command | What it does |
 |---|---|
 | `npm run check`, `npm test` | Type check, logic tests |
-| `npm run e2e` | Tests in a real browser (`KAVACH_BROWSER=chrome` uses Google Chrome) |
+| `npm run e2e` | Tests in a real browser (`KAVACH_BROWSER=chrome` or `=brave` uses that one) |
 | `npm run build` | Build the extension into `dist/extension` |
 
 - [Design](docs/superpowers/specs/2026-12-26-agent-kavach-design.md): how it works, and why

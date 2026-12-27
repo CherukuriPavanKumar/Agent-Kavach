@@ -5,6 +5,7 @@ import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
 const shared = shareKavach();
 const { open, fill, valueOf } = shared;
 const filled = (count: number) => ({ ok: true, tool: "fill", filled: count });
+const approved = (count: number) => ({ ...filled(count), approved: true }); // you were asked, and said yes
 
 const form = { "Your email": "[MY_EMAIL]", "Your name": "[MY_NAME]", "Your phone": "[MY_PHONE]" };
 const values = ["priya@example.com", "Priya Sharma", "+91 98765 43210"];
@@ -29,7 +30,7 @@ test("one prompt for a whole form, and a yes is remembered until the vault locks
   const first = fill(form);
   const text = await answer("Yes");
   for (const part of [...values, shared.site.home]) expect(text).toContain(part);
-  expect(await first).toEqual(filled(3));
+  expect(await first).toEqual(approved(3));
   expect(await typed()).toEqual(values);
 
   await open("/contact");
@@ -46,7 +47,7 @@ test("one prompt for a whole form, and a yes is remembered until the vault locks
   await open("/contact");
   const again = fill(form);
   await answer("Yes");
-  expect(await again).toEqual(filled(3));
+  expect(await again).toEqual(approved(3));
   for (const value of values) expect(shared.agent.rawOutput()).not.toContain(value);
 });
 
@@ -67,12 +68,12 @@ test("a yes covers only the value you saw", async () => {
   await open("/contact");
   const first = fill({ "Your name": "[MY_NAME]" });
   await answer("Yes");
-  expect(await first).toEqual(filled(1));
+  expect(await first).toEqual(approved(1));
 
   await shared.kavach.ask({ do: "save_detail", detail: { label: "MY_NAME", kind: "NAME", values: ["Someone Else"] } });
   const second = fill({ "Your name": "[MY_NAME]" });
   expect(await answer("Yes")).toContain("Someone Else");
-  expect(await second).toEqual(filled(1));
+  expect(await second).toEqual(approved(1));
   expect(await valueOf("#name")).toBe("Someone Else");
 });
 
@@ -81,7 +82,7 @@ test("a value from one site also asks before it goes to another", async () => {
   await open(`${shared.site.otherSite}/scripted`);
   const result = fill({ City: "[EMAIL_1]" });
   expect(await answer("Yes")).toContain("help@shop.example");
-  expect(await result).toEqual(filled(1));
+  expect(await result).toEqual(approved(1));
 });
 
 test("doesn't ask when something else is wrong", async () => {

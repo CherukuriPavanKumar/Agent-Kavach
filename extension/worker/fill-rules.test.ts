@@ -8,7 +8,7 @@ test("values", () => {
   for (const label of ["MY_EMAIL", "MY_EMAIL_2", "EMAIL_1", "PASSWORD", "HIDDEN"]) {
     assert.deepEqual(parseValue(`[${label}]`), { kind: "label", label });
   }
-  for (const text of ["hello", "", "[BUG] It crashes", "[x] done", "a[0]"]) {
+  for (const text of ["hello", "", "PASSWORD", "my_name", "EMAIL", "[BUG] It crashes", "[x] done", "a[0]"]) {
     assert.deepEqual(parseValue(text), { kind: "text", text });
   }
 });
@@ -17,6 +17,8 @@ test("a label or reference that isn't the whole value is refused, never typed", 
   const bad = [
     "mail me at [MY_EMAIL]", "[MY_EMAIL] ", "[ MY_EMAIL ]", "[my_email]", "[EMAIL_1][EMAIL_2]", "x [HIDDEN]",
     "{{vault:shop.password}}!", "{{vault:shop.pin}}", "{{vault:shop}}", "{{ vault:shop.password }}", "{{VAULT:shop.password}}",
+    // An agent sometimes forgets the brackets. Typing these words would look as if it had worked.
+    "MY_EMAIL", "MY_NAME_2", "EMAIL_1", " MY_PHONE ", "vault:shop.password", "{vault:shop.username}",
   ];
   for (const value of bad) assert.deepEqual(parseValue(value), { kind: "bad" }, value);
 });

@@ -1,11 +1,13 @@
 import { chromium, type BrowserContext } from "@playwright/test";
 
-// Run with KAVACH_BROWSER=chrome to use the Google Chrome installed here, always with a temporary profile.
-const useChrome = process.env.KAVACH_BROWSER === "chrome";
+// Run with KAVACH_BROWSER=chrome or =brave to use the one installed here, always with a temporary profile.
+const installed = { chrome: { channel: "chrome" }, brave: { executablePath: "/usr/bin/brave-browser" } }[
+  process.env.KAVACH_BROWSER ?? ""
+];
 
 /** Starts a browser that has only the given unpacked extension loaded. Without a profile, it is a fresh one. */
 export async function launchWithExtension(dir: string, profile = "") {
-  const context = useChrome ? await launchChrome(dir, profile) : await launchChromium(dir, profile);
+  const context = installed ? await launchInstalled(dir, profile) : await launchChromium(dir, profile);
   try {
     const worker =
       context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker", { timeout: 10_000 }));
@@ -24,10 +26,10 @@ function launchChromium(dir: string, profile: string): Promise<BrowserContext> {
   });
 }
 
-/** Google Chrome ignores --load-extension, so the extension is loaded through its developer tools. */
-async function launchChrome(dir: string, profile: string): Promise<BrowserContext> {
+/** Google Chrome and Brave ignore --load-extension, so the extension is loaded through its developer tools. */
+async function launchInstalled(dir: string, profile: string): Promise<BrowserContext> {
   const context = await chromium.launchPersistentContext(profile, {
-    channel: "chrome",
+    ...installed,
     ignoreDefaultArgs: ["--disable-extensions"],
     args: ["--enable-unsafe-extension-debugging"],
   });

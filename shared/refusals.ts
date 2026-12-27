@@ -25,7 +25,7 @@ export const refusalTexts = {
   invalid_form: "The browser didn't send this form, because a field in it is missing or not filled in correctly.",
 
   // Filling
-  bad_value: "A label or vault reference must be the whole value of a field.",
+  bad_value: "Nothing was typed. Write a label with its brackets, such as [MY_EMAIL]. A label or vault reference must be the whole value.",
   wrong_site:
     "This login isn't allowed on this site. Don't try another way. The user can add the site in the vault.",
   wrong_field: "This login can't go into that kind of field.",

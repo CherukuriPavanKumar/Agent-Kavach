@@ -83,11 +83,14 @@ export type Page = z.infer<typeof pageSchema>;
 
 // ---- What the agent gets back ----
 
+// Only there if Kavach asked the user, who said yes. So the agent doesn't have to guess.
+const approved = z.literal(true).optional();
+
 const successSchema = z.discriminatedUnion("tool", [
   z.strictObject({ ok: z.literal(true), tool: z.literal("open_page"), address: z.string() }),
   z.strictObject({ ok: z.literal(true), tool: z.literal("read_page"), page: pageSchema }),
-  z.strictObject({ ok: z.literal(true), tool: z.literal("click"), changed: z.boolean() }),
-  z.strictObject({ ok: z.literal(true), tool: z.literal("fill"), filled: z.int().positive() }),
+  z.strictObject({ ok: z.literal(true), tool: z.literal("click"), changed: z.boolean(), approved }),
+  z.strictObject({ ok: z.literal(true), tool: z.literal("fill"), filled: z.int().positive(), approved }),
 ]);
 
 const refusalSchema = z.strictObject({

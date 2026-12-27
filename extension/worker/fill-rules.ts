@@ -1,6 +1,6 @@
 // Decides what may be typed where. The rules are in section 9 of the design.
 import type { RefusalCode } from "../../shared/refusals.ts";
-import { KAVACH_LABEL, VAULT_REFERENCE } from "./labels.ts";
+import { BARE_LABEL, KAVACH_LABEL, VAULT_REFERENCE } from "./labels.ts";
 
 export type FillValue =
   | { kind: "text"; text: string }
@@ -21,13 +21,13 @@ export type LastFill = { documentId: string; formId: number; loginId: string; si
 
 const TEXT_TYPES = ["text", "email", "tel", "search", "url", "textarea", "editable"];
 
-/** Works out what the agent wants typed. A label inside other text is a mistake, and must not be typed as it is. */
+/** Works out what the agent wants typed. A label inside other text, or without brackets, is a mistake: it isn't typed. */
 export function parseValue(value: string): FillValue {
   const reference = /^\{\{vault:([a-z0-9-]+)\.(username|password)\}\}$/.exec(value);
   if (reference) return { kind: "vault", name: reference[1]!, part: reference[2] as "username" | "password" };
   const label = KAVACH_LABEL.exec(value);
   if (label && value === `[${label[1]}]` && value === value.toUpperCase()) return { kind: "label", label: label[1]! };
-  if (label || VAULT_REFERENCE.test(value)) return { kind: "bad" };
+  if (label || BARE_LABEL.test(value) || VAULT_REFERENCE.test(value) || /^\s*\{?vault:/i.test(value)) return { kind: "bad" };
   return { kind: "text", text: value };
 }
 

@@ -919,9 +919,9 @@ test("a damaged or huge file is refused", ...)       // zod check; over 5 MB →
 
 - [x] **Step 4: Write `README.md`,** under 100 lines: what it is, setup, the example, what it doesn't protect against (spec section 2), and known limits. Add one limit found while planning: Kavach can't see clickable items that a page builds without a button, link or role.
 
-- [ ] **Step 5: The user checks it with Claude Code and real Chrome.** Start the test site. Ask: *"Log in to the test shop and tell me my last order."*
+- [x] **Step 5: The user checks it with Claude Code and real Chrome.** Start the test site. Ask: *"Log in to the test shop and tell me my last order."*
   Expected: the right answer, no prompts after unlocking, and a correct record in the panel. Then try 3 real login pages chosen by the user, and note which work in the README.
-  Done so far: the user logged in to the practice site with their own Chrome and Claude Code. Still to do: their 3 real login pages.
+  Done so far: the user logged in to the practice site with their own Chrome and Claude Code. They then asked Claude to do the real login pages. Results are in the README. That run led to two fixes: a label without brackets is refused, and a result says `approved` after a yes.
 
 - [x] **Step 6: Commit.** `git add tests docs README.md && git commit -m "Prove version 1 and document setup"`
 - [x] **Step 7: Fresh reviewer** for Tasks 10 to 12, with the whole branch available. Nothing critical. All 12 findings are fixed; those in the code have a test that failed first, or a deliberate break that the test catches. The main ones:

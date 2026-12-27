@@ -5,6 +5,8 @@ import type { PatternKind } from "./patterns.ts";
 export const LABEL = /\[(\s*[A-Z][A-Z0-9_]*\s*)\]/;
 /** Matches only the labels Kavach itself makes, so that text such as "[BUG]" can still be typed. */
 export const KAVACH_LABEL = /\[\s*(MY_(?:NAME|EMAIL|PHONE|ADDRESS|OTHER)(?:_\d+)?|(?:EMAIL|PHONE|CARD|CODE)_\d+|PASSWORD|HIDDEN)\s*\]/i;
+/** Matches a label without its brackets, when there is nothing else. "PASSWORD" could be an ordinary word. */
+export const BARE_LABEL = /^\s*(?:MY_(?:NAME|EMAIL|PHONE|ADDRESS|OTHER)(?:_\d+)?|(?:EMAIL|PHONE|CARD|CODE)_\d+)\s*$/;
 /** Matches the start of a vault reference, such as {{vault:shop.password}}. */
 export const VAULT_REFERENCE = /\{\{\s*vault:/i;
 

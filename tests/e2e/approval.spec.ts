@@ -5,6 +5,7 @@ import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
 const shared = shareKavach();
 const { open, read, click } = shared;
 const clicked = (changed: boolean) => ({ ok: true, tool: "click", changed });
+const approved = { ...clicked(true), approved: true }; // the agent is told that you said yes
 const sitePage = (path: string) => shared.kavach.context.pages().find((page) => page.url() === shared.site.home + path)!;
 
 test("approve in the panel", async () => {
@@ -18,7 +19,7 @@ test("approve in the panel", async () => {
   expect(approvalPages(shared.kavach)).toEqual([]);
 
   await question.getByRole("button", { name: "Yes" }).click();
-  expect(await result).toEqual(clicked(true));
+  expect(await result).toEqual(approved);
   expect(shared.site.posts("/delete")).toBe(1);
   await expect(question).toBeHidden();
   await expect(panel.locator("#record > li").first()).toContainText("you said yes");
@@ -31,7 +32,7 @@ test("approve in a window when the panel is closed", async () => {
   await expect(window.locator("#question")).toContainText(shared.site.home);
   await expect(window.locator("#question")).toContainText("“Continue”");
   await press(window, "Yes");
-  expect(await result).toEqual(clicked(true));
+  expect(await result).toEqual(approved);
   expect(shared.site.posts("/continue")).toBe(1);
   await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
 });

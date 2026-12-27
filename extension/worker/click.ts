@@ -54,7 +54,8 @@ export async function click(id: number, vault: Vault, signal: AbortSignal): Prom
   const changed = stillLoading || (await lookAtPage().catch(() => "stuck")) !== before;
   // The browser shows its reason in a small bubble, which isn't part of the page, so the agent can't read it.
   if (!changed && target.invalidForm) return no("invalid_form", approval);
-  return { result: { ok: true, tool: "click", changed }, site, approval };
+  const approved = approval === "yes" || undefined;
+  return { result: { ok: true, tool: "click", changed, approved }, site, approval };
 }
 
 /** Null if the page it was on has been left. */

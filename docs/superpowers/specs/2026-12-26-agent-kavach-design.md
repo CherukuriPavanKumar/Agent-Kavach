@@ -112,6 +112,8 @@ The connection sits in one module, so it can be replaced later.
 - **IDs:** Kavach numbers the items it shows, and never reuses a number in a session. If the page has changed and an ID is out of date, Kavach refuses and asks for a new read.
 - **Long pages** come in parts, because Claude Code saves very long results to a file on disk.
 - **After a click:** Kavach waits until the page has been still for half a second, or five seconds at most **[call]**. If nothing visibly changed, it says so and does not retry.
+- **After a question:** the result says `approved` if you were asked and said yes, so that the agent can tell you what really happened.
+- **A label without its brackets** is refused. Typing the word itself would look as if it had worked.
 
 ## 8. What the agent sees
 

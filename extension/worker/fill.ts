@@ -54,7 +54,7 @@ export async function fill(request: FillRequest, vault: Vault, signal: AbortSign
     if (problem) return done(refuse(problem));
     await noteTyped(plan);
   }
-  return done({ ok: true, tool: "fill", filled: plans.length });
+  return done({ ok: true, tool: "fill", filled: plans.length, approved: approval === "yes" || undefined });
 }
 
 /** Asks you once about all values that are new to this site. Does nothing if there are none. */
