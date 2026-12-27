@@ -4,23 +4,29 @@ import { forgetItems } from "./items.ts";
 import { startLink } from "./link.ts";
 import { forgetLabels } from "./outgoing.ts";
 import { createPanelAnswers } from "./panel-answers.ts";
+import { createPassKeeper } from "./pass.ts";
 import { createRecord } from "./record.ts";
 import { createRouter } from "./router.ts";
+import { createAgentSession } from "./session.ts";
 import { localStore, sessionStore } from "./store.ts";
 import { forgetTabs, noteOpened } from "./tabs.ts";
 import { createVault } from "./vault.ts";
 
 const CONNECT_ALARM = "connect";
 const LOCK_ALARM = "lock";
+const PASS_ALARM = "pass";
 
 const vault = createVault({ local: localStore, session: sessionStore, now: Date.now });
 const record = createRecord(sessionStore);
+const agent = createAgentSession({ local: localStore, session: sessionStore });
+const pass = createPassKeeper({ session: sessionStore, agent, now: Date.now, setAlarm: setPassAlarm });
 const router = createRouter(vault, record);
-const link = startLink(router.handleRequest, () => router.startSession(forgetSession));
+const link = startLink(router.handleRequest, (id) => agent.arrive(id, () => router.startSession(forgetSession)));
 const answer = createPanelAnswers(vault, link, record);
 
-/** No tabs, no item numbers and no labels. */
+/** No pass, no tabs, no item numbers and no labels. */
 async function forgetSession(): Promise<void> {
+  await pass.end();
   await forgetTabs();
   await forgetItems();
   await forgetLabels();
@@ -30,6 +36,7 @@ async function forgetSession(): Promise<void> {
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === CONNECT_ALARM) void link.connect();
   if (alarm.name === LOCK_ALARM) void vault.state(); // locks the vault if its time is up
+  if (alarm.name === PASS_ALARM) void pass.current(); // ends the pass if its time is up
 });
 void createAlarm(CONNECT_ALARM, 0.5);
 void createAlarm(LOCK_ALARM, 1);
@@ -45,6 +52,11 @@ chrome.runtime.onMessage.addListener((request: PanelRequest, sender, sendRespons
   void answer(request).then(sendResponse, () => sendResponse({ problem: "Something went wrong inside Kavach." }));
   return true; // keeps the channel open for the answer
 });
+
+async function setPassAlarm(when: number | null): Promise<void> {
+  if (when === null) await chrome.alarms.clear(PASS_ALARM);
+  else await chrome.alarms.create(PASS_ALARM, { when }); // Chrome may be late, so each request also checks the time
+}
 
 async function createAlarm(name: string, minutes: number): Promise<void> {
   // Creating it again would restart its time, so only do it when it's missing.

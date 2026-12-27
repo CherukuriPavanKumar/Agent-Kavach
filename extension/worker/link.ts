@@ -4,8 +4,7 @@ import { KEEPALIVE_MS, PAIR_CODE_MS } from "../../shared/config.ts";
 import { checkProof, keyFromCode, newCode, newNonce, prove } from "../../shared/handshake.ts";
 import { parseLinkMessage, type LinkMessage, type ToolRequest, type ToolResult } from "../../shared/messages.ts";
 import { refuse } from "../../shared/refusals.ts";
-import { localStore, sessionStore } from "./store.ts";
-import { SESSION_ID } from "./vault.ts";
+import { localStore } from "./store.ts";
 
 export type LinkStatus = "not_paired" | "pairing" | "waiting" | "connected";
 
@@ -15,7 +14,7 @@ const KEY = "pairingKey"; // in localStore
 
 export function startLink(
   onRequest: (request: ToolRequest, signal: AbortSignal) => Promise<ToolResult>,
-  onNewSession: () => Promise<void>,
+  onAgentSession: (id: string) => Promise<unknown>, // when a server has proved itself, before its first request
 ) {
   let key: string | null = null;
   let pairing: { code: string; ends: number } | null = null;
@@ -69,10 +68,7 @@ export function startLink(
       return;
     }
 
-    if (welcome.sessionId !== (await sessionStore.get(SESSION_ID))) {
-      await onNewSession();
-      await sessionStore.set(SESSION_ID, welcome.sessionId);
-    }
+    await onAgentSession(welcome.sessionId);
     if (socket !== current) return;
     connected = true;
     await serve(current, read);

@@ -273,10 +273,10 @@ createPass({ session, local, now }): {
 }
 ```
 
-- [ ] **Step 1: Write the failing tests** with `memoryStore`: ends exactly at its time; `end`, a lock, and lost memory each make `isStopped` true; `continueWithout` and a new session make it false; adding a site doesn't extend `startSites`; `untilEnd` is aborted once at the end; the local store never contains a site, goal or label.
-- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** A `chrome.alarms` alarm named `pass` ends it on time.
-- [ ] **Step 4: Run everything.** PASS.
-- [ ] **Step 5: Commit.** `Start and end a pass, and remember that there was one`
+- [x] **Step 1: Write the failing tests** with `memoryStore`: ends exactly at its time; `end`, a lock, and lost memory each make `isStopped` true; `continueWithout` and a new session make it false; adding a site doesn't extend `startSites`; `untilEnd` is aborted once at the end; the local store never contains a site, goal or label.
+- [x] **Step 2: Run them.** FAIL. **Step 3: Implement.** A `chrome.alarms` alarm named `pass` ends it on time.
+- [x] **Step 4: Run everything.** PASS.
+- [x] **Step 5: Commit.** `Start and end a pass, and remember that there was one`
 
 ### Task 7: `request_pass`
 

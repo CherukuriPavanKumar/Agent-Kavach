@@ -1,0 +1,133 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { memoryStore } from "./memory-store.ts";
+import { createPassKeeper } from "./pass.ts";
+import type { PassTerms } from "./pass-rules.ts";
+import { createAgentSession } from "./session.ts";
+
+const MINUTE = 60_000;
+const terms: PassTerms = {
+  sites: ["https://shop.example"], logins: ["shop"], details: ["MY_NAME"], forms: true, messages: false, minutes: 30,
+};
+
+/** A pass keeper with stores in memory, a clock the test controls, and an agent that has connected. */
+async function start() {
+  const local = memoryStore();
+  const clock = { time: 1_000_000 };
+  const alarms: (number | null)[] = [];
+  const open = (session = memoryStore()) => {
+    const agent = createAgentSession({ local, session });
+    const pass = createPassKeeper({ session, agent, now: () => clock.time, setAlarm: async (when) => void alarms.push(when) });
+    return { session, pass, arrive: (id: string) => agent.arrive(id, pass.end) };
+  };
+  const first = open();
+  await first.arrive("a");
+  return { ...first, local, clock, alarms, open };
+}
+
+test("a pass lasts exactly as long as you allowed", async () => {
+  const { pass, clock, alarms } = await start();
+  assert.equal(await pass.current(), null);
+  assert.equal(await pass.isStopped(), false);
+  const begun = await pass.begin("Buy a kettle", terms);
+  assert.deepEqual(await pass.current(), begun);
+  assert.deepEqual({ ...begun, id: "" }, {
+    ...terms, id: "", session: "a", goal: "Buy a kettle", started: 1_000_000, ends: 1_000_000 + 30 * MINUTE, startSites: terms.sites,
+  });
+  assert.deepEqual(alarms, [begun.ends]);
+
+  const signal = pass.untilEnd();
+  clock.time = begun.ends - 1;
+  assert.ok(await pass.current());
+  assert.equal(signal.aborted, false);
+  clock.time = begun.ends;
+  assert.equal(await pass.current(), null);
+  assert.equal(signal.aborted, true);
+  assert.equal(await pass.isStopped(), true);
+  assert.deepEqual(alarms, [begun.ends, null]);
+});
+
+test("stopping it, a lock and a browser restart leave the agent stopped", async () => {
+  const stopped = await start();
+  await stopped.pass.begin("x", terms);
+  await stopped.pass.end();
+  assert.equal(await stopped.pass.isStopped(), true);
+
+  const locked = await start();
+  await locked.pass.begin("x", terms);
+  await locked.session.remove("pass"); // what a lock does
+  assert.equal(await locked.pass.isStopped(), true);
+
+  const restarted = await start();
+  await restarted.pass.begin("x", terms);
+  const after = restarted.open();
+  await after.arrive("a");
+  assert.equal(await after.pass.current(), null);
+  assert.equal(await after.pass.isStopped(), true);
+});
+
+test("only you, a new pass or a new agent session let the agent go on", async () => {
+  const { pass, arrive } = await start();
+  await pass.begin("x", terms);
+  await pass.end();
+  await pass.continueWithout();
+  assert.equal(await pass.isStopped(), false);
+
+  await pass.begin("x", terms);
+  await pass.end();
+  await pass.begin("y", terms);
+  assert.equal(await pass.isStopped(), false);
+
+  const signal = pass.untilEnd();
+  await arrive("b"); // while the pass is still going
+  assert.equal(await pass.current(), null);
+  assert.equal(signal.aborted, true);
+  assert.equal(await pass.isStopped(), false);
+});
+
+test("a pass counts only for the agent session it was given to", async () => {
+  const { session, pass, arrive } = await start();
+  await pass.begin("x", terms);
+  const old = await session.get("pass");
+  await arrive("b");
+  await session.set("pass", old); // as if it had been saved a moment too late
+  assert.equal(await pass.current(), null);
+});
+
+test("adding to a pass covers nothing that you chose for the first sites", async () => {
+  const { pass } = await start();
+  const begun = await pass.begin("x", terms);
+  const added = await pass.add({ sites: ["https://maps.example"], details: ["MY_EMAIL"] });
+  assert.deepEqual(added, { ...begun, sites: [...terms.sites, "https://maps.example"], details: ["MY_NAME", "MY_EMAIL"] });
+  assert.deepEqual(await pass.current(), added);
+  // Whatever it is called with, only the lists can grow.
+  const all = { sites: [], startSites: ["https://evil.example"], forms: true, messages: true, minutes: 120, ends: 9e15 };
+  assert.deepEqual(await pass.add(all), added);
+});
+
+test("nothing can be added to a pass that has ended", async () => {
+  const { pass } = await start();
+  await pass.begin("x", terms);
+  await pass.end();
+  assert.equal(await pass.add({ sites: ["https://maps.example"] }), null);
+  assert.equal(await pass.current(), null);
+});
+
+test("the end is announced once, and the next pass has its own", async () => {
+  const { pass, alarms } = await start();
+  await pass.end(); // there is none
+  assert.deepEqual(alarms, []);
+  await pass.begin("x", terms);
+  const first = pass.untilEnd();
+  await pass.end();
+  await pass.begin("y", terms);
+  assert.equal(first.aborted, true);
+  assert.equal(pass.untilEnd().aborted, false);
+});
+
+test("nothing about a pass is saved on disk, except that there was one", async () => {
+  const { pass, local } = await start();
+  await pass.begin("Buy a kettle", terms);
+  await pass.add({ sites: ["https://maps.example"] });
+  assert.equal(local.text(), JSON.stringify([["agentSession", JSON.stringify({ id: "a", hasRead: false, hadPass: true })]]));
+});
