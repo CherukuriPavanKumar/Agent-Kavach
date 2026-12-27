@@ -69,6 +69,8 @@ extension/  manifest.json, globals.d.ts (values set by the build)
             outgoing.ts    the only way out: masks every result
   content/  main.ts, read.ts, describe.ts, visible.ts, click.ts, fill.ts
             typed.ts       remembers text the agent typed itself
+            look.ts        sums up the page in one number, to notice changes
+            own.ts         reads an element's real properties
             forms.ts       what a button would do with its form
             still.ts       waits until the page stops changing
   panel/    panel.html, panel.css, panel.ts, words.ts
@@ -809,7 +811,13 @@ expect(collected.stdout.length).toBeGreaterThan(1_000); // proves that something
 - New refusal `invalid_form`: found with real Claude Code. When the browser itself won't send a form, such as an email field without an "@", the agent was told only that nothing changed.
 - Tried by hand on real pages without submitting: filling works on GitHub. Wikipedia's login is on `auth.wikimedia.org`, so that site must be in the login. Reddit and GitLab block the automated browser.
 
-- [ ] **Step 9: Fresh reviewer** for Tasks 5 to 9.
+- [x] **Step 9: Fresh reviewer** for Tasks 5 to 9. All findings are fixed, each with a test that failed first, except one that is now under "We don't promise" in the design. The main ones:
+  - A login form with a field Kavach didn't fill, such as a new email address, was sent without asking. Now it asks.
+  - A password stays masked after its login is changed or deleted, because the encrypted login is remembered instead of its ID.
+  - All sandboxed pages share the site "null", so none of them gets a login or a label.
+  - Two elements that touch are marked with an invisible character (`EDGE`), so a detail is found there too. It is never sent.
+  - Everything asked of a page has a time limit. New refusal: `not_answering`.
+  - A click also counts as a change if it changes a field or a button's state. Checkboxes that a site has made itself are now checkboxes.
 
 ---
 

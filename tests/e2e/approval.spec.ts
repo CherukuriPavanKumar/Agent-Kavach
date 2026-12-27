@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { refuse } from "../../shared/refusals.ts";
-import { approvalPages, approvalWindow, shareKavach } from "./shared.ts";
+import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 const { open, read, click } = shared;
@@ -30,7 +30,7 @@ test("approve in a window when the panel is closed", async () => {
   const window = await approvalWindow(shared.kavach);
   await expect(window.locator("#question")).toContainText(shared.site.home);
   await expect(window.locator("#question")).toContainText("“Continue”");
-  await window.getByRole("button", { name: "Yes" }).click();
+  await press(window, "Yes");
   expect(await result).toEqual(clicked(true));
   expect(shared.site.posts("/continue")).toBe(1);
   await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
@@ -39,7 +39,7 @@ test("approve in a window when the panel is closed", async () => {
 test("no, a closed window, and no answer", async () => {
   await open("/click");
   const no = click("Delete account");
-  await (await approvalWindow(shared.kavach)).getByRole("button", { name: "No" }).click();
+  await press(await approvalWindow(shared.kavach), "No");
   expect(await no).toEqual(refuse("declined"));
   await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
 
@@ -80,7 +80,7 @@ test("a button that changed while waiting isn't clicked", async () => {
     const result = click("Delete account");
     const window = await approvalWindow(shared.kavach);
     await sitePage("/click").evaluate(`{ const button = document.querySelector("button"); ${change} }`);
-    await window.getByRole("button", { name: "Yes" }).click();
+    await press(window, "Yes");
     expect(await result, change).toEqual(refuse("stale_id"));
     await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
   }
@@ -139,7 +139,7 @@ test("the question names the site of the frame a button is in", async () => {
   const result = shared.agent.call("click", { id: (pay as { id: number }).id });
   const window = await approvalWindow(shared.kavach);
   await expect(window.locator("#question")).toContainText(shared.site.otherSite);
-  await window.getByRole("button", { name: "No" }).click();
+  await press(window, "No");
   expect(await result).toEqual(refuse("declined"));
 });
 
@@ -149,7 +149,7 @@ test("the question says when a form goes to another site, or a button has no sit
     const result = click(label);
     const window = await approvalWindow(shared.kavach);
     await expect(window.locator("#question")).toContainText(words);
-    await window.getByRole("button", { name: "No" }).click();
+    await press(window, "No");
     expect(await result).toEqual(refuse("declined"));
     await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
   }

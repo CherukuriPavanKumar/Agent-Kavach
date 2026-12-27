@@ -36,6 +36,7 @@ Kavach is a privacy layer between the agent and the Chrome you already use. The 
 6. The agent gets no screenshots and can't run scripts in the page.
 
 **We don't promise**
+- That the agent can't confirm a guess. A page that lists common names or passwords shows it which one was hidden.
 - **To stop an agent with shell access.** It could go around Kavach. The recommended settings only reduce this.
 - **To find all personal data.** Other people's names and unsaved addresses get through.
 - **To catch altered passwords.** If a site shows your password encoded, split up or in an image, the backup check misses it.
@@ -156,7 +157,7 @@ Otherwise Kavach refuses. It doesn't offer to add a new site. You do that by edi
 
 Rules for clicks, checked in order:
 
-1. **A login Kavach just filled:** don't ask. The form must have exactly one password field and submit to a site that login allows. If its button or headings have a risky word other than "submit", ask **[call]**.
+1. **A login Kavach just filled:** don't ask. The form must have exactly one password field and submit to a site that login allows. If its button or headings have a risky word other than "submit", or the form has a field that Kavach didn't fill from that login, ask **[call]**.
 2. **A risky word in the label or form:** ask every time. Whole words only. A plain link counts only if its label starts with the word.
 3. **Submitting any other form:** ask, unless it is a plain search.
 4. **A button with no readable label:** ask.
@@ -285,4 +286,4 @@ We'll also try a few real login pages by hand. The docs don't say how many ignor
 9. **Sites match by exact host.** A login for `github.com` doesn't work on `www.github.com` unless you add both. This is strict, but it stops lookalikes without an extra package.
 10. **Usernames aren't hidden** unless they look like an email or are in My details. Hiding a GitHub username would also hide parts of project names and links.
 11. **The pairing code** expires after two minutes.
-12. **A filled login form still asks if it does more than log in.** Some sites ask for the password again before deleting an account or sending money. Added while building Task 8.
+12. **A filled login form still asks if it does more than log in.** Some sites ask for the password again before deleting an account, sending money or changing the email address. Added while building Tasks 8 and 9.

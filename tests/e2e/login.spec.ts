@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { refuse } from "../../shared/refusals.ts";
-import { approvalPages, approvalWindow, shareKavach } from "./shared.ts";
+import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 const { open, read, click, fill, valueOf } = shared;
@@ -18,7 +18,7 @@ test.beforeEach(async () => {
 /** Clicks, and says no to the question that must come. */
 async function clickIsAsked(label: string) {
   const result = click(label);
-  await (await approvalWindow(shared.kavach)).getByRole("button", { name: "No" }).click();
+  await press(await approvalWindow(shared.kavach), "No");
   expect(await result).toEqual(refuse("declined"));
   await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
 }

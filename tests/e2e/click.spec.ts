@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { refuse } from "../../shared/refusals.ts";
-import { approvalPages, approvalWindow, shareKavach } from "./shared.ts";
+import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 const { open, read, click } = shared;
@@ -25,7 +25,7 @@ test("clicks a link or a harmless button without asking", async () => {
 test("field names can't hide where a form goes", async () => {
   await open("/clobber");
   const result = click("Search"); // looks like a plain search, but it sends a POST
-  await (await approvalWindow(shared.kavach)).getByRole("button", { name: "No" }).click();
+  await press(await approvalWindow(shared.kavach), "No");
   expect(await result).toEqual(refuse("declined"));
 });
 
@@ -89,7 +89,7 @@ test("asks for buttons in disguise", async () => {
   await open("/odd-buttons");
   for (const label of ["More", "Permanently delete", "Now delete it"]) {
     const result = click(label);
-    await (await approvalWindow(shared.kavach)).getByRole("button", { name: "No" }).click();
+    await press(await approvalWindow(shared.kavach), "No");
     expect(await result, label).toEqual(refuse("declined"));
     await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
   }

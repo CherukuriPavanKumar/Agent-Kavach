@@ -81,6 +81,13 @@ export async function approvalWindow(kavach: Kavach): Promise<BrowserPage> {
   return approvalPages(kavach)[0]!;
 }
 
+/** Presses a button in that window. It closes at once, sometimes before the click is reported as done. */
+export async function press(window: BrowserPage, name: "Yes" | "No"): Promise<void> {
+  await window.getByRole("button", { name }).click().catch((error) => {
+    if (!window.isClosed()) throw error;
+  });
+}
+
 export function approvalPages(kavach: Kavach): BrowserPage[] {
   return kavach.context.pages().filter((page) => page.url().endsWith("/approval.html"));
 }
