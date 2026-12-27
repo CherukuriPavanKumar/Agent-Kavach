@@ -97,6 +97,14 @@ export function createVault({ local, session, now }: { local: Store; session: St
     }
   }
 
+  /** Deletes the vault for good. For when the passphrase is forgotten. */
+  function destroy(): Promise<void> {
+    return inTurn(async () => {
+      await lock();
+      await local.remove(VAULT);
+    });
+  }
+
   /** Call this when the agent does something. It starts the 30 minutes again. */
   async function touch(): Promise<void> {
     if ((await state()) === "unlocked") await session.set(LAST_ACTIVE, now());
@@ -195,7 +203,7 @@ export function createVault({ local, session, now }: { local: Store; session: St
   }
 
   return {
-    state, create, unlock, lock, touch,
+    state, create, unlock, lock, destroy, touch,
     logins, openLogin, saveLogin, deleteLogin,
     details, saveDetail, deleteDetail,
   };

@@ -1,4 +1,5 @@
 // The Kavach tab: the only tab the agent can use. Opens pages in it, and talks to the script inside them.
+import { SETTLE_MS } from "../../shared/config.ts";
 import type { ContentMessage, DocumentRead } from "../content-messages.ts";
 import { sessionStore } from "./store.ts";
 
@@ -52,23 +53,44 @@ export type ReadFrame = DocumentRead & { documentId: string };
 
 /** Reads the page and every frame in it. Not masked yet. Gives null if there is no page that can be read. */
 export async function readFrames(): Promise<ReadFrame[] | null> {
-  const tab = await kavachTab();
-  if (!tab) return null;
-  // This fails on Chrome's own pages and on error pages.
-  const added = await inTime(PAGE_WAIT_MS, () =>
-    chrome.scripting.executeScript({
-      target: { tabId: tab.id!, allFrames: true },
-      files: ["content/main.js"],
-      injectImmediately: true, // otherwise one slow frame would hold up the whole page
-    }),
-  );
-  const answers = (added ?? []).map(async ({ documentId, frameId }) => {
+  const answers = (await addScript(PAGE_WAIT_MS)).map(async ({ documentId, frameId }) => {
     const wait = frameId === 0 ? PAGE_WAIT_MS : FRAME_WAIT_MS;
     const read = await inTime(wait, () => askContent<DocumentRead | null>(documentId, { do: "read" }));
     return read && { ...read, documentId };
   });
   const frames = (await Promise.all(answers)).filter((frame) => frame !== null);
   return frames.some(({ path }) => path.length === 0) ? frames : null;
+}
+
+/** Waits after a click until the page is still and nothing is loading, or 5 seconds. */
+export async function waitUntilSettled(clickedDocument: string): Promise<void> {
+  const deadline = Date.now() + SETTLE_MS;
+  const timeLeft = () => Math.max(0, deadline - Date.now());
+  while (timeLeft() > 0) {
+    if ((await kavachTab())?.status === "complete") {
+      const documents = (await addScript(timeLeft()))
+        .filter(({ frameId, documentId }) => frameId === 0 || documentId === clickedDocument)
+        .map(({ documentId }) => askContent<boolean>(documentId, { do: "settle" }));
+      // This fails if the page is left meanwhile. Then the new page is waited for.
+      const still = documents.length > 0 && (await inTime(timeLeft(), () => Promise.all(documents)));
+      if (still && (await kavachTab())?.status === "complete") return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+/** Adds Kavach's script to every frame that doesn't have it. Gives none on Chrome's own pages and error pages. */
+async function addScript(ms: number) {
+  const tab = await kavachTab();
+  if (!tab) return [];
+  const added = await inTime(ms, () =>
+    chrome.scripting.executeScript({
+      target: { tabId: tab.id!, allFrames: true },
+      files: ["content/main.js"],
+      injectImmediately: true, // otherwise one slow frame would hold up the whole page
+    }),
+  );
+  return added ?? [];
 }
 
 /** Gives null if the work fails or takes too long. */

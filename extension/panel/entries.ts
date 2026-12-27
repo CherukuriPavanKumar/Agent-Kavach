@@ -1,7 +1,7 @@
 // The unlocked screen: the lists of logins and details, and the forms to add or change them.
 import type { Entries } from "../panel-messages.ts";
 import type { Detail, DetailInput, DetailKind, LoginInfo } from "../worker/vault.ts";
-import { ask, onSubmit, problemOf } from "./ask.ts";
+import { ask, onSecondPress, onSubmit, problemOf } from "./ask.ts";
 
 const loginList = document.querySelector<HTMLElement>("#logins")!;
 const loginForm = document.querySelector<HTMLFormElement>("#login")!;
@@ -117,19 +117,17 @@ function row(form: HTMLFormElement, title: string, about: string[], edit: Work, 
   });
 
   const editButton = button("Edit", () => edit().catch(showProblem));
-  const deleteButton = button("Delete", async () => {
-    if (deleteButton.textContent === "Delete") deleteButton.textContent = "Really delete?";
-    else await remove().catch(showProblem);
-  });
+  const deleteButton = button("Delete");
+  onSecondPress(deleteButton, "Really delete?", () => remove().catch(showProblem));
   item.append(name, ...facts, editButton, deleteButton);
   return item;
 }
 
-function button(label: string, work: () => Promise<unknown>): HTMLButtonElement {
+function button(label: string, work?: () => Promise<unknown>): HTMLButtonElement {
   const made = document.createElement("button");
   made.type = "button";
   made.textContent = label;
-  made.addEventListener("click", () => void work());
+  if (work) made.addEventListener("click", () => void work());
   return made;
 }
 

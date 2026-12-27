@@ -2,15 +2,13 @@
 import type { ToolRequest, ToolResult } from "../../shared/messages.ts";
 import { refuse } from "../../shared/refusals.ts";
 import { checkAddress } from "./address.ts";
+import { click } from "./click.ts";
 import { createQueue } from "./in-turn.ts";
 import { prepare } from "./outgoing.ts";
 import { readPage } from "./read-page.ts";
-import type { ActivityRecord } from "./record.ts";
+import type { ActivityRecord, Done } from "./record.ts";
 import { kavachTab, openInKavachTab } from "./tab.ts";
 import type { Vault } from "./vault.ts";
-
-/** What a tool did, before masking. The site is for your own record. */
-type Done = { result: ToolResult; site: string | null };
 
 export function createRouter(vault: Vault, record: ActivityRecord) {
   const inTurn = createQueue();
@@ -21,24 +19,25 @@ export function createRouter(vault: Vault, record: ActivityRecord) {
       if ((await vault.state()) !== "unlocked") return refuse("locked");
       await vault.touch();
 
-      let site: string | null = null;
+      let done: Omit<Done, "result"> = { site: null };
       let sent: ToolResult;
       try {
-        const done = await run(request, vault);
-        site = done.site;
+        const { result, ...about } = await run(request, vault, signal);
+        done = about;
         if ((await vault.state()) !== "unlocked") return refuse("locked"); // you locked it meanwhile
-        sent = await prepare(done.result, vault, request.tool === "read_page" ? request.part : undefined);
+        sent = await prepare(result, vault, request.tool === "read_page" ? request.part : undefined);
       } catch (error) {
+        if ((await vault.state()) !== "unlocked") return refuse("locked");
         logPlace(error);
         sent = refuse("internal");
       }
-      await record.addEntry({ time: Date.now(), tool: request.tool, site, outcome: sent.ok ? "ok" : sent.code, sent });
+      await record.addEntry({ time: Date.now(), tool: request.tool, ...done, outcome: sent.ok ? "ok" : sent.code, sent });
       return sent;
     });
   };
 }
 
-async function run(request: ToolRequest, vault: Vault): Promise<Done> {
+async function run(request: ToolRequest, vault: Vault, signal: AbortSignal): Promise<Done> {
   switch (request.tool) {
     case "open_page": {
       const address = checkAddress(request.address);
@@ -53,8 +52,9 @@ async function run(request: ToolRequest, vault: Vault): Promise<Done> {
       return { result: { ok: true, tool: "read_page", page }, site: new URL(page.address).origin };
     }
     case "click":
+      return click(request.id, vault, signal);
     case "fill":
-      return { result: refuse("no_page"), site: null }; // these can't use a page yet
+      return { result: refuse("no_page"), site: null }; // it can't use a page yet
   }
 }
 

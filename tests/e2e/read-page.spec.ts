@@ -5,16 +5,7 @@ import { shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 
-async function read(part?: number): Promise<Page> {
-  const result = await shared.agent.call("read_page", part ? { part } : {});
-  if (!result.ok || result.tool !== "read_page") throw new Error(JSON.stringify(result));
-  return result.page;
-}
-
-async function open(path: string): Promise<Page> {
-  expect(await shared.agent.call("open_page", { address: shared.site.home + path })).toMatchObject({ ok: true });
-  return read();
-}
+const { open, read } = shared;
 
 test("reads the login and account pages as in the design", async () => {
   await shared.kavach.ask({ do: "save_login", login: { name: "shop", sites: [shared.site.home], username: "priya.s", password: "S3cret!pass" } });

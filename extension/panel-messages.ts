@@ -1,4 +1,5 @@
 // What the side panel can ask the worker, and what it gets back.
+import type { OpenQuestion } from "./worker/approvals.ts";
 import type { LinkStatus } from "./worker/link.ts";
 import type { RecordEntry } from "./worker/record.ts";
 import type { Detail, DetailInput, LoginInfo, LoginInput, VaultState } from "./worker/vault.ts";
@@ -10,6 +11,8 @@ export type PanelRequest =
   | { do: "create_vault"; passphrase: string }
   | { do: "unlock"; passphrase: string }
   | { do: "lock" }
+  | { do: "delete_vault" } // when the passphrase is forgotten
+  | { do: "answer"; id: string; yes: boolean } // to the open question
   | { do: "entries" } // list the logins and details
   | { do: "record" } // what the agent has asked for and got
   | { do: "username"; id: string } // of one login, to edit it
@@ -24,6 +27,7 @@ export type Entries = { logins: LoginInfo[]; details: Detail[] };
 export type PanelAnswer = {
   status: LinkStatus;
   vault: VaultState;
+  question?: OpenQuestion; // what Kavach is asking you now
   code?: string;
   entries?: Entries;
   record?: RecordEntry[]; // oldest first

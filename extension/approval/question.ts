@@ -1,0 +1,56 @@
+// Shows a question with its Yes and No buttons. Used by the side panel and by the small window.
+import type { OpenQuestion, Question } from "../worker/approvals.ts";
+import type { AskReason } from "../worker/click-rules.ts";
+import { ask } from "../panel/ask.ts";
+
+/** So that a click or key press meant for something else can't say yes. */
+const YES_AFTER_MS = 500;
+
+const reasons: Record<AskReason, string> = {
+  risky_word: "This may send, change or delete something.",
+  submits_form: "This sends a form.",
+  no_label: "Kavach can't read what this button is for.",
+};
+
+const box = document.querySelector<HTMLElement>("#question")!;
+let shown: string | undefined; // the question's ID
+
+export function showQuestion(open: OpenQuestion | undefined): void {
+  if (open?.id === shown) return;
+  shown = open?.id;
+  box.hidden = !open;
+  box.replaceChildren(...(open ? [...describe(open.question), buttons(open.id)] : []));
+}
+
+function describe(question: Question): HTMLElement[] {
+  // The label comes from the page, so it is shown as a quote and can't pass as Kavach's own words.
+  return [
+    element("h2", "Let the agent click this?"),
+    element("blockquote", `“${question.label}”`),
+    element("p", `On ${question.site}`),
+    element("p", `${reasons[question.why]} The words in quotes come from the website.`),
+  ];
+}
+
+function buttons(id: string): HTMLElement {
+  const answer = async (yes: boolean) => {
+    yesButton.disabled = noButton.disabled = true;
+    await ask({ do: "answer", id, yes });
+    showQuestion(undefined);
+  };
+  const yesButton = element("button", "Yes");
+  const noButton = element("button", "No");
+  yesButton.disabled = true;
+  setTimeout(() => (yesButton.disabled = false), YES_AFTER_MS);
+  yesButton.addEventListener("click", () => void answer(true));
+  noButton.addEventListener("click", () => void answer(false));
+  const row = element("div", "");
+  row.append(yesButton, " ", noButton);
+  return row;
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(name: K, text: string): HTMLElementTagNameMap[K] {
+  const made = document.createElement(name);
+  made.textContent = text;
+  return made;
+}

@@ -6,9 +6,9 @@ import { APPROVAL_MS, PORT } from "../shared/config.ts";
 
 const source = path.resolve(import.meta.dirname, "../extension");
 
-const modules = ["worker/main.ts", "panel/panel.ts"];
+const modules = ["worker/main.ts", "panel/panel.ts", "approval/approval.ts"];
 const contentScript = "content/main.ts"; // Chrome runs this one as a plain script, not as a module
-const copied = ["manifest.json", "panel/panel.html", "panel/panel.css"];
+const copied = ["manifest.json", "panel/panel.html", "panel/panel.css", "approval/approval.html"];
 
 type Options = { out: string; port?: number; approvalMs?: number };
 

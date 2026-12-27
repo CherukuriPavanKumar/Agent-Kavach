@@ -90,6 +90,24 @@ li button {
   overflow-wrap: anywhere;
 }
 
+#question:not([hidden]) {
+  padding: 4px 16px 16px;
+  border: 2px solid light-dark(#b3261e, #f2b8b5);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+#question h2 {
+  margin-top: 8px;
+}
+
+blockquote {
+  max-height: 200px;
+  margin: 0;
+  overflow: auto;
+  font-size: 18px;
+}
+
 .problem {
   color: light-dark(#b3261e, #f2b8b5);
 }

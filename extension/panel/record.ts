@@ -5,6 +5,8 @@ import { ask } from "./ask.ts";
 const list = document.querySelector<HTMLElement>("#record")!;
 const rows = new Map<number, HTMLElement>(); // by the entry's time, so an opened row stays open
 
+const approvalWords = { yes: "you said yes", no: "you said no", no_answer: "you didn't answer" };
+
 export async function loadRecord(): Promise<void> {
   const entries = (await ask({ do: "record" })).record!;
   for (const time of rows.keys()) if (!entries.some((entry) => entry.time === time)) rows.delete(time);
@@ -20,7 +22,8 @@ export function clearRecord(): void {
 function row(entry: RecordEntry): HTMLElement {
   const summary = document.createElement("summary");
   const time = new Date(entry.time).toLocaleTimeString();
-  summary.textContent = [time, entry.tool, entry.site, entry.outcome].filter(Boolean).join(" · ");
+  const approval = entry.approval && approvalWords[entry.approval];
+  summary.textContent = [time, entry.tool, entry.site, approval, entry.outcome].filter(Boolean).join(" · ");
 
   const sent = document.createElement("pre");
   const details = document.createElement("details");

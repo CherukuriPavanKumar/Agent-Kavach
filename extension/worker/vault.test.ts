@@ -262,3 +262,16 @@ test("details shorter than 2 letters or digits are rejected", async () => {
   await vault.saveDetail({ kind: "NAME", values: ["Jo", "प्रिया"] });
   assert.equal((await vault.details()).length, 1);
 });
+
+test("starting over deletes the vault and everything in memory", async () => {
+  const { vault, local, session } = await openVault();
+  await vault.saveLogin(shop);
+  await local.set("pairingKey", "stays");
+  await session.set("record", ["something"]);
+  await vault.destroy();
+  assert.equal(await vault.state(), "none");
+  assert.deepEqual(await local.keys(), ["pairingKey"]);
+  assert.deepEqual(await session.keys(), []);
+  await vault.create(PASSPHRASE);
+  assert.deepEqual(await vault.logins(), []);
+});

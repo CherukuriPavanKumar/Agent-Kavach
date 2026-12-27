@@ -60,18 +60,22 @@ extension/  manifest.json, globals.d.ts (values set by the build)
             vault-crypto.ts, passphrase.ts, backup.ts
             panel-answers.ts  does what the panel asks
             patterns.ts, labels.ts, masking.ts
-            click-rules.ts, fill-rules.ts
+            click-rules.ts, fill-rules.ts  the rules, without anything from Chrome
+            click.ts       the click tool
             approvals.ts, record.ts
             read-page.ts   puts the page together from its frames
             items.ts       item numbers
             parts.ts       splits long pages
             outgoing.ts    the only way out: masks every result
   content/  main.ts, read.ts, describe.ts, visible.ts, act.ts
+            forms.ts       what a button would do with its form
+            still.ts       waits until the page stops changing
   panel/    panel.html, panel.css, panel.ts, words.ts
             ask.ts         requests to the worker, and forms
             entries.ts     lists and forms for logins and details
             record.ts      what the agent asked for and got
   approval/ approval.html, approval.ts
+            question.ts    shows a question, here and in the panel
 scripts/    build-extension.ts
 tests/      probe/  site/  e2e/
 ```
@@ -632,9 +636,9 @@ entries(): Promise<RecordEntry[]>
 ### Task 8: `click` and approvals
 
 **Files:**
-- Create: `extension/worker/click-rules.ts`, `extension/worker/approvals.ts`, `extension/approval/approval.html`, `extension/approval/approval.ts`, `extension/content/act.ts`
+- Create: `extension/worker/click-rules.ts`, `click.ts`, `approvals.ts`; `extension/approval/approval.html`, `approval.ts`, `question.ts`; `extension/content/act.ts`, `forms.ts`, `still.ts`
 - Modify: `extension/content/main.ts`, `extension/worker/router.ts`, `extension/panel/panel.ts`, `tests/site/server.ts`
-- Test: `extension/worker/click-rules.test.ts`, `tests/e2e/click.spec.ts`
+- Test: `extension/worker/click-rules.test.ts`, `tests/e2e/click.spec.ts`, `tests/e2e/approval.spec.ts`
 
 **Interfaces:**
 - Consumes: `findItem`, `askContent`, `addEntry`.
@@ -642,22 +646,22 @@ entries(): Promise<RecordEntry[]>
 
 ```ts
 // click-rules.ts
-type ClickFacts = { kind: "link" | "button"; label: string; submits: boolean; formWords: string;
+type ClickFacts = { kind: "link" | "button"; label: string; words: string; submits: boolean; formWords: string;
                     plainSearch: boolean; kavachLogin: boolean };
 decideClick(facts: ClickFacts): { ask: false } | { ask: true; why: "risky_word" | "submits_form" | "no_label" }
 
 // approvals.ts
-type Question = { kind: "click"; site: string; label: string }
+type Question = { kind: "click"; site: string; label: string; why: AskReason }
               | { kind: "details"; site: string; values: { label: string; value: string }[] };
 askUser(question: Question, signal: AbortSignal): Promise<"yes" | "no" | "no_answer" | "cancelled">
 
 // content/act.ts
-describeClick(localId: number): (ClickFacts & { submitsTo: string | null; passwordFields: number;
-                                  newPassword: boolean; formId: number | null; disabled: boolean }) | null
-clickItem(localId: number, expectedLabel: string): boolean  // false if it changed; replies before clicking
+describeClick(localId: number): ClickTarget | null   // the facts above, plus goesTo, submitsTo, passwordFields,
+                                                    // newPassword, formId and disabled. See content-messages.ts.
+clickItem(localId: number, expected: ClickTarget, answer: (willClick: boolean) => void): void   // answers before clicking
 ```
 
-- [ ] **Step 1: Write the failing rule tests**
+- [x] **Step 1: Write the failing rule tests**
 
 | Facts | Decision |
 |---|---|
@@ -673,7 +677,7 @@ clickItem(localId: number, expectedLabel: string): boolean  // false if it chang
 
   The risky words are the list in spec section 10. Form words count only when the click submits that form.
 
-- [ ] **Step 2: Write the failing browser tests**
+- [x] **Step 2: Write the failing browser tests**
 
 | Test | Must hold |
 |---|---|
@@ -688,16 +692,23 @@ clickItem(localId: number, expectedLabel: string): boolean  // false if it chang
 | `nothing happened` | A dead button → `changed: false`; clicked once only |
 | `new-tab links stay in the Kavach tab` | A `target="_blank"` link opens in the same tab; no new tab appears |
 
-- [ ] **Step 3: Run them.** FAIL.
-- [ ] **Step 4: Implement**
+- [x] **Step 3: Run them.** FAIL.
+- [x] **Step 4: Implement**
 
   - **Plain search:** a GET form with `role="search"`, a `type="search"` field, or a text field named `q`, `query` or `search`, and no password field.
   - **Approvals:** kept in worker memory only, so a worker stop cancels them. Shown in the panel if it is connected, otherwise in a `chrome.windows.create({ type: "popup" })` window. Answers are accepted only when `sender.origin` is the extension's own origin.
   - **After "Yes":** describe the item again. If its label, form or destination differs from what was shown, refuse with `stale_id`.
   - **Did it change:** compare the page's address, document and visible content before and after settling. Settling follows the limits in Global Constraints.
   - **New-tab links:** set the link's target to `_self` for the click, then restore it.
-- [ ] **Step 5: Run everything.** `npm run check && npm test && npm run e2e` → PASS.
-- [ ] **Step 6: Commit.** `git add extension tests && git commit -m "Click with fixed risk rules and user approvals"`
+- [x] **Step 5: Run everything.** `npm run check && npm test && npm run e2e` → PASS.
+- [x] **Step 6: Commit.** `git add extension tests && git commit -m "Click with fixed risk rules and user approvals"`
+
+**Decided while building**
+- `words` is everything written on the item, also what only screen readers get. So a bin icon whose hidden text is "Delete" asks too.
+- **A login form that does more still asks.** Some sites ask for the password again before deleting an account or sending money. So on a login Kavach has filled, any risky word except "submit" asks.
+- The whole destination address is compared after "Yes", not only its site.
+- Closing the approval window counts as no.
+- Added at the user's request: "Forgot your passphrase?" on the unlock screen deletes the vault, after a second press. Pairing stays.
 
 ---
 

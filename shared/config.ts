@@ -12,6 +12,10 @@ export const KEEPALIVE_MS = 20 * SECOND;
 /** Claude Code moves a call to the background after 2 minutes, so an approval must end sooner. */
 export const APPROVAL_MS = 90 * SECOND;
 
+/** After a click, the page counts as settled once it has been still this long, or after the longer time. */
+export const STILL_MS = 0.5 * SECOND;
+export const SETTLE_MS = 5 * SECOND;
+
 /** The vault locks after this long without agent activity. */
 export const LOCK_AFTER_MS = 30 * MINUTE;
 

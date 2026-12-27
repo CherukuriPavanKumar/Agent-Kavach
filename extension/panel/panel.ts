@@ -4,7 +4,8 @@ import type { LinkStatus } from "../worker/link.ts";
 import { suggestPassphrase } from "../worker/passphrase.ts";
 import { RECORD } from "../worker/record.ts";
 import type { VaultState } from "../worker/vault.ts";
-import { ask, onSubmit, problemOf } from "./ask.ts";
+import { showQuestion } from "../approval/question.ts";
+import { ask, onSecondPress, onSubmit, problemOf } from "./ask.ts";
 import { clearEntries, loadEntries } from "./entries.ts";
 import { clearRecord, loadRecord } from "./record.ts";
 import { words } from "./words.ts";
@@ -19,6 +20,7 @@ const statusWords: Record<LinkStatus, string> = {
 const createForm = document.querySelector<HTMLFormElement>("#create")!;
 const suggestion = document.querySelector<HTMLElement>("#suggestion")!;
 const unlockForm = document.querySelector<HTMLFormElement>("#unlock")!;
+const deleteVault = document.querySelector<HTMLButtonElement>("#delete-vault")!;
 const unlockedBox = document.querySelector<HTMLElement>("#unlocked")!;
 const activityBox = document.querySelector<HTMLElement>("#activity")!;
 const statusText = document.querySelector<HTMLElement>("#status")!;
@@ -30,6 +32,7 @@ let lockPressed = false;
 
 function show(answer: PanelAnswer): void {
   if (answer.vault !== screen) showScreen(answer.vault);
+  showQuestion(answer.question);
 
   statusText.textContent = statusWords[answer.status];
   if (answer.code) codeText.textContent = answer.code;
@@ -50,6 +53,7 @@ function showScreen(next: VaultState): void {
   createForm.reset();
   suggestion.textContent = "";
   unlockForm.reset();
+  unlockForm.querySelector("details")!.open = false;
   clearEntries();
   clearRecord();
 
@@ -73,6 +77,8 @@ onSubmit(createForm, async (fields) => {
 onSubmit(unlockForm, async (fields) => {
   show(await ask({ do: "unlock", passphrase: String(fields.get("passphrase")) }));
 });
+
+onSecondPress(deleteVault, "Really delete everything?", async () => show(await ask({ do: "delete_vault" })));
 
 // Chrome says when the saved vault changes, here or in another window's panel. This is what redraws the lists.
 chrome.storage.local.onChanged.addListener((changes) => {

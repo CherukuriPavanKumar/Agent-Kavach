@@ -8,10 +8,16 @@ export const RECORD = "record"; // in session storage
 /** Chrome allows 10 MB in session storage, for everything together. */
 export const MAX_CHARS = 4_000_000;
 
-export type RecordEntry = {
+/** What a tool did, before masking. */
+export type Done = {
+  result: ToolResult;
+  site: string | null; // where it happened
+  approval?: "yes" | "no" | "no_answer"; // if you were asked
+};
+
+export type RecordEntry = Omit<Done, "result"> & {
   time: number;
   tool: string;
-  site: string | null;
   outcome: "ok" | RefusalCode;
   sent: ToolResult; // exactly what the agent got
 };

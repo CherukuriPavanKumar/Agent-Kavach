@@ -8,6 +8,16 @@ export async function ask(request: PanelRequest): Promise<PanelAnswer> {
   return answer;
 }
 
+/** Makes a button that needs a second press, after asking "are you sure" in its own words. */
+export function onSecondPress(button: HTMLButtonElement, question: string, work: () => Promise<unknown>): void {
+  const label = button.textContent;
+  button.addEventListener("click", async () => {
+    const isSecond = button.textContent === question;
+    button.textContent = isSecond ? label : question;
+    if (isSecond) await work();
+  });
+}
+
 /** Where a form shows what went wrong. */
 export function problemOf(form: HTMLFormElement): HTMLElement {
   return form.querySelector<HTMLElement>(".problem")!;

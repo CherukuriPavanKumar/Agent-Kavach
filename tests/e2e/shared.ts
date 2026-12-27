@@ -1,6 +1,7 @@
 // One browser and one test site for all tests in a file, because starting and pairing take seconds.
 // Before each test Kavach starts over: only the pairing is kept, and the agent session is a new one.
-import { test } from "@playwright/test";
+import { expect, test, type Page as BrowserPage } from "@playwright/test";
+import type { Page, ToolResult } from "../../shared/messages.ts";
 import { startSite } from "../site/server.ts";
 import { startKavach } from "./harness.ts";
 
@@ -9,12 +10,30 @@ type Shared = {
   kavach: Kavach;
   site: Awaited<ReturnType<typeof startSite>>;
   agent: Awaited<ReturnType<Kavach["startAgent"]>>;
+  /** Reads the page, or one part of it, as the agent does. */
+  read(part?: number): Promise<Page>;
+  /** Opens a page of the test site, then reads it. */
+  open(path: string): Promise<Page>;
+  /** Clicks the item with this label. It must be on the page read last. */
+  click(label: string, signal?: AbortSignal): Promise<ToolResult>;
 };
 
 /** Call this once in a test file. The parts are filled in when each test starts. */
 export function shareKavach(): Shared {
   test.describe.configure({ mode: "default" }); // the tests of this file run in order, in one process
-  const shared = {} as Shared;
+  let latest: Page; // the page read last
+  const shared = {
+    async read(part) {
+      const result = await shared.agent.call("read_page", part ? { part } : {});
+      if (!result.ok || result.tool !== "read_page") throw new Error(JSON.stringify(result));
+      return (latest = result.page);
+    },
+    async open(path) {
+      expect(await shared.agent.call("open_page", { address: shared.site.home + path })).toMatchObject({ ok: true });
+      return shared.read();
+    },
+    click: (label, signal) => shared.agent.call("click", { id: idOf(latest, label) }, signal),
+  } as Shared;
 
   test.beforeAll(async () => {
     shared.site = await startSite();
@@ -35,4 +54,21 @@ export function shareKavach(): Shared {
     await shared.site?.close();
   });
   return shared;
+}
+
+/** The number of the item with exactly this label. */
+export function idOf(page: Page, label: string): number {
+  const found = page.items.flatMap((item) => ("id" in item && item.label === label ? [item.id] : []));
+  if (found.length !== 1) throw new Error(`Found ${found.length} items called "${label}"`);
+  return found[0]!;
+}
+
+/** The small Kavach window that opens when the panel is closed. */
+export async function approvalWindow(kavach: Kavach): Promise<BrowserPage> {
+  await expect.poll(() => approvalPages(kavach).length).toBe(1);
+  return approvalPages(kavach)[0]!;
+}
+
+export function approvalPages(kavach: Kavach): BrowserPage[] {
+  return kavach.context.pages().filter((page) => page.url().endsWith("/approval.html"));
 }

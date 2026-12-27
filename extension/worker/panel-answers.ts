@@ -1,5 +1,6 @@
 // Does what the side panel asks, and answers it. No answer ever contains a password.
 import type { PanelAnswer, PanelRequest } from "../panel-messages.ts";
+import { answerQuestion, dropQuestion, openQuestion } from "./approvals.ts";
 import type { startLink } from "./link.ts";
 import type { ActivityRecord } from "./record.ts";
 import type { Vault } from "./vault.ts";
@@ -21,6 +22,14 @@ export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLi
         return (await vault.unlock(request.passphrase)) ? {} : { problem: "That passphrase isn't right." };
       case "lock":
         await vault.lock();
+        dropQuestion();
+        return {};
+      case "delete_vault":
+        await vault.destroy();
+        dropQuestion();
+        return {};
+      case "answer":
+        answerQuestion(request.id, request.yes);
         return {};
       case "entries":
         return { entries: { logins: await vault.logins(), details: await vault.details() } };
@@ -47,6 +56,6 @@ export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLi
     const result = await perform(request).catch((error: Error) => ({
       problem: error.message || "Something went wrong inside Kavach.",
     }));
-    return { status: link.status(), vault: await vault.state(), ...result };
+    return { status: link.status(), vault: await vault.state(), question: openQuestion(), ...result };
   };
 }

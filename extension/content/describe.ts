@@ -11,12 +11,22 @@ const CHECKBOX = "input:is([type=checkbox], [type=radio])";
 const FIELD = "input:not([type=hidden]), textarea, [role=textbox], [role=searchbox]";
 
 const numbers = new WeakMap<Element, number>();
+const elements = new Map<number, WeakRef<Element>>(); // weak, so that removed elements can be forgotten
 let lastNumber = 0;
 
 /** An element's own number. It keeps it for as long as it exists. */
-function numberOf(element: Element): number {
-  if (!numbers.has(element)) numbers.set(element, ++lastNumber);
+export function numberOf(element: Element): number {
+  if (!numbers.has(element)) {
+    numbers.set(element, ++lastNumber);
+    elements.set(lastNumber, new WeakRef(element));
+  }
   return numbers.get(element)!;
+}
+
+/** The element with this number, or null if it is no longer on the page. */
+export function elementOf(number: number): Element | null {
+  const element = elements.get(number)?.deref();
+  return element?.isConnected ? element : null;
 }
 
 /** Describes an element that can be used and seen. Gives null for anything else. */

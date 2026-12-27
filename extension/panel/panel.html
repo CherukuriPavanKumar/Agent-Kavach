@@ -8,6 +8,7 @@
   </head>
   <body>
     <h1>Kavach</h1>
+    <section id="question" hidden></section>
 
     <form id="create" autocomplete="off" hidden>
       <h2>Create your vault</h2>
@@ -28,6 +29,11 @@
       <label>Passphrase <input name="passphrase" type="password" autocomplete="off" required /></label>
       <button>Unlock</button>
       <p class="problem" role="alert"></p>
+      <details>
+        <summary>Forgot your passphrase?</summary>
+        <p>It can't be recovered. You can delete this vault and make a new one. All its logins and details are lost.</p>
+        <button id="delete-vault" type="button">Delete this vault</button>
+      </details>
     </form>
 
     <main id="unlocked" hidden>

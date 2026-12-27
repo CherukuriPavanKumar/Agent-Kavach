@@ -71,7 +71,7 @@ test("the vault stays open through a worker stop, and locks on request and on re
 
 test("creating a vault asks for the same strong passphrase twice", async () => {
   const panel = await kavach.openPanel();
-  await expect(panel.getByText("can't be recovered")).toBeVisible();
+  await expect(panel.locator("#create").getByText("can't be recovered")).toBeVisible();
   await panel.getByRole("button", { name: "Suggest one" }).click();
   await expect(panel.locator("#suggestion")).toHaveText(/^[a-z]+(-[a-z]+){4,}$/);
 
@@ -197,4 +197,21 @@ test("the panel recovers when the worker can't answer at first", async () => {
   await panel.goto(`chrome-extension://${kavach.extensionId}/panel/panel.html`);
   await expect(panel.getByRole("button", { name: "Create vault" })).toBeVisible();
   await expect(panel.locator("#status")).toHaveText("Not paired");
+});
+
+test("a forgotten passphrase: start over, and stay paired", async () => {
+  await kavach.pair();
+  const panel = await kavach.openPanel();
+  await createVault(panel);
+  await addLogin(panel);
+  await panel.getByRole("button", { name: "Lock now" }).click();
+
+  await panel.getByText("Forgot your passphrase?").click();
+  const startOver = panel.locator("#unlock").getByRole("button", { name: "Delete this vault" });
+  await startOver.click();
+  await expect(panel.locator("#unlock")).toBeVisible(); // it asks again first
+  await panel.locator("#unlock").getByRole("button", { name: "Really delete everything?" }).click();
+  await createVault(panel);
+  await expect(panel.locator("#logins")).toBeEmpty();
+  await expect(panel.locator("#status")).toHaveText("Paired. Waiting for an agent to start.");
 });

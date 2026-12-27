@@ -80,6 +80,26 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
   "/framed": "<p>Framed: help@shop.example</p><button>Pay</button>",
   "/framed-secret": "<p>secret-frame</p>",
 
+  "/click": `<title>Click</title>
+    <form method="post" action="/delete"><button>Delete account</button></form>
+    <form method="post" action="/continue"><button>Continue</button></form>
+    <form action="/orders" role="search"><input name="q"><button>Search</button></form>
+    <form method="dialog"><button>Close</button></form>
+    <a href="/orders">Orders</a>
+    <a href="/orders" target="_blank">Orders in a new tab</a>
+    <a href="/slow">Slow page</a>
+    <button type="button" onclick="this.insertAdjacentText('afterend', 'More is here')">Show more</button>
+    <button type="button" onclick="fetch('/clicked', { method: 'POST' })">Nothing to see</button>
+    <button type="button" disabled>Switched off</button>
+    <label>Name <input></label>`,
+  // The fields' names hide the form's own "action" and "method" from a careless script.
+  "/clobber": `<title>Clobber</title><form method="post" action="/delete">
+    <input name="action" value="/orders"><input name="method" value="get"><input name="elements"><input type="search" name="q">
+    <button>Search</button></form>`,
+  "/ticker": `<title>Ticker</title><p id="ticker"></p>
+    <button onclick="this.insertAdjacentText('afterend', 'More is here')">Show more</button><a href="/orders">Orders</a>
+    <script>setInterval(() => (document.querySelector("#ticker").textContent = "Tick " + Date.now()), 50)</script>`,
+
   // About 200,000 characters, with a button after every paragraph.
   "/long": `<title>Long</title>${Array.from({ length: 200 }, (_, i) => `<p>${i}: ${words.repeat(22)}</p><button>Button ${i}</button>`).join("")}`,
   "/one-long-text": `<title>One</title><p>${words.repeat(3000)}</p>
