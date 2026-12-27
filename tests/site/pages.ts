@@ -8,6 +8,13 @@ const loginWith = (more: string) => `<title>Log in</title>
       <button>Sign in</button>${more}
     </form>`;
 
+/** The first page of a login on two pages. */
+const userPage = (more = "") => `<title>Log in</title>
+    <form method="post" action="/login-user"><h1>Welcome back</h1>
+      <label>Email <input type="email" id="email" name="email"></label>${more}
+      <button>Next</button>
+    </form>`;
+
 const words = "The quick brown fox jumps over the lazy dog. ";
 
 export const readingPages: Record<string, string | ((sites: Sites) => string)> = {
@@ -112,6 +119,15 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
   </script>`),
   "/login-elsewhere": ({ otherSite }) => loginWith("").replace("<button>", `<button formaction="${otherSite}/login">`),
   "/login-deletes": loginWith("").replace("Welcome back", "Delete your account").replace("Sign in", "Continue"),
+  "/login-user": userPage(),
+  "/login-pw": `<title>Log in</title><form method="post" action="/login"><h1>Welcome back</h1>
+    <label>Password <input type="password" id="pw" name="password"></label><button>Sign in</button></form>`,
+  "/user-more": userPage(`<label>New address <input name="address"></label>`),
+  "/user-subscribes": userPage().replace("Next", "Get news"),
+  "/user-deletes": userPage().replace("Welcome back", "Delete your account"),
+  "/user-warns": userPage(`<p>This can't be undone.</p>`),
+  "/user-elsewhere": ({ otherSite }) => userPage().replace("/login-user", `${otherSite}/login-user`),
+  "/user-address": userPage().replace("/login-user", "/account/delete"),
   "/sign-up": loginWith("").replace("<button>", `<label>Password again <input type="password"></label><button>`),
   "/login-framed": ({ home, otherSite }) => `<title>Framed logins</title>
     <iframe src="${home}/login" width="300" height="200"></iframe>

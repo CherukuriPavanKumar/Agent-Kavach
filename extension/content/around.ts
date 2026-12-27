@@ -1,0 +1,55 @@
+// Looks around a button for signs that it does something serious: in the title, headings, nearby text, and its form.
+import { dangersAround, dangersInAddress, type Danger } from "../worker/danger.ts";
+import { isField } from "./describe.ts";
+import { headingsAbove } from "./forms.ts";
+import { isLike, own } from "./own.ts";
+import { isTextVisible } from "./visible.ts";
+
+const NEARBY_CHARS = 300;
+const CARD_FIELD = /\bcc-(?:number|csc|exp)|card.?(?:number|no\b)|cardnumber|ccnum|\bcv[vc]\b/i;
+
+/** Only the kinds of danger, not the words. So a title that keeps changing doesn't make every click out of date. */
+export function dangersNear(element: Element, form: HTMLFormElement | null, goesTo: string | null): Danger[] {
+  const place = form ?? element;
+  const found = [
+    ...dangersAround(headingsAbove(place)),
+    ...dangersAround(form ? textIn(form) : ""),
+    ...dangersAround(textBefore(place)),
+    ...dangersInAddress(goesTo ?? ""),
+    ...(form && Array.from(own(form, "elements")).some(isCardField) ? ["paying" as const] : []),
+  ];
+  return [...new Set(found)].sort();
+}
+
+function isCardField(field: Element): boolean {
+  if (!(field instanceof HTMLInputElement) || field.type === "hidden") return false;
+  return CARD_FIELD.test([field.autocomplete, field.name, field.id].join(" "));
+}
+
+/** The visible text inside a form, without the words on buttons and links: they are about other clicks. */
+function textIn(form: Element): string {
+  const walker = document.createTreeWalker(form, NodeFilter.SHOW_TEXT);
+  const texts: string[] = [];
+  while (walker.nextNode()) if (countsAsText(walker.currentNode as Text, form)) texts.push((walker.currentNode as Text).data);
+  return texts.join(" ");
+}
+
+/** The last 300 characters before an element. */
+function textBefore(place: Element): string {
+  const walker = document.createTreeWalker(own(place, "getRootNode").call(place), NodeFilter.SHOW_TEXT);
+  walker.currentNode = place;
+  let text = "";
+  while (text.length < NEARBY_CHARS && walker.previousNode()) {
+    const node = walker.currentNode as Text;
+    if (countsAsText(node, null)) text = `${node.data.replace(/\s+/g, " ")} ${text}`;
+  }
+  return text.slice(-NEARBY_CHARS);
+}
+
+function countsAsText(text: Text, inside: Element | null): boolean {
+  if (text.data.trim() === "") return false;
+  for (let outer = text.parentElement; outer && outer !== inside; outer = own(outer, "parentElement")) {
+    if (isLike(outer, "button, a[href], [role=button], [role=link], select, script, style") || isField(outer)) return false;
+  }
+  return isTextVisible(text);
+}

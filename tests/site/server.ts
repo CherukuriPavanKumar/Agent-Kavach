@@ -36,6 +36,10 @@ export async function startSite(port = 0) {
       response.writeHead(303, { location: "/account?session=abc123" }).end();
       return;
     }
+    if (path === "/login-user" && request.method === "POST") {
+      response.writeHead(303, { location: "/login-pw" }).end();
+      return;
+    }
     if (path === "/moved") {
       response.writeHead(302, { location: "/orders?token=abc123" }).end();
       return;

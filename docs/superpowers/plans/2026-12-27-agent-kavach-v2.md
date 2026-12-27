@@ -135,18 +135,18 @@ parts: ("username" | "password")[];
 isKavachLogin(click, lastFill): boolean   // same name; also true for the username page
 ```
 
-- [ ] **Step 1: Write the failing logic tests** for the word table in spec section 5. Include: "Payload" and "Postcode" → none; "/account/delete" → deleting; "Update your email" → security; "Update cart" → none; "This can't be undone" → deleting. Also with look-alike letters and invisible characters, as version 1's `readings` handles.
-- [ ] **Step 2: Write the failing browser tests**
+- [x] **Step 1: Write the failing logic tests** for the word table in spec section 5. Include: "Payload" and "Postcode" → none; "/account/delete" → deleting; "Update your email" → security; "Update cart" → none; "This can't be undone" → deleting. Also with look-alike letters and invisible characters, as version 1's `readings` handles.
+- [x] **Step 2: Write the failing browser tests**
 
 | Test | Must hold |
 |---|---|
 | `a two-page login doesn't ask` | Username, "Next", password, "Sign in" → account page; 0 questions |
 | `the username page asks when it does more` | Asks for each of: a second field; button "Subscribe"; heading "Delete your account"; form to the other site; username typed by the agent instead of from the login; form address `/account/delete` |
 
-- [ ] **Step 3: Run them.** FAIL.
-- [ ] **Step 4: Implement** the five conditions of spec section 7. The button's words must match `/^(next|continue|log ?in|sign ?in|submit)$/i` after tidying. Version 1's path for a form with a password stays untouched.
-- [ ] **Step 5: Run everything.** PASS.
-- [ ] **Step 6: Commit.** `Log in on two pages without an extra question`
+- [x] **Step 3: Run them.** FAIL.
+- [x] **Step 4: Implement** the five conditions of spec section 7. The button's words must match `/^(next|continue|log ?in|sign ?in|submit)$/i` after tidying. Version 1's path for a form with a password stays untouched.
+- [x] **Step 5: Run everything.** PASS.
+- [x] **Step 6: Commit.** `Log in on two pages without an extra question`
 
 ### Task 4: Tabs and windows
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkLabelFill, checkVaultFill, isKavachLogin, parseValue, type FieldFacts } from "./fill-rules.ts";
+import { checkLabelFill, checkVaultFill, isKavachLogin, parseValue, type FieldFacts, type LastFill } from "./fill-rules.ts";
 
 test("values", () => {
   assert.deepEqual(parseValue("{{vault:shop.password}}"), { kind: "vault", name: "shop", part: "password" });
@@ -65,9 +65,12 @@ test("a label goes into a text field on a site where its value was seen", () => 
   }
 });
 
+const click = {
+  documentId: "D", formId: 7, passwordFields: 1, newPassword: false, submitsTo: SHOP, choices: [1, 2], label: "Sign in", around: [],
+};
+
 test("a login Kavach has just filled", () => {
-  const click = { documentId: "D", formId: 7, passwordFields: 1, newPassword: false, submitsTo: SHOP, choices: [1, 2] };
-  const lastFill = { documentId: "D", formId: 7, loginId: "L", sites: [SHOP], fields: [1, 2] };
+  const lastFill: LastFill = { documentId: "D", formId: 7, loginId: "L", sites: [SHOP], fields: [1, 2], parts: ["username", "password"] };
   assert.equal(isKavachLogin(click, lastFill), true);
   assert.equal(isKavachLogin(click, null), false);
   for (const change of [
@@ -76,4 +79,24 @@ test("a login Kavach has just filled", () => {
   ]) {
     assert.equal(isKavachLogin({ ...click, ...change }, lastFill), false, JSON.stringify(change));
   }
+});
+
+test("the first page of a login, with only the username", () => {
+  const next = { ...click, passwordFields: 0, choices: [1], label: "Next" };
+  const lastFill: LastFill = { documentId: "D", formId: 7, loginId: "L", sites: [SHOP], fields: [1], parts: ["username"] };
+  for (const label of ["Next", "continue", "Log in", "Login", "SIGN IN", "Submit"]) {
+    assert.equal(isKavachLogin({ ...next, label }, lastFill), true, label);
+  }
+  for (const label of ["", "Subscribe", "Next: pay", "Sign up", "Email", "Nächste"]) {
+    assert.equal(isKavachLogin({ ...next, label }, lastFill), false, label);
+  }
+  for (const change of [
+    { documentId: "E" }, { formId: 8 }, { choices: [1, 2] }, { choices: [2] }, { choices: [] }, { submitsTo: "https://evil.example" },
+    { around: ["deleting" as const] }, { around: ["paying" as const] }, { around: ["security" as const] },
+  ]) {
+    assert.equal(isKavachLogin({ ...next, ...change }, lastFill), false, JSON.stringify(change));
+  }
+  // A page can turn its password field into a text field. That is no username page.
+  assert.equal(isKavachLogin(next, { ...lastFill, parts: ["password"] }), false);
+  assert.equal(isKavachLogin(next, { ...lastFill, parts: ["username", "password"] }), false);
 });

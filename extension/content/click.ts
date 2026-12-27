@@ -1,6 +1,7 @@
 // Clicks things on the page. Each time it first checks that nothing has changed since the worker decided.
 import type { ClickTarget } from "../content-messages.ts";
 import { allText, describe, elementOf, isSame, tidy, visibleText } from "./describe.ts";
+import { dangersNear } from "./around.ts";
 import { formFacts, submitterOf } from "./forms.ts";
 import { own } from "./own.ts";
 
@@ -10,13 +11,15 @@ export function describeClick(localId: number): ClickTarget | null {
   const item = element && describe(element);
   if (!item || (item.type !== "link" && item.type !== "button")) return null;
   const form = formFacts(element);
+  const goesTo = form.goesTo ?? element.closest("a, area")?.getAttribute("href") ?? null;
   return {
     kind: item.type,
     label: item.label,
     words: wordsOn(element),
     disabled: item.disabled ?? false,
     ...form,
-    goesTo: form.goesTo ?? element.closest("a, area")?.getAttribute("href") ?? null,
+    goesTo,
+    around: dangersNear(element, submitterOf(element)?.form ?? null, form.goesTo),
   };
 }
 

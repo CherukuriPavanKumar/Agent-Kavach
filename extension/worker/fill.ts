@@ -167,8 +167,10 @@ async function noteTyped({ item, field, source }: Planned): Promise<void> {
   if ("login" in source) {
     if (field.formId === null) return;
     const { id: loginId, sites } = source.login;
-    const fields = sameForm && last.loginId === loginId ? last.fields : [];
-    await sessionStore.set(LAST_FILL, { documentId, formId: field.formId, loginId, sites, fields: [...fields, localId] } satisfies LastFill);
+    const before = sameForm && last.loginId === loginId ? last : { fields: [], parts: [] };
+    const fields = [...before.fields, localId];
+    const parts = [...new Set([...before.parts, source.part])];
+    await sessionStore.set(LAST_FILL, { documentId, formId: field.formId, loginId, sites, fields, parts } satisfies LastFill);
   } else if (sameForm) {
     await sessionStore.set(LAST_FILL, { ...last, fields: last.fields.filter((one) => one !== localId) });
   }

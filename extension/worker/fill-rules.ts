@@ -1,5 +1,6 @@
 // Decides what may be typed where. The rules are in section 9 of the design.
 import type { RefusalCode } from "../../shared/refusals.ts";
+import type { Danger } from "./danger.ts";
 import { BARE_LABEL, KAVACH_LABEL, VAULT_REFERENCE } from "./labels.ts";
 
 export type FillValue =
@@ -17,7 +18,9 @@ export type FieldFacts = {
 };
 
 /** The last login Kavach typed, to recognise its form. The fields are the ones that still hold what Kavach typed. */
-export type LastFill = { documentId: string; formId: number; loginId: string; sites: string[]; fields: number[] };
+export type LastFill = {
+  documentId: string; formId: number; loginId: string; sites: string[]; fields: number[]; parts: ("username" | "password")[];
+};
 
 const TEXT_TYPES = ["text", "email", "tel", "search", "url", "textarea", "editable"];
 
@@ -53,7 +56,12 @@ function hasUnclearSite({ frameOrigin, outerOrigins }: FieldFacts): boolean {
 type LoginClick = {
   documentId: string; formId: number | null; passwordFields: number; newPassword: boolean; submitsTo: string | null;
   choices: number[]; // the fields a person could fill in
+  label: string;
+  around: Danger[];
 };
+
+/** All that a button may say on the first page of a login, where only the username is asked for. */
+const GOES_ON = /^(next|continue|log ?in|sign ?in|submit)$/i;
 
 /** Whether this click sends a login that Kavach has just filled, to a site that login allows. */
 export function isKavachLogin(click: LoginClick, lastFill: LastFill | null): boolean {
@@ -61,11 +69,25 @@ export function isKavachLogin(click: LoginClick, lastFill: LastFill | null): boo
     lastFill !== null &&
     click.documentId === lastFill.documentId &&
     click.formId === lastFill.formId &&
-    click.passwordFields === 1 &&
-    !click.newPassword &&
+    (isWholeLogin(click) || isUsernamePage(click, lastFill)) &&
     // Anything else in the form means it does more, such as setting a new email address.
     click.choices.every((field) => lastFill.fields.includes(field)) &&
     click.submitsTo !== null &&
     lastFill.sites.includes(click.submitsTo)
+  );
+}
+
+function isWholeLogin(click: LoginClick): boolean {
+  return click.passwordFields === 1 && !click.newPassword;
+}
+
+/** The first page of a login on two pages. Many other forms ask for an email too, so this is much stricter. */
+function isUsernamePage(click: LoginClick, lastFill: LastFill): boolean {
+  return (
+    click.passwordFields === 0 &&
+    click.choices.length === 1 &&
+    lastFill.parts.every((part) => part === "username") &&
+    GOES_ON.test(click.label.trim()) &&
+    click.around.length === 0
   );
 }

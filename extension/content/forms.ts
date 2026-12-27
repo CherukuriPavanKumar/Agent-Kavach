@@ -41,7 +41,7 @@ export function sendingFacts(form: HTMLFormElement, submitter: Submitter | null)
     goesTo,
     submits: true,
     formWords: headingsOf(form),
-    pageWords: passwords.length > 0 ? wordsAbove(form) : "", // only then, because a title can change often
+    pageWords: passwords.length > 0 ? headingsAbove(form) : "", // only then, because a title can change often
     plainSearch: method === "get" && passwords.length === 0 && (forSearching || isInSearch(form)),
     formId: numberOf(form),
     submitsTo: originOf(goesTo),
@@ -78,9 +78,10 @@ function headingsOf(form: HTMLFormElement): string {
   return [label, ...Array.from(headings, visibleText)].join(" · ");
 }
 
-function wordsAbove(form: HTMLFormElement): string {
+/** The page's title, and every heading above an element. */
+export function headingsAbove(element: Element): string {
   const above = Array.from(document.querySelectorAll(HEADINGS)).filter((heading) => {
-    return heading.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING;
+    return heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING;
   });
   return [titleOfPage(), ...above.map(visibleText)].join(" · ");
 }

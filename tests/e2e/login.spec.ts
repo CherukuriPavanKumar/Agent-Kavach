@@ -138,6 +138,38 @@ test("asks when the login goes elsewhere, or is more than a login", async () => 
   expect(shared.site.logins()).toEqual([]);
 });
 
+test("a login on two pages doesn't ask", async () => {
+  await open("/login-user");
+  expect(await fill({ Email: login.Email })).toEqual(filled(1));
+  expect(await click("Next")).toEqual({ ok: true, tool: "click", changed: true });
+  await read();
+  expect(await fill({ Password: login.Password })).toEqual(filled(1));
+  expect(await click("Sign in")).toEqual({ ok: true, tool: "click", changed: true });
+  expect(shared.site.posts("/login-user")).toBe(1);
+  expect(shared.site.logins()).toEqual([{ password: PASSWORD }]);
+  expect(approvalPages(shared.kavach)).toEqual([]);
+});
+
+test("the first page of a login asks when it does more, or isn't one", async () => {
+  test.setTimeout(60_000);
+  for (const [path, label] of [
+    ["/user-more", "Next"], ["/user-subscribes", "Get news"], ["/user-deletes", "Next"], ["/user-warns", "Next"],
+    ["/user-elsewhere", "Next"], ["/user-address", "Next"],
+  ] as const) {
+    await open(path);
+    await fill({ Email: login.Email });
+    await clickIsAsked(label);
+  }
+  await open("/login-user"); // the agent typed this one itself
+  await fill({ Email: "me@example.com" });
+  await clickIsAsked("Next");
+  await open("/login-user"); // and here it changed what Kavach had typed
+  await fill({ Email: login.Email });
+  await fill({ Email: "me@example.com" });
+  await clickIsAsked("Next");
+  expect(shared.site.posts("/login-user")).toBe(0);
+});
+
 test("locking forgets that a login was filled", async () => {
   await open("/login");
   await fill(login);

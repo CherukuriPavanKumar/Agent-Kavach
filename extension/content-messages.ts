@@ -2,6 +2,7 @@
 // These answers are not masked yet, so they must never leave the extension as they are.
 import type { PageItem } from "../shared/messages.ts";
 import type { ClickFacts } from "./worker/click-rules.ts";
+import type { Danger } from "./worker/danger.ts";
 import type { FieldFacts } from "./worker/fill-rules.ts";
 
 /** Stands in a text where two elements touch, as in <b>Phone</b><i>98765</i>. It is invisible, and never sent. */
@@ -47,6 +48,7 @@ export type ClickTarget = Omit<ClickFacts, "kavachLogin"> & {
   passwordFields: number;
   choices: number[]; // the fields in the form that a person could fill in
   newPassword: boolean; // a field for choosing a password, as on a sign-up form
+  around: Danger[]; // signs in the title, headings, nearby text, form fields and form address
 };
 
 /** What Enter would do in a field, said as a click, because it mostly presses the form's button. */

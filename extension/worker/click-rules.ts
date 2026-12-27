@@ -1,6 +1,6 @@
 // Decides whether you must say yes before a click. The rules are in section 10 of the design.
 
-import { EDGE } from "../content-messages.ts";
+import { readings } from "./danger.ts";
 
 export type ClickFacts = {
   kind: "link" | "button";
@@ -51,10 +51,4 @@ export function decideClick(facts: ClickFacts): ClickDecision {
 
 function riskyWords(text: string): string[] {
   return Array.from(text.matchAll(riskyWord), ([word]) => word.toLowerCase());
-}
-
-/** A text without look-alike letters and invisible characters. Where two elements touch, it is read both ways. */
-function readings(text: string): string[] {
-  const plain = text.normalize("NFKC");
-  return [plain, plain.replaceAll(EDGE, " ")].map((one) => one.replace(/\p{Cf}/gu, ""));
 }
