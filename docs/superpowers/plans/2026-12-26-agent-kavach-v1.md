@@ -923,7 +923,7 @@ test("a damaged or huge file is refused", ...)       // zod check; over 5 MB →
   Expected: the right answer, no prompts after unlocking, and a correct record in the panel. Then try 3 real login pages chosen by the user, and note which work in the README.
   Done so far: the user logged in to the practice site with their own Chrome and Claude Code. Still to do: their 3 real login pages.
 
-- [ ] **Step 6: Commit.** `git add tests docs README.md && git commit -m "Prove version 1 and document setup"`
+- [x] **Step 6: Commit.** `git add tests docs README.md && git commit -m "Prove version 1 and document setup"`
 - [x] **Step 7: Fresh reviewer** for Tasks 10 to 12, with the whole branch available. Nothing critical. All 12 findings are fixed; those in the code have a test that failed first, or a deliberate break that the test catches. The main ones:
   - A name that touches your own email in the page's code was sent unmasked.
   - "Delete your account" above a password form wasn't noticed, only inside it. Now the page's title and the headings above the form count too.
