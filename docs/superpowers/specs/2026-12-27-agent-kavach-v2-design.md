@@ -1,0 +1,226 @@
+# Agent Kavach: design, version 2
+
+Status: waiting for approval.
+
+This builds on the [version 1 design](2026-12-26-agent-kavach-design.md). Anything not mentioned here stays as it is in version 1. The [version 2 brief](../../kavach-v2-brief.md) says what to build and why. Where this document differs from the brief, the user agreed on 2026-12-27.
+
+Items marked **[call]** are details settled while writing. Section 13 lists them for you to check.
+
+## 1. What this is and why
+
+**Give any AI agent a permission slip, not your whole browser.** You approve a task once. Kavach enforces its limits, watches what moves between sites, and shows you afterwards what happened.
+
+**It fails, even if it technically works, if**
+- you still press "yes" all the time without reading
+- a pass lets through something you would have wanted to stop, and the documents didn't warn you
+- you can't explain how a part works
+
+## 2. Approaches considered
+
+| Question | Chosen | Rejected, and why |
+|---|---|---|
+| Where the pass is enforced | A layer in the extension, around version 1's rules. For a click, a pass can only skip a question that version 1 would ask. | New rules that replace version 1's: tested code would be rewritten. In the server: the agent started that program, so it can't be trusted to hold limits. |
+| How text is followed between sites | Exact comparison for public pages, and the cautious rule for private sites | Marking every word: an agent rewrites text, so it would look safer than it is |
+| How pop-ups opened by a page's script work | You click the button yourself | The `contentSettings` permission: it also allows changing camera, microphone and cookie settings on every site |
+
+## 3. The order of checks
+
+Every request from the agent goes through these, in the worker, one request at a time:
+
+```
+ 1 vault locked?            refuse
+ 2 your turn?               refuse
+ 3 pass ended?              refuse, unless it asks for a new pass
+ 4 site outside the pass?   ask to add it
+ 5 version 1's checks       refuse: wrong site for a login, wrong field, frame, stale ID
+ 6 border                   ask: text may be moving between sites
+ 7 click and detail rules   ask, unless the pass covers it
+ 8 check again, then act
+ 9 mask the result, write the record, answer
+```
+
+A refusal in step 5 is never turned into a question. A password on the wrong site stays refused.
+
+## 4. Task Pass
+
+**The request.** The agent calls `request_pass` with a goal, sites, login names, detail labels, whether it wants to send forms or messages, allowed flows, and a number of minutes (1 to 120, 30 if it gives none **[call]**).
+
+**What you see,** in the panel or in Kavach's own window:
+
+```
+ The agent asks for a pass
+ The agent says it is for: “Buy the blue kettle”    ← marked as the agent's claim
+
+ Sites      [x] https://shop.example     [+ add a site]
+ Logins     [x] shop
+ Details    [x] MY_NAME   [x] MY_ADDRESS
+ Between sites   [x] text from https://shop.example may go to https://maps.example
+ [ ] Send forms on these sites without asking      (the agent asks for this)
+ [ ] Send messages on these sites without asking
+ Time       30 minutes
+
+ Kavach always asks before anything it recognises as paying,
+ deleting or changing security settings.
+ [Approve]  [Refuse]
+```
+
+- You can untick anything, add a site and change the time before you approve.
+- Forms and messages are always unticked at first, even if the agent asked for them.
+- The request stays open for 10 minutes. Each call waits up to 90 seconds, then says `waiting`, and the agent calls again. Meanwhile its other requests are refused **[call]**.
+- The agent gets back the terms you approved, so it knows its limits.
+
+**Inside the pass, no question for:** opening and reading its sites, its logins, its details on its sites, the listed flows, and forms or messages if you turned those on.
+
+**Outside it, Kavach asks** and shows only what would be added: one site, one login or one detail. A yes adds only that. A site added later is not covered by the forms and messages choices, because you made those for the first list **[call]**.
+
+**The agent can't widen its pass.** A second `request_pass` during a pass is a question that lists only the additions.
+
+**A pass ends** at its time limit, with "Stop now", when the vault locks, when the browser restarts, or when a new agent session starts. An action that is under way is cancelled if it hasn't happened yet.
+
+**After it ends, everything is refused** until you approve a new pass or press "Continue without a pass" in the panel. This also holds after a lock or a browser restart in the same agent session **[call]**. A new agent session starts under version 1's rules.
+
+## 5. Forms inside a pass
+
+This is where version 2 is weaker than version 1. You agreed to it on 2026-12-27, and the threat model says so.
+
+Version 1's rules decide first. If they don't ask, Kavach asks only for a button whose own words are a danger sign, such as "Update password". If they would ask, the pass skips the question only when **all** of these are true:
+
+- you turned on "Send forms" (or "Send messages", for a message)
+- the page and the place the form goes to are both among the sites you approved at the start
+- the button has a readable label
+- there is no danger sign
+
+**Danger signs** are looked for in the button's words, the page's title, the headings above and in the form, the text in the form and up to 300 characters before it **[call]**, the form's address, and its fields.
+
+| Sign | On the button | Around it, or in the form's address | Fields |
+|---|---|---|---|
+| Paying | pay, payment, buy, purchase, order, donate, subscribe, transfer | pay, payment, transfer, card number, cvv, cvc | card number, card code |
+| Deleting | delete, remove, deactivate, erase, close account | the same, and "can't be undone", "permanently" | |
+| Security | change, update, new or reset, near password, email, phone or security | the same, and two-factor, 2FA, passkey, recovery | any password field, unless it is a login Kavach filled |
+
+**A message** is a click whose words include send, post, publish, reply, share or invite, or a form with a large text box **[call]**. It needs the "Send messages" choice.
+
+Every form and message sent without asking is written in the record, and later listed in the receipt.
+
+**What this costs.** Version 1 would ask before a delete button labelled "Continue" in a form. Inside a pass with forms on, Kavach asks only if something around it gives it away. In the other direction, "Continue to payment" asks although it doesn't pay yet.
+
+## 6. Border control
+
+**It is always on, with or without a pass.** Ending a pass doesn't switch it off, because the agent still remembers what it read. It ends with the agent session.
+
+**What is checked:** text the agent writes itself, when it goes into a field, and the whole address in `open_page`. The destination is the site of the field, and also the site its form goes to.
+
+**What isn't:** clicking a link or button that is already on the page, because the agent didn't write that. Opening the front page of a site in your pass isn't checked either, because you chose that address **[call]**.
+
+| Where the agent has read | Rule |
+|---|---|
+| **A private site** | Kavach asks before any text of the agent goes to another site |
+| **Any other site** | Kavach asks only if the text is a copy of something from there |
+
+**A site is private,** from then on, if Kavach logged in there, if you finished a handoff there **[call]**, if a page showed a saved detail or a hidden password, or if it had a "Log out" or "Sign out" button or link.
+
+**A copy** is any of these, ignoring case and punctuation **[call]**: the whole text, if it has 8 or more characters; 4 or more words in a row; or one word of 5 or more characters with a digit in it, such as an order number. Text that the destination has already shown doesn't count.
+
+**The question** shows the text, where it came from or may have come from, and where it is going. You can say "Yes, this once". Inside a pass you can also allow that direction for the rest of the pass.
+
+**Labels** such as `[EMAIL_1]` keep version 1's rules. A flow in the pass covers them too.
+
+**What Kavach remembers**
+- In memory: the names of the sites that were read, which are private, and the masked text of the others, up to 1 million characters.
+- Locking clears the text but keeps the site names until the agent session ends. A site whose text is gone is treated as private.
+- On disk: only the agent session's random ID, and whether it has read anything or had a pass. No site names. After a browser restart in the same session, Kavach therefore asks before every text and every address.
+
+**What this misses,** and the threat model will say so
+- Text from a public page that the agent rewrites, translates or encodes.
+- A private page without any of the signs above, for example in another language.
+- Information passed on by which link is clicked or which option is chosen.
+- What a page's own scripts send.
+- A conversation that is continued in a new agent session. To Kavach it looks new.
+
+## 7. Ordinary sites
+
+**Enter key: `press_enter`.** Takes a field's ID. A page's script gets the key first. If it doesn't stop it, Kavach sends the form, as a browser would. A plain search doesn't ask. Anything else follows the rules for clicking the form's button. Sites that insist on a real key press won't work.
+
+**Two-page logins.** Clicking on after the username doesn't ask if all of these are true:
+- Kavach filled the username from a login, on that login's own site
+- it is the only field a person could fill in, and the form has no password field
+- the form goes to a site that login allows
+- the button says only next, continue, log in, sign in or submit
+- the title, headings and address have no danger sign
+
+**Tabs.** A tab becomes a Kavach tab if Chrome says a page in a Kavach tab opened it (`webNavigation`). A tab you open yourself never does.
+- After the agent's own click, the new tab is used at once. `switch_tab` goes back.
+- Any other new window, such as a sign-in pop-up you opened, is **yours**: the agent isn't told what is in it and can't use it until you press "Done" in the panel. "Keep it private" leaves it out for good. After "Done", the normal rules for its site apply.
+- `read_page` lists the open Kavach tabs only when there is more than one.
+- A form that would open a new tab still opens in the same one, as in version 1 **[call]**.
+
+**Your turn: `hand_over`.** For passkeys, CAPTCHAs, codes by SMS or email, and anything you prefer to do yourself.
+- From then on every request is refused, and Kavach doesn't read the page.
+- Only "Done", a lock or a new agent session ends it. It never ends by itself, because you might still be typing. After 10 minutes the agent is told to stop waiting **[call]**.
+- Kavach doesn't look at what you typed. If the page shows it afterwards, only the normal masking applies.
+
+**One-time codes** from an authenticator app (TOTP). You save the app's setup key in a login. `{{vault:shop.code}}` types the current code.
+- Only on that login's sites, and only into a field that is clearly for a code. Not in a frame from another site.
+- The agent never sees the code. Codes Kavach typed are masked like passwords.
+- The panel says that keeping codes beside passwords is convenient but weaker.
+- Sending the code's form follows the normal rules.
+
+## 8. Outline first
+
+- A masked page over 12,000 characters **[call]** comes back as an outline. Smaller pages come back whole, as now.
+- With headings: one entry for each section, with an ID, the heading, its size, and how many links, buttons, fields and forms it has. `read_page` with `section` opens it.
+- Without headings: one entry for each part, with its first words and the same counts. `read_page` with `part` works as in version 1.
+- The outline is made from the page after masking, so nothing new can slip through.
+
+## 9. The receipt
+
+When a pass ends, the panel shows a short summary: the goal, marked as the agent's claim; the sites; where logins and details were used; what was hidden, as counts; what you approved or refused; **every form and message sent without asking**; flows between sites; and what was blocked.
+
+- It is built only from Kavach's own log of the pass.
+- It ends with what Kavach can't know: anything the agent did outside Kavach, and what it does with what it read.
+- It has label and login names, never values. "Export" saves it as a text file.
+- Locking clears it, so a pass that a lock ends shows no receipt.
+
+## 10. KavachBench
+
+`npm run bench` runs about 10 tasks and 5 attacks on local test sites, with Kavach and with the real Playwright MCP, and prints one table: leaks, attacks blocked, tasks completed, questions shown, **border questions shown**, and characters sent.
+
+- The steps are scripted. In an attack the script does what the attacker wants, so the bench measures the tools and not how careful a model is.
+- Failures are printed too. The README repeats only what was measured.
+- `@playwright/mcp` is the only new package. It is used only here.
+
+## 11. Agent tools
+
+| Tool | Change |
+|---|---|
+| `open_page`, `click`, `fill` | Same input, new checks |
+| `read_page` | Also takes `section`; can return an outline and a list of tabs |
+| `press_enter`, `switch_tab`, `request_pass`, `hand_over` | New |
+
+## 12. Changes to version 1
+
+- **Permission:** `webNavigation`. In our check it added no new warning.
+- **Vault:** a login may also hold a code key. A version 1 vault and backup open as they are. A version 2 backup with codes won't open in version 1.
+- **Tests:** five change, each explained in its commit. No password check gets weaker.
+
+| Test | Why it changes |
+|---|---|
+| offers exactly four tools | There are more tools |
+| a link for a new tab stays in the Kavach tab | It now opens a second Kavach tab |
+| long pages come in parts; one very long text still fits | The first read is an outline. The parts themselves stay the same. |
+| the password is nowhere to be found | It needs one extra "yes" to open the other site after a login. Every check stays. |
+
+## 13. Calls I made, for you to check
+
+1. A pass lasts 30 minutes unless the agent asks for something else, and at most 120.
+2. While you look at a pass request, the agent's other requests are refused.
+3. A site added during a pass isn't covered by the forms and messages choices.
+4. The agent stays stopped after a lock or restart too, not only after "Stop now" and the time limit.
+5. "Nearby text" means the text in the form and up to 300 characters before it. More would ask too often, for example because of a page footer about payments.
+6. A form with a large text box counts as a message, so an address form with a "delivery notes" box asks.
+7. Opening the front page of a site in your pass isn't checked at the border.
+8. A site where you finished a handoff counts as private, because you probably logged in.
+9. What counts as a copy: 8 characters, 4 words, or a word with a digit.
+10. Forms that open in a new tab stay in the same tab.
+11. A handoff never ends by itself. I first said both would stay open for 10 minutes, but giving the agent control while you type would be unsafe.
+12. Pages over 12,000 characters come as an outline.

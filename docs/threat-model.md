@@ -1,6 +1,6 @@
-# Agent Kavach: threat model, version 1
+# Agent Kavach: threat model
 
-Status: confirmed on 2026-12-26.
+Status: version 1 confirmed on 2026-12-26. Changes for version 2 agreed on 2026-12-27: see "Version 2" below. Everything above that section describes version 1.
 
 ## What we protect
 
@@ -51,3 +51,35 @@ Sign-up, change-password and any other form follow the normal rules.
 - Downloads. A downloaded file lands on disk, where an agent with shell access can read it unmasked.
 
 The working example is therefore: log in and read a masked page.
+
+## Version 2
+
+Each change counts from the moment its feature is built. Until then, version 1's text above is what the code does.
+
+### Promises that change
+
+- **Promise 4.** The agent can't see or touch tabs that Kavach didn't open, **or that a page in a Kavach tab didn't open**. A window that opened without the agent's own click, such as a sign-in pop-up, stays yours until you press "Done".
+- **Promise 5 is weaker inside a pass.** This is the price of fewer questions, and the user accepted it on 2026-12-27.
+  - Version 1 asks before every form it can't judge. Inside a pass, Kavach doesn't ask if the user turned on "Send forms without asking" for that pass.
+  - The choice is separate, off at first, and covers only the sites approved with that pass.
+  - Kavach still asks if it sees signs of paying, deleting or a security change on the button, in the title, headings, nearby text or fields, or in the form's address. It also asks if the button has no readable label.
+  - **What can go wrong:** a harmful form without any such sign is sent without a question. Account settings that aren't about security, such as a display name, are changed without a question.
+  - The receipt lists every form sent this way.
+- **Login exception, one more case:** the first page of a two-page login. Kavach filled the username on that login's own site, it is the only field to fill in, the form has no password field and goes to an allowed site, the button only says something like "Next", and nothing around it is a danger sign.
+
+### New promises
+
+7. The agent can't widen its own pass, or act after a pass has ended, until the user allows it.
+8. After the agent has read a private site, Kavach asks before text the agent wrote goes to another site, by typing or in an address, unless the user's pass allows that direction. For other sites it asks when the text is a copy. Clicking what is already on a page isn't checked, and neither is opening the front page of a site in the pass. This lasts until the agent session ends, also after the pass has ended.
+9. While it is the user's turn, the agent can't read or control anything, and Kavach doesn't look at what the user types.
+10. A one-time code is typed only into a code field on its login's own site, and is never shown to the agent.
+
+### What we still don't promise
+
+- **Finding rewritten text.** Text from a public page that the agent rewrites, translates or encodes isn't noticed.
+- **Recognising every private site.** The signs are a login by Kavach, a finished handoff, a saved detail or hidden password on a page, and a "Log out" or "Sign out" button. A private page without them counts as public.
+- **Closing every way out.** Which link is clicked or which option is chosen can carry information. So can a page's own scripts.
+- **Remembering across agent sessions.** If a conversation is continued in a new session, Kavach doesn't know what it read before.
+- **Hiding what the user types in a handoff, if the page shows it afterwards.** Only the normal masking applies then.
+- **Two separate factors.** One-time codes in the same vault as the passwords are weaker than codes on another device.
+- **A complete receipt.** It says what Kavach did, not what the agent did elsewhere or does with what it read.
