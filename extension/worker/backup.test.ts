@@ -1,0 +1,118 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { exportVault, importVault } from "./backup.ts";
+import { memoryStore } from "./memory-store.ts";
+import { deriveKey, seal } from "./vault-crypto.ts";
+import { createVault } from "./vault.ts";
+
+const PASSPHRASE = "maple-tiger-ocean-violin-desk";
+const OTHER_PASSPHRASE = "purple-anchor-winter-guitar-lamp";
+const shop = { name: "shop", sites: ["https://shop.example"], username: "priya.s", password: "S3cret!pass" };
+
+function emptyVault() {
+  const local = memoryStore();
+  const session = memoryStore();
+  return { vault: createVault({ local, session, now: () => 1_000_000 }), local, session };
+}
+
+async function filledVault(passphrase = PASSPHRASE) {
+  const parts = emptyVault();
+  await parts.vault.create(passphrase);
+  await parts.vault.saveLogin(shop);
+  await parts.vault.saveDetail({ kind: "EMAIL", values: ["priya@example.com"] });
+  return parts;
+}
+
+test("round trip", async () => {
+  const { vault: old } = await filledVault();
+  await old.saveLogin({ ...shop, name: "bank", password: "An0ther!pass" });
+  await old.saveDetail({ kind: "PHONE", values: ["98765 43210"] });
+  await old.deleteDetail("MY_PHONE");
+  const file = await exportVault(old);
+
+  const { vault, session } = emptyVault();
+  assert.equal(await importVault(file, PASSPHRASE, vault), "ok");
+  assert.equal(await vault.state(), "locked");
+  assert.deepEqual(await session.keys(), []);
+  assert.equal(await vault.unlock(PASSPHRASE), true);
+  assert.deepEqual(await vault.logins(), await old.logins());
+  assert.deepEqual(await vault.details(), await old.details());
+  for (const { id } of await old.logins()) assert.deepEqual(await vault.openLogin(id), await old.openLogin(id));
+  await vault.saveDetail({ kind: "PHONE", values: ["91234 56789"] });
+  assert.equal((await vault.details()).at(-1)!.label, "MY_PHONE_2"); // used labels are remembered too
+});
+
+test("there is nothing to export without a vault", async () => {
+  await assert.rejects(exportVault(emptyVault().vault), /no vault/);
+});
+
+test("the file contains nothing readable", async () => {
+  const { vault } = await filledVault();
+  const file = await exportVault(vault);
+  for (const secret of ["shop", "priya", "S3cret", "EMAIL", PASSPHRASE]) assert.equal(file.includes(secret), false, secret);
+  assert.deepEqual(Object.keys(JSON.parse(file)).sort(), ["details", "index", "kdf", "logins", "version"]);
+});
+
+test("importing replaces the vault and locks it", async () => {
+  const { vault: old } = await filledVault(OTHER_PASSPHRASE);
+  const { vault, session } = emptyVault();
+  await vault.create(PASSPHRASE);
+  await session.set("labels", "something private");
+  assert.equal(await importVault(await exportVault(old), OTHER_PASSPHRASE, vault), "ok");
+  assert.deepEqual(await session.keys(), []);
+  assert.equal(await vault.unlock(PASSPHRASE), false);
+  assert.equal(await vault.unlock(OTHER_PASSPHRASE), true);
+  assert.equal((await vault.logins())[0]!.name, "shop");
+});
+
+test("a failed import keeps the current vault", async () => {
+  const { vault, local } = await filledVault();
+  const before = local.text();
+  const file = await exportVault((await filledVault(OTHER_PASSPHRASE)).vault);
+  assert.equal(await importVault(file, PASSPHRASE, vault), "wrong_passphrase");
+  assert.equal(await importVault("{}", PASSPHRASE, vault), "bad_file");
+  assert.equal(local.text(), before);
+  assert.equal(await vault.state(), "unlocked"); // nothing happened to it
+  assert.equal((await vault.logins()).length, 1);
+});
+
+test("a damaged or huge file is refused", async () => {
+  const { vault } = await filledVault();
+  const file = await exportVault(vault);
+  const target = emptyVault();
+  const result = (text: string) => importVault(text, PASSPHRASE, target.vault);
+  type Parts = { version: number; kdf: Record<string, unknown>; index: { data: string }; details: unknown; logins: Record<string, { iv: string; data: string }> };
+  const changed = (change: (parts: Parts) => void) => {
+    const parts = JSON.parse(file) as Parts;
+    change(parts);
+    return JSON.stringify(parts);
+  };
+  const [id] = Object.keys((JSON.parse(file) as Parts).logins) as [string];
+
+  for (const text of ["", "hello", "null", "[]", file.slice(0, -10)]) assert.equal(await result(text), "bad_file", text.slice(0, 20));
+  assert.equal(await result(file + " ".repeat(5_000_001)), "bad_file");
+  for (const rounds of [1, 599_999, 10_000_001, 600_000.5, "600000"]) {
+    assert.equal(await result(changed(({ kdf }) => (kdf.rounds = rounds))), "bad_file", String(rounds));
+  }
+  assert.equal(await result(changed(({ kdf }) => (kdf.salt = "AAAA"))), "bad_file");
+  assert.equal(await result(changed((parts) => (parts.version = 2))), "bad_file");
+  assert.equal(await result(changed((parts) => (parts.details = null))), "bad_file");
+  // The passphrase is right, but one part was changed, is missing or doesn't belong.
+  const flip = (text: string) => (text[5] === "A" ? "B" : "A");
+  assert.equal(await result(changed(({ index }) => (index.data = index.data.slice(0, 5) + flip(index.data) + index.data.slice(6)))), "bad_file");
+  assert.equal(await result(changed(({ logins }) => (logins[id]!.data = logins[id]!.data.slice(4)))), "bad_file");
+  assert.equal(await result(changed(({ logins }) => delete logins[id])), "bad_file");
+  assert.equal(await result(changed(({ logins }) => (logins.other = logins[id]!))), "bad_file");
+  assert.equal(await target.vault.state(), "none");
+});
+
+test("what is inside must be what a vault holds", async () => {
+  const { vault } = await filledVault();
+  const file = JSON.parse(await exportVault(vault)) as { kdf: { rounds: number; salt: string }; index: unknown; logins: object };
+  const key = await deriveKey(PASSPHRASE, Uint8Array.fromBase64(file.kdf.salt, { alphabet: "base64url" }), file.kdf.rounds);
+  const [id] = Object.keys(file.logins);
+  for (const index of ["text", [{ id }], [{ id, name: "shop", sites: "https://shop.example" }]]) {
+    const text = JSON.stringify({ ...file, index: await seal(key, "index", index) });
+    assert.equal(await importVault(text, PASSPHRASE, emptyVault().vault), "bad_file");
+  }
+});

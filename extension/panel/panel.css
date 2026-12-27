@@ -108,6 +108,10 @@ blockquote {
   font-size: 18px;
 }
 
+details form {
+  margin-top: 10px;
+}
+
 .problem {
   color: light-dark(#b3261e, #f2b8b5);
 }

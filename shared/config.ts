@@ -30,3 +30,6 @@ export const PART_CHARS = 30_000;
 
 /** Chrome makes this ID from the public "key" in the manifest, so it is the same on every computer. */
 export const EXTENSION_ID = "nebabfhknabppbieokkimajlladfjmho";
+
+/** The biggest backup file that is read. */
+export const MAX_BACKUP_SIZE = 5_000_000;

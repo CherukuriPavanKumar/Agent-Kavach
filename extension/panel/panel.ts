@@ -5,6 +5,7 @@ import { suggestPassphrase } from "../worker/passphrase.ts";
 import { RECORD } from "../worker/record.ts";
 import type { VaultState } from "../worker/vault.ts";
 import { showQuestion } from "../approval/question.ts";
+import { clearBackup, onRestore } from "./backup.ts";
 import { ask, onSecondPress, onSubmit, problemOf } from "./ask.ts";
 import { clearEntries, loadEntries } from "./entries.ts";
 import { clearRecord, loadRecord } from "./record.ts";
@@ -56,6 +57,7 @@ function showScreen(next: VaultState): void {
   unlockForm.querySelector("details")!.open = false;
   clearEntries();
   clearRecord();
+  clearBackup(next);
 
   if (next === "unlocked") {
     void loadEntries();
@@ -79,6 +81,15 @@ onSubmit(unlockForm, async (fields) => {
 });
 
 onSecondPress(deleteVault, "Really delete everything?", async () => show(await ask({ do: "delete_vault" })));
+
+onRestore(async (request) => {
+  lockPressed = true; // you will know why it is locked
+  try {
+    show(await ask(request));
+  } finally {
+    lockPressed = false;
+  }
+});
 
 // Chrome says when the saved vault changes, here or in another window's panel. This is what redraws the lists.
 chrome.storage.local.onChanged.addListener((changes) => {

@@ -12,6 +12,8 @@ export type PanelRequest =
   | { do: "unlock"; passphrase: string }
   | { do: "lock" }
   | { do: "delete_vault" } // when the passphrase is forgotten
+  | { do: "export_vault" }
+  | { do: "import_vault"; file: string; passphrase: string; replace: boolean } // whether you agreed to lose the current one
   | { do: "answer"; id: string; yes: boolean } // to the open question
   | { do: "entries" } // list the logins and details
   | { do: "record" } // what the agent has asked for and got
@@ -32,5 +34,6 @@ export type PanelAnswer = {
   entries?: Entries;
   record?: RecordEntry[]; // oldest first
   username?: string;
+  backup?: string; // the contents of the file, which are encrypted
   problem?: string; // why it couldn't be done, in words for the user
 };

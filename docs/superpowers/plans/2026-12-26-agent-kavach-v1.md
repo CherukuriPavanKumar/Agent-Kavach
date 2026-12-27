@@ -855,13 +855,14 @@ expect(collected.stdout.length).toBeGreaterThan(1_000); // proves that something
 
 **Files:**
 - Create: `extension/worker/backup.ts`
+- Create: `extension/panel/backup.ts`
 - Modify: `extension/panel/panel.html`, `panel.ts`
 - Test: `extension/worker/backup.test.ts`, `tests/e2e/backup.spec.ts`
 
 **Interfaces:**
-- Produces: `exportVault(local: Store): Promise<string>` and `importVault(file: string, passphrase: string, local: Store): Promise<"ok" | "bad_file" | "wrong_passphrase">`.
+- Produces: `exportVault(vault: Vault): Promise<string>` and `importVault(file: string, passphrase: string, vault: Vault): Promise<"ok" | "bad_file" | "wrong_passphrase">`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 test("round trip", ...)                       // export → empty store → import → same logins and details
@@ -869,10 +870,10 @@ test("the file contains nothing readable", ...)
 test("a failed import keeps the current vault", ...) // for bad_file and wrong_passphrase
 test("a damaged or huge file is refused", ...)       // zod check; over 5 MB → "bad_file"; rounds below 600,000 or above 10,000,000 → "bad_file"
 ```
-- [ ] **Step 2: Run them.** FAIL.
-- [ ] **Step 3: Implement.** The file is the stored vault, which is already encrypted, as `kavach-backup-<date>.json`. Every part must open with the passphrase before anything is replaced. If a vault already exists, the panel asks for confirmation. After importing, the vault is locked.
-- [ ] **Step 4: Run everything, including a browser test that exports, clears and imports through the panel.** → PASS.
-- [ ] **Step 5: Commit.** `git add extension tests && git commit -m "Export and import the encrypted vault"`
+- [x] **Step 2: Run them.** FAIL.
+- [x] **Step 3: Implement.** The file is the stored vault, which is already encrypted, as `kavach-backup-<date>.json`. Every part must open with the passphrase before anything is replaced. If a vault already exists, the panel asks for confirmation. After importing, the vault is locked. Built with the vault instead of its store, so that a change being saved at the same moment can't undo the import.
+- [x] **Step 4: Run everything, including a browser test that exports, clears and imports through the panel.** → PASS.
+- [x] **Step 5: Commit.** `git add extension tests && git commit -m "Export and import the encrypted vault"`
 
 ---
 

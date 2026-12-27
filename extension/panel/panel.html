@@ -77,6 +77,25 @@
       </form>
     </main>
 
+    <section id="backup">
+      <h2>Backup</h2>
+      <p>
+        Removing the extension deletes your vault. A backup is an encrypted file, and it opens only with the passphrase
+        your vault has now. Save a new one after you change something.
+      </p>
+      <button id="save-backup" type="button" hidden>Save a backup</button>
+      <p id="backup-done" role="status"></p>
+      <details>
+        <summary>Restore a backup</summary>
+        <form id="restore" aria-label="Restore a backup" autocomplete="off">
+          <label>Backup file <input name="file" type="file" accept=".json" required /></label>
+          <label>The backup's passphrase <input name="passphrase" type="password" autocomplete="off" required /></label>
+          <button>Restore</button>
+          <p class="problem" role="alert"></p>
+        </form>
+      </details>
+    </section>
+
     <section id="activity" hidden>
       <h2>Record</h2>
       <p>What the agent asked for, newest first. Open one to see exactly what it was sent. Locking clears this.</p>

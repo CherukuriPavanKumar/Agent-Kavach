@@ -18,10 +18,10 @@ export type Vault = ReturnType<typeof createVault>;
 /** A login as it was when it was typed, still encrypted. */
 export type FilledLogin = { id: string; sealed: Sealed };
 
-type LoginSecrets = { username: string; password: string };
+export type LoginSecrets = { username: string; password: string };
 /** "last" is the highest number each kind has had, so a deleted detail's label is never used again. */
-type DetailBook = { list: Detail[]; last: Partial<Record<DetailKind, number>> };
-type VaultFile = {
+export type DetailBook = { list: Detail[]; last: Partial<Record<DetailKind, number>> };
+export type VaultFile = {
   version: 1;
   kdf: { name: "PBKDF2"; hash: "SHA-256"; rounds: number; salt: string };
   index: Sealed; // LoginInfo[]
@@ -35,11 +35,12 @@ const LAST_ACTIVE = "lastActive"; // in session storage
 /** In session storage: which agent session we last spoke to. The only thing that locking keeps. */
 export const SESSION_ID = "lastSession";
 
-const loginSlot = (id: string) => `login:${id}`;
+export const loginSlot = (id: string) => `login:${id}`;
 
 export function createVault({ local, session, now }: { local: Store; session: Store; now: () => number }) {
   const inTurn = createQueue(); // two changes at the same time would each overwrite the other's work
 
+  /** The vault as it is saved, encrypted. */
   async function readFile(): Promise<VaultFile | undefined> {
     return (await local.get(VAULT)) as VaultFile | undefined;
   }
@@ -105,6 +106,14 @@ export function createVault({ local, session, now }: { local: Store; session: St
     return inTurn(async () => {
       await lock();
       await local.remove(VAULT);
+    });
+  }
+
+  /** Puts another vault in its place, and leaves it locked. */
+  function replace(file: VaultFile): Promise<void> {
+    return inTurn(async () => {
+      await lock(); // first, because the key in memory doesn't fit the new vault
+      await local.set(VAULT, file);
     });
   }
 
@@ -216,7 +225,7 @@ export function createVault({ local, session, now }: { local: Store; session: St
   }
 
   return {
-    state, create, unlock, lock, destroy, touch,
+    state, create, unlock, lock, destroy, replace, touch, file: readFile,
     logins, openLogin, encryptedLogin, openEncrypted, saveLogin, deleteLogin,
     details, saveDetail, deleteDetail,
   };

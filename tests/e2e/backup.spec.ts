@@ -1,0 +1,90 @@
+import { readFile } from "node:fs/promises";
+import { test, expect, type Page } from "@playwright/test";
+import { startKavach } from "./harness.ts";
+
+const PASSPHRASE = "maple-tiger-ocean-violin-desk"; // the harness creates vaults with it
+
+let kavach: Awaited<ReturnType<typeof startKavach>>;
+test.beforeAll(async () => {
+  kavach = await startKavach();
+});
+test.beforeEach(async () => {
+  await kavach.startOver();
+  await kavach.unlock();
+  await kavach.ask({
+    do: "save_login",
+    login: { name: "shop", sites: ["https://shop.example"], username: "priya.s", password: "S3cret!pass" },
+  });
+});
+test.afterAll(async () => kavach.close());
+
+async function saveBackup(panel: Page) {
+  const download = panel.waitForEvent("download");
+  await panel.getByRole("button", { name: "Save a backup" }).click();
+  const file = await download;
+  return { name: file.suggestedFilename(), path: await file.path() };
+}
+
+async function fillRestore(panel: Page, file: string | { name: string; mimeType: string; buffer: Buffer }, passphrase: string) {
+  const form = panel.getByRole("form", { name: "Restore a backup" });
+  if (!(await form.isVisible())) await panel.getByText("Restore a backup").first().click();
+  await form.getByLabel("Backup file").setInputFiles(file);
+  await form.getByLabel("The backup's passphrase").fill(passphrase);
+  return form;
+}
+
+test("export, delete the vault, and import again", async () => {
+  const panel = await kavach.openPanel();
+  const backup = await saveBackup(panel);
+  expect(backup.name).toMatch(/^kavach-backup-\d{4}-\d\d-\d\d\.json$/);
+  const text = await readFile(backup.path, "utf8");
+  for (const secret of ["shop", "priya", "S3cret"]) expect(text).not.toContain(secret);
+
+  await kavach.ask({ do: "delete_vault" });
+  await expect(panel.getByRole("button", { name: "Create vault" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Save a backup" })).toBeHidden();
+  const form = await fillRestore(panel, backup.path, PASSPHRASE);
+  await form.getByRole("button", { name: "Restore" }).click(); // there is no vault to lose, so no question
+  await expect(panel.locator("#unlock")).toBeVisible();
+  await expect(panel.locator("#backup")).toContainText("Restored");
+  await expect(panel.locator("#restore input[name=passphrase]")).toHaveValue(""); // folded away now
+
+  await panel.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
+  await panel.getByRole("button", { name: "Unlock" }).click();
+  await expect(panel.locator("#logins")).toContainText("shop");
+  const { entries } = await kavach.ask({ do: "entries" });
+  expect((await kavach.ask({ do: "username", id: entries!.logins[0]!.id })).username).toBe("priya.s");
+});
+
+test("asks before it replaces a vault, and a failed import changes nothing", async () => {
+  const panel = await kavach.openPanel();
+  const backup = await saveBackup(panel);
+  await kavach.ask({ do: "save_detail", detail: { kind: "NAME", values: ["Priya Sharma"] } }); // newer than the backup
+  await expect(panel.locator("#details")).toContainText("Priya Sharma");
+
+  const form = await fillRestore(panel, backup.path, "maple-tiger-ocean-violin-dusk");
+  await form.getByRole("button", { name: "Restore" }).click();
+  const really = form.getByRole("button", { name: "Really replace your vault?" });
+  await really.click();
+  await expect(form.getByRole("alert")).toContainText("passphrase isn't right");
+  await fillRestore(panel, { name: "notes.json", mimeType: "application/json", buffer: Buffer.from("{}") }, PASSPHRASE);
+  await form.getByRole("button", { name: "Restore" }).click();
+  await really.click();
+  await expect(form.getByRole("alert")).toContainText("isn't a Kavach backup");
+  await expect(panel.locator("#details")).toContainText("Priya Sharma");
+
+  await fillRestore(panel, backup.path, PASSPHRASE);
+  await form.getByRole("button", { name: "Restore" }).click();
+  await expect(panel.locator("#details")).toContainText("Priya Sharma"); // one press only asks
+  await really.click();
+  await expect(panel.locator("#unlock")).toBeVisible();
+  await expect(panel.locator("#unlock").getByRole("alert")).toBeEmpty(); // it didn't lock by itself
+  await kavach.unlock();
+  await expect(panel.locator("#logins")).toContainText("shop");
+  await expect(panel.locator("#details")).toBeEmpty();
+});
+
+test("a vault made meanwhile in another window isn't replaced without a question", async () => {
+  const result = kavach.ask({ do: "import_vault", file: "{}", passphrase: PASSPHRASE, replace: false });
+  await expect(result).rejects.toThrow("There is already a vault");
+});
