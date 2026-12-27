@@ -1,16 +1,18 @@
 // The test site's pages for reading. All names and addresses in them are invented.
 type Sites = { home: string; otherSite: string };
 
+const loginWith = (more: string) => `<title>Log in</title>
+    <form method="post" action="/login"><h1>Welcome back</h1>
+      <label>Email <input type="email" id="email" name="email"></label>
+      <label for="pw">Password</label> <input type="password" id="pw" name="password">
+      <button>Sign in</button>${more}
+    </form>`;
+
 const words = "The quick brown fox jumps over the lazy dog. ";
 
 export const readingPages: Record<string, string | ((sites: Sites) => string)> = {
   // The two pages from section 11 of the design.
-  "/login": `<title>Log in</title><h1>Welcome back</h1>
-    <form method="post" action="/login">
-      <label>Email <input type="email" name="email"></label>
-      <label for="pw">Password</label> <input type="password" id="pw" name="password">
-      <button>Sign in</button>
-    </form>`,
+  "/login": loginWith(""),
   "/account": `<title>Priya Sharma's account</title>
     <p>Hello <b>Priya</b> <i>Sharma</i>, signed in as <b>pri</b>ya@example.com</p>
     <div>Order #58213: out for delivery</div>
@@ -99,6 +101,51 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
   "/ticker": `<title>Ticker</title><p id="ticker"></p>
     <button onclick="this.insertAdjacentText('afterend', 'More is here')">Show more</button><a href="/orders">Orders</a>
     <script>setInterval(() => (document.querySelector("#ticker").textContent = "Tick " + Date.now()), 50)</script>`,
+
+  // A page with the same login form as /login, then something extra.
+  "/login-shown": loginWith(`<button type="button" onclick="document.querySelector('#pw').type = 'text'">Show password</button>`),
+  "/login-repeats": loginWith(`<p id="out"></p><script>
+    document.querySelector("#pw").addEventListener("input", (event) => (document.querySelector("#out").textContent = "You typed " + event.target.value));
+  </script>`),
+  "/login-swaps": loginWith(`<script>
+    document.querySelector("#email").addEventListener("input", () => (document.querySelector("#pw").type = "text"));
+  </script>`),
+  "/login-elsewhere": ({ otherSite }) => loginWith("").replace("<button>", `<button formaction="${otherSite}/login">`),
+  "/login-deletes": loginWith("").replace("Welcome back", "Delete your account").replace("Sign in", "Continue"),
+  "/sign-up": loginWith("").replace("<button>", `<label>Password again <input type="password"></label><button>`),
+  "/login-framed": ({ home, otherSite }) => `<title>Framed logins</title>
+    <iframe src="${home}/login" width="300" height="200"></iframe>
+    <iframe src="${otherSite}/login" width="300" height="200"></iframe>`,
+  "/comments": `<title>Comments</title><label>Comment <textarea></textarea></label><label>Name <input></label>
+    <label>Old password <input type="password" readonly></label>`,
+
+  // Like React, it keeps its own copy of the value, and only looks when an "input" event says it changed.
+  "/scripted": `<title>Scripted</title><label>City <input></label><p id="state"></p><script>
+    const input = document.querySelector("input");
+    const real = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+    let known = "";
+    Object.defineProperty(input, "value", { get: () => real.get.call(input), set: (value) => { known = value; real.set.call(input, value); } });
+    input.addEventListener("input", () => {
+      const now = real.get.call(input);
+      if (now !== known) document.querySelector("#state").textContent = "City is " + now;
+      known = now;
+    });
+  </script>`,
+  "/all-fields": `<title>All fields</title>
+    <label>Nickname <input></label>
+    <label>Capitals <input oninput="this.value = this.value.toUpperCase()"></label>
+    <label>Notes <textarea></textarea></label>
+    <label>Birthday <input type="date"></label>
+    <label>File <input type="file"></label>
+    <label>Fixed <input value="old" readonly></label>
+    <label>Secret <input type="password"></label>
+    <div contenteditable aria-label="Message"></div>
+    <label><input type="checkbox" id="terms"> Terms</label>
+    <label><input type="radio" name="speed" id="fast"> Fast</label>
+    <label>Send to <select><option>Nobody</option><option>help@shop.example</option><option disabled>Old one</option></select></label>`,
+  "/contact": `<title>Contact</title><p>Write to help@shop.example</p>
+    <label>Your email <input type="email" id="email"></label><label>Your name <input id="name"></label>
+    <label>Your phone <input type="tel" id="phone"></label>`,
 
   // About 200,000 characters, with a button after every paragraph.
   "/long": `<title>Long</title>${Array.from({ length: 200 }, (_, i) => `<p>${i}: ${words.repeat(22)}</p><button>Button ${i}</button>`).join("")}`,

@@ -23,7 +23,7 @@ function row(entry: RecordEntry): HTMLElement {
   const summary = document.createElement("summary");
   const time = new Date(entry.time).toLocaleTimeString();
   const approval = entry.approval && approvalWords[entry.approval];
-  summary.textContent = [time, entry.tool, entry.site, approval, entry.outcome].filter(Boolean).join(" · ");
+  summary.textContent = [time, entry.tool, entry.site, entry.login && `used ${entry.login}`, approval, entry.outcome].filter(Boolean).join(" · ");
 
   const sent = document.createElement("pre");
   const details = document.createElement("details");

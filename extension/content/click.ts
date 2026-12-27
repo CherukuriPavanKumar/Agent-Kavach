@@ -1,6 +1,6 @@
 // Clicks things on the page. Each time it first checks that nothing has changed since the worker decided.
 import type { ClickTarget } from "../content-messages.ts";
-import { describe, elementOf, tidy, visibleText } from "./describe.ts";
+import { describe, elementOf, isSame, tidy, visibleText } from "./describe.ts";
 import { formFacts, own, submitterOf } from "./forms.ts";
 
 /** Gives null if it is gone, can't be seen, or is no longer something to click. */
@@ -29,10 +29,6 @@ export function clickItem(localId: number, expected: ClickTarget, answer: (willC
     if (element instanceof HTMLElement) element.click();
     else element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true })); // in a drawing
   });
-}
-
-function isSame<T extends object>(now: T, expected: T): boolean {
-  return Object.entries(now).every(([name, value]) => value === expected[name as keyof T]);
 }
 
 /** Runs the click so that a link or form for a new tab opens in this one. */

@@ -2,11 +2,15 @@
 // These answers are not masked yet, so they must never leave the extension as they are.
 import type { PageItem } from "../shared/messages.ts";
 import type { ClickFacts } from "./worker/click-rules.ts";
+import type { FieldFacts } from "./worker/fill-rules.ts";
 
 export type ContentMessage =
   | { do: "read" } // gives DocumentRead, or null
   | { do: "describe_click"; localId: number } // gives ClickTarget, or null if it is gone
   | { do: "click"; localId: number; expected: ClickTarget } // gives false if it is no longer as expected
+  | { do: "describe_field"; localId: number; text: string } // gives FieldAnswer, or null if it is gone
+  // Gives false if it is no longer as expected. For a dropdown, the value is an option's position.
+  | { do: "fill"; localId: number; value: string | boolean | number; expected: FieldTarget; isPrivate: boolean }
   | { do: "settle" }; // gives true once the page is still
 
 /** An item as the page's script sees it: with a number of its own, and not knowing which frame it is in. */
@@ -31,6 +35,15 @@ export type ClickTarget = Omit<ClickFacts, "kavachLogin"> & {
   goesTo: string | null; // the full address of the link, or of the form it would send
   formId: number | null; // the form it would send
   submitsTo: string | null; // the site that form goes to
+  invalidForm: boolean; // the browser itself won't send it as it is now
   passwordFields: number;
   newPassword: boolean; // a field for choosing a password, as on a sign-up form
 };
+
+/** Everything that matters about a field before it is filled. If any of it changes, nothing is typed. */
+export type FieldTarget = FieldFacts & {
+  type: "field" | "checkbox" | "choice";
+  formId: number | null;
+  options: (string | null)[]; // of a dropdown. Null for one that can't be chosen.
+};
+export type FieldAnswer = { field: FieldTarget; takesText: boolean };

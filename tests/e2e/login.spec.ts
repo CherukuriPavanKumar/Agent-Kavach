@@ -1,0 +1,140 @@
+import { test, expect } from "@playwright/test";
+import { refuse } from "../../shared/refusals.ts";
+import { approvalPages, approvalWindow, shareKavach } from "./shared.ts";
+
+const shared = shareKavach();
+const { open, read, click, fill, valueOf } = shared;
+
+const EMAIL = "priya.sharma@example.com";
+const PASSWORD = "S3cret!pass-word";
+const filled = (count: number) => ({ ok: true, tool: "fill", filled: count });
+const login = { Email: "{{vault:shop.username}}", Password: "{{vault:shop.password}}" };
+
+test.beforeEach(async () => {
+  const { home } = shared.site;
+  await shared.kavach.ask({ do: "save_login", login: { name: "shop", sites: [home], username: EMAIL, password: PASSWORD } });
+});
+
+/** Clicks, and says no to the question that must come. */
+async function clickIsAsked(label: string) {
+  const result = click(label);
+  await (await approvalWindow(shared.kavach)).getByRole("button", { name: "No" }).click();
+  expect(await result).toEqual(refuse("declined"));
+  await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
+}
+
+test("logs in with no prompt", async () => {
+  await shared.kavach.ask({ do: "save_detail", detail: { kind: "NAME", values: ["Priya Sharma"] } });
+  await shared.kavach.ask({ do: "save_detail", detail: { kind: "EMAIL", values: ["priya@example.com"] } });
+  let asked = false;
+  shared.kavach.context.on("page", (page) => (asked ||= page.url().includes("approval")));
+
+  await open("/login");
+  expect(await fill(login)).toEqual(filled(2));
+  const states = (await read()).items.filter((item) => item.type === "field");
+  expect(states).toEqual([
+    { type: "field", id: 1, label: "Email", state: "filled" },
+    { type: "field", id: 2, label: "Password", state: "filled" },
+  ]);
+  expect(await click("Sign in")).toEqual({ ok: true, tool: "click", changed: true });
+  expect(shared.site.logins()).toEqual([{ email: EMAIL, password: PASSWORD }]);
+  expect(await read()).toMatchObject({
+    address: `${shared.site.home}/account?session=[HIDDEN]`,
+    items: [{ text: "Hello [MY_NAME], signed in as [MY_EMAIL]" }, {}, {}, {}],
+  });
+  expect(asked).toBe(false);
+
+  const panel = await shared.kavach.openPanel();
+  await expect(panel.locator("#record > li").nth(3)).toContainText("used shop");
+});
+
+test("the same fill is refused on another site, and in another site's page", async () => {
+  await open(`${shared.site.otherSite}/login`);
+  expect(await fill(login)).toEqual(refuse("wrong_site"));
+  expect([await valueOf("#email"), await valueOf("#pw")]).toEqual(["", ""]);
+
+  const page = await open(`${shared.site.otherSite}/login-framed`); // both forms are inside another page
+  const passwords = page.items.flatMap((item) => (item.type === "field" && item.label === "Password" ? [item] : []));
+  const results = [];
+  for (const { id } of passwords) results.push(await shared.agent.call("fill", { fields: [{ id, value: login.Password }] }));
+  expect(passwords.map(({ frame }) => frame)).toEqual([shared.site.home, undefined]);
+  expect(results).toEqual([refuse("other_site_frame"), refuse("wrong_site")]);
+
+  const home = await open("/login-framed");
+  const other = home.items.find((item) => item.type === "field" && item.frame && item.label === "Password") as { id: number };
+  expect(await shared.agent.call("fill", { fields: [{ id: other.id, value: login.Password }] })).toEqual(refuse("other_site_frame"));
+  const tab = shared.kavach.context.pages().find((page) => page.url().endsWith("/login-framed"))!;
+  for (const frame of tab.frames().slice(1)) expect(await frame.locator("#pw").inputValue()).toBe("");
+});
+
+test("a password doesn't go into a comment box, or a field that can't be changed", async () => {
+  await open("/comments");
+  for (const label of ["Comment", "Name", "Old password"]) {
+    expect(await fill({ [label]: login.Password }), label).toEqual(refuse("wrong_field"));
+  }
+  expect([await valueOf("textarea"), await valueOf("input")]).toEqual(["", ""]);
+});
+
+test("all or nothing", async () => {
+  await open("/login");
+  expect(await fill({ Email: login.Email, Password: "{{vault:bank.password}}" })).toEqual(refuse("unknown_secret"));
+  expect(await fill({ Email: "me@example.com", Password: "x {{vault:shop.password}}" })).toEqual(refuse("bad_value"));
+  expect([await valueOf("#email"), await valueOf("#pw")]).toEqual(["", ""]);
+});
+
+test("a page that swaps the field gets nothing", async () => {
+  await open("/login-swaps"); // it turns the password field into a text field once the email is typed
+  expect(await fill(login)).toEqual(refuse("stale_id"));
+  expect(await valueOf("#pw")).toBe("");
+  await read();
+  expect(await fill({ Password: login.Password })).toEqual(refuse("wrong_field"));
+});
+
+test("showing or repeating the password doesn't leak it", async () => {
+  await open("/login-shown");
+  await fill(login);
+  await click("Show password");
+  expect((await read()).items).toContainEqual({ type: "field", id: 2, label: "Password", state: "filled" });
+
+  await open("/login-repeats");
+  await fill(login);
+  expect((await read()).items).toContainEqual({ type: "text", text: "You typed [PASSWORD]" });
+  expect(shared.agent.rawOutput()).not.toContain(PASSWORD);
+});
+
+test("asks when the login goes elsewhere, or is more than a login", async () => {
+  await open("/login-elsewhere");
+  expect(await fill(login)).toEqual(filled(2));
+  await clickIsAsked("Sign in");
+
+  await open("/sign-up");
+  await fill(login);
+  await clickIsAsked("Sign in");
+
+  await open("/login-deletes");
+  await fill(login);
+  await clickIsAsked("Continue");
+
+  await open("/login"); // the agent typed this one itself
+  await fill({ Email: "me@example.com", Password: "my own" });
+  await clickIsAsked("Sign in");
+  expect(shared.site.logins()).toEqual([]);
+});
+
+test("locking forgets that a login was filled", async () => {
+  await open("/login");
+  await fill(login);
+  await shared.kavach.ask({ do: "lock" });
+  expect(await fill(login)).toEqual(refuse("locked"));
+  await shared.kavach.unlock();
+  expect(await click("Sign in")).toEqual(refuse("no_page"));
+});
+
+test("says so when the browser won't send a form that isn't filled in correctly", async () => {
+  await open("/login");
+  await fill({ Email: "not an email", Password: login.Password });
+  expect(await click("Sign in")).toEqual(refuse("invalid_form"));
+  await fill({ Email: login.Email });
+  expect(await click("Sign in")).toMatchObject({ ok: true, changed: true });
+  expect(shared.site.logins()).toHaveLength(1);
+});

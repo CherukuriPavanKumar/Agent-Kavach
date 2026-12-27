@@ -12,7 +12,7 @@ export const refusalTexts = {
 
   // Vault
   locked: "The vault is locked. Ask the user to open Kavach's side panel and unlock it.",
-  unknown_secret: "There is no such vault entry.",
+  unknown_secret: "There is no such label or vault entry.",
   unknown_label: "Kavach doesn't know that label. It may be from an earlier session.",
 
   // Pages and items
@@ -20,6 +20,8 @@ export const refusalTexts = {
   no_page: "There is no readable page in the Kavach tab. Use open_page first.",
   stale_id: "That item is no longer on the page as you saw it. Use read_page again.",
   wrong_kind: "That item can't be used that way.",
+
+  invalid_form: "The browser didn't send this form, because a field in it is missing or not filled in correctly.",
 
   // Filling
   bad_value: "A label or vault reference must be the whole value of a field.",

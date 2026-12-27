@@ -13,6 +13,7 @@ export type Done = {
   result: ToolResult;
   site: string | null; // where it happened
   approval?: "yes" | "no" | "no_answer"; // if you were asked
+  login?: string; // the name of the login that was used, never what is in it
 };
 
 export type RecordEntry = Omit<Done, "result"> & {

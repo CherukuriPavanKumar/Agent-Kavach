@@ -61,13 +61,14 @@ extension/  manifest.json, globals.d.ts (values set by the build)
             panel-answers.ts  does what the panel asks
             patterns.ts, labels.ts, masking.ts
             click-rules.ts, fill-rules.ts  the rules, without anything from Chrome
-            click.ts       the click tool
+            click.ts, fill.ts  the two tools
             approvals.ts, record.ts
             read-page.ts   puts the page together from its frames
             items.ts       item numbers
             parts.ts       splits long pages
             outgoing.ts    the only way out: masks every result
-  content/  main.ts, read.ts, describe.ts, visible.ts, act.ts
+  content/  main.ts, read.ts, describe.ts, visible.ts, click.ts, fill.ts
+            typed.ts       remembers text the agent typed itself
             forms.ts       what a button would do with its form
             still.ts       waits until the page stops changing
   panel/    panel.html, panel.css, panel.ts, words.ts
@@ -636,7 +637,7 @@ entries(): Promise<RecordEntry[]>
 ### Task 8: `click` and approvals
 
 **Files:**
-- Create: `extension/worker/click-rules.ts`, `click.ts`, `approvals.ts`; `extension/approval/approval.html`, `approval.ts`, `question.ts`; `extension/content/act.ts`, `forms.ts`, `still.ts`
+- Create: `extension/worker/click-rules.ts`, `click.ts`, `approvals.ts`; `extension/approval/approval.html`, `approval.ts`, `question.ts`; `extension/content/click.ts`, `forms.ts`, `still.ts`
 - Modify: `extension/content/main.ts`, `extension/worker/router.ts`, `extension/panel/panel.ts`, `tests/site/server.ts`
 - Test: `extension/worker/click-rules.test.ts`, `tests/e2e/click.spec.ts`, `tests/e2e/approval.spec.ts`
 
@@ -655,7 +656,7 @@ type Question = { kind: "click"; site: string; label: string; why: AskReason }
               | { kind: "details"; site: string; values: { label: string; value: string }[] };
 askUser(question: Question, signal: AbortSignal): Promise<"yes" | "no" | "no_answer" | "cancelled">
 
-// content/act.ts
+// content/click.ts
 describeClick(localId: number): ClickTarget | null   // the facts above, plus goesTo, submitsTo, passwordFields,
                                                     // newPassword, formId and disabled. See content-messages.ts.
 clickItem(localId: number, expected: ClickTarget, answer: (willClick: boolean) => void): void   // answers before clicking
@@ -715,8 +716,8 @@ clickItem(localId: number, expected: ClickTarget, answer: (willClick: boolean) =
 ### Task 9: `fill` and the login
 
 **Files:**
-- Create: `extension/worker/fill-rules.ts`
-- Modify: `extension/content/act.ts`, `extension/content/read.ts`, `extension/worker/router.ts`, `tests/site/server.ts`
+- Create: `extension/worker/fill-rules.ts`, `extension/worker/fill.ts`, `extension/content/fill.ts`, `extension/content/typed.ts`
+- Modify: `extension/content/describe.ts`, `extension/worker/router.ts`, `tests/site/server.ts`
 - Test: `extension/worker/fill-rules.test.ts`, `tests/e2e/fill.spec.ts`, `tests/e2e/login.spec.ts`, `tests/e2e/leak.spec.ts`
 
 **Interfaces:**
@@ -728,18 +729,19 @@ clickItem(localId: number, expected: ClickTarget, answer: (willClick: boolean) =
 type FillValue = { kind: "text"; text: string } | { kind: "label"; label: string }
                | { kind: "vault"; name: string; part: "username" | "password" } | { kind: "bad" };
 parseValue(value: string): FillValue
-type FieldFacts = { inputType: string; editable: boolean; visible: boolean; frameOrigin: string; topOrigin: string };
+type FieldFacts = { inputType: string; editable: boolean; visible: boolean; frameOrigin: string; outerOrigins: string[] };   // every site around the frame
 checkVaultFill(part: "username" | "password", sites: string[], field: FieldFacts): RefusalCode | null
 checkLabelFill(seenOn: string[], field: FieldFacts): RefusalCode | null
 isKavachLogin(click: { documentId: string; formId: number | null; passwordFields: number;
                        newPassword: boolean; submitsTo: string | null },
               lastFill: { documentId: string; formId: number; sites: string[] } | null): boolean
 
-// content/act.ts
-fillItem(localId: number, value: string | boolean, expected: FieldFacts, remember: "text" | "private"): boolean
+// content/fill.ts
+describeField(localId: number): FieldTarget | null
+fillItem(localId: number, value: string | boolean | number, expected: FieldTarget, isPrivate: boolean): boolean
 ```
 
-- [ ] **Step 1: Write the failing rule tests**
+- [x] **Step 1: Write the failing rule tests**
 
 ```ts
 test("values", () => {
@@ -760,7 +762,7 @@ test("values", () => {
 
   `isKavachLogin` is true only for the same document and form, one password field, not `autocomplete="new-password"`, and `submitsTo` in `sites`. Test each condition failing alone.
 
-- [ ] **Step 2: Write the failing browser tests**
+- [x] **Step 2: Write the failing browser tests**
 
 | Test | Must hold |
 |---|---|
@@ -779,15 +781,15 @@ test("values", () => {
 | `text the agent typed` | `matchesTyped: true`, then `false` after the page changes it; never set on password fields |
 | `checkboxes and dropdowns` | `true`/`false` and an option's text work; an unknown option → `wrong_kind` |
 
-- [ ] **Step 3: Run them.** FAIL.
-- [ ] **Step 4: Implement**
+- [x] **Step 3: Run them.** FAIL.
+- [x] **Step 4: Implement**
 
   - Check every field before typing in any. Then, for each vault field: open the login, send the value to that one `documentId`, and drop it.
   - `fillItem` does its final check and sets the value in one uninterrupted step. It doesn't focus the field first, because that would let page code run in between. It sets the value through the browser's own `value` setter, then sends `input` and `change` events.
   - The content script remembers what it filled: the text itself for `"text"`, and only the fact for `"private"`.
   - After a login fill, save `lastFill` and the login's ID in `sessionStore`. Record the login's name and site, never its values.
-- [ ] **Step 5: Run everything.** `npm run check && npm test && npm run e2e` → PASS.
-- [ ] **Step 6: Write the password leak test,** `tests/e2e/leak.spec.ts`
+- [x] **Step 5: Run everything.** `npm run check && npm test && npm run e2e` → PASS.
+- [x] **Step 6: Write the password leak test,** `tests/e2e/leak.spec.ts`
 
   Run the full login, the refused fills, a "Show password" click and the page that repeats the password. Collect everything the agent received (raw stdout), stderr, every file in `KAVACH_HOME`, and `storage.session`. Run the login again through an `ExtensionLink` with `onRawMessage`, to check what the server itself receives.
 
@@ -799,8 +801,14 @@ expect(collected.stdout.length).toBeGreaterThan(1_000); // proves that something
 ```
   Then turn off the password step in `maskTexts` by hand and check that the test **fails**. Put it back.
 
-- [ ] **Step 7: Run everything again.** `npm run check && npm test && npm run e2e` → PASS.
-- [ ] **Step 8: Commit.** `git add extension tests docs && git commit -m "Fill fields and log in from the vault"`
+- [x] **Step 7: Run everything again.** `npm run check && npm test && npm run e2e` → PASS.
+- [x] **Step 8: Commit.** `git add extension tests docs && git commit -m "Fill fields and log in from the vault"`
+**Decided while building**
+- Only labels Kavach makes count as labels, so the agent can still type text such as "[BUG]".
+- A dropdown's options are masked again to find the one the agent means.
+- New refusal `invalid_form`: found with real Claude Code. When the browser itself won't send a form, such as an email field without an "@", the agent was told only that nothing changed.
+- Tried by hand on real pages without submitting: filling works on GitHub. Wikipedia's login is on `auth.wikimedia.org`, so that site must be in the login. Reddit and GitLab block the automated browser.
+
 - [ ] **Step 9: Fresh reviewer** for Tasks 5 to 9.
 
 ---

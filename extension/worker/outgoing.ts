@@ -1,7 +1,7 @@
 // The only way out: every result passes through here on its way to the agent, and is masked.
 import type { ToolResult } from "../../shared/messages.ts";
-import { emptyBook, type LabelBook } from "./labels.ts";
-import { maskAddress, maskPage, type MaskInput } from "./masking.ts";
+import { emptyBook, findLabel, type LabelBook } from "./labels.ts";
+import { maskAddress, maskPage, maskTexts, type MaskInput } from "./masking.ts";
 import { splitPage } from "./parts.ts";
 import { localStore, sessionStore } from "./store.ts";
 import type { Vault } from "./vault.ts";
@@ -15,8 +15,7 @@ export const FILLED_LOGINS = "filledLogins";
 export async function prepare(result: ToolResult, vault: Vault, part = 1): Promise<ToolResult> {
   if (!result.ok || (result.tool !== "open_page" && result.tool !== "read_page")) return result;
 
-  const book = await loadBook();
-  const input: MaskInput = { passwords: await filledPasswords(vault), details: await vault.details(), book };
+  const input = await maskInput(vault);
   let masked: ToolResult;
   if (result.tool === "open_page") {
     masked = { ...result, address: maskAddress(result.address, input) };
@@ -24,14 +23,40 @@ export async function prepare(result: ToolResult, vault: Vault, part = 1): Promi
     const parts = splitPage(maskPage(result.page, input));
     masked = { ...result, page: parts[part - 1] ?? parts.at(-1)! };
   }
-  await sessionStore.set(LABELS, book.labels);
-  await localStore.set(NEXT_LABELS, book.next);
+  await saveBook(input.book);
   return masked;
+}
+
+/** A dropdown's options as the agent has seen them. One that can't be chosen stays null. */
+export async function maskOptions(options: (string | null)[], site: string, vault: Vault): Promise<(string | null)[]> {
+  const input = await maskInput(vault);
+  const masked = maskTexts(options.map((option) => option ?? ""), site, input);
+  await saveBook(input.book);
+  return masked.map((option, i) => (options[i] === null ? null : option));
+}
+
+/** The value a label stands for, and the sites where Kavach has seen it. */
+export async function knownLabel(label: string, vault: Vault): Promise<{ value: string; seenOn: string[] } | null> {
+  const known = findLabel(await loadBook(), label);
+  if (!label.startsWith("MY_")) return known ?? null;
+  const detail = (await vault.details()).find((detail) => detail.label === label);
+  if (!detail) return null;
+  // After an edit, the value that was seen is no longer yours, so what is known about it doesn't count.
+  return known && detail.values.includes(known.value) ? known : { value: detail.values[0]!, seenOn: [] };
 }
 
 /** For a new agent session: labels from the last one no longer mean anything. */
 export function forgetLabels(): Promise<void> {
   return sessionStore.remove(LABELS);
+}
+
+async function maskInput(vault: Vault): Promise<MaskInput> {
+  return { passwords: await filledPasswords(vault), details: await vault.details(), book: await loadBook() };
+}
+
+async function saveBook(book: LabelBook): Promise<void> {
+  await sessionStore.set(LABELS, book.labels);
+  await localStore.set(NEXT_LABELS, book.next);
 }
 
 async function loadBook(): Promise<LabelBook> {

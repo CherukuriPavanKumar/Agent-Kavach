@@ -5,12 +5,12 @@ import { numberOf, visibleText } from "./describe.ts";
 type Submitter = HTMLButtonElement | HTMLInputElement;
 type FormFacts = Pick<
   ClickTarget,
-  "goesTo" | "submits" | "formWords" | "plainSearch" | "formId" | "submitsTo" | "passwordFields" | "newPassword"
+  "goesTo" | "submits" | "formWords" | "plainSearch" | "formId" | "submitsTo" | "invalidForm" | "passwordFields" | "newPassword"
 >;
 
 const NO_FORM: FormFacts = {
-  goesTo: null, submits: false, formWords: "", plainSearch: false, formId: null, submitsTo: null, passwordFields: 0,
-  newPassword: false,
+  goesTo: null, submits: false, formWords: "", plainSearch: false, formId: null, submitsTo: null, invalidForm: false,
+  passwordFields: 0, newPassword: false,
 };
 
 /** The button that a click on this element would press. The element can be inside it. */
@@ -41,6 +41,7 @@ export function formFacts(element: Element): FormFacts {
     plainSearch: method === "get" && passwords.length === 0 && (forSearching || inSearch),
     formId: numberOf(form),
     submitsTo: originOf(goesTo),
+    invalidForm: !submitter.formNoValidate && !own(form, "noValidate") && own(form, "matches").call(form, ":invalid"),
     passwordFields: passwords.length,
     newPassword: passwords.some((field) => /\bnew-password\b/i.test(field.getAttribute("autocomplete") ?? "")),
   };

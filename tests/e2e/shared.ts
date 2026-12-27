@@ -12,8 +12,12 @@ type Shared = {
   agent: Awaited<ReturnType<Kavach["startAgent"]>>;
   /** Reads the page, or one part of it, as the agent does. */
   read(part?: number): Promise<Page>;
-  /** Opens a page of the test site, then reads it. */
+  /** Opens a page of the test site, or a full address, then reads it. */
   open(path: string): Promise<Page>;
+  /** Fills fields by their labels, on the page read last. */
+  fill(values: Record<string, string | boolean>): Promise<ToolResult>;
+  /** What is typed into an element of the page now, and nothing hidden from the test. */
+  valueOf(selector: string): Promise<string>;
   /** Clicks the item with this label. It must be on the page read last. */
   click(label: string, signal?: AbortSignal): Promise<ToolResult>;
 };
@@ -29,8 +33,16 @@ export function shareKavach(): Shared {
       return (latest = result.page);
     },
     async open(path) {
-      expect(await shared.agent.call("open_page", { address: shared.site.home + path })).toMatchObject({ ok: true });
+      expect(await shared.agent.call("open_page", { address: new URL(path, shared.site.home).href })).toMatchObject({ ok: true });
       return shared.read();
+    },
+    fill(values) {
+      const fields = Object.entries(values).map(([label, value]) => ({ id: idOf(latest, label), value }));
+      return shared.agent.call("fill", { fields });
+    },
+    valueOf(selector) {
+      const tab = shared.kavach.context.pages().findLast((page) => page.url().startsWith("http"))!;
+      return tab.locator(selector).first().inputValue();
     },
     click: (label, signal) => shared.agent.call("click", { id: idOf(latest, label) }, signal),
   } as Shared;

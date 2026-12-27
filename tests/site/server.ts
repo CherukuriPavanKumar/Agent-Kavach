@@ -3,6 +3,7 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { text } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pdf, readingPages } from "./pages.ts";
 
@@ -20,12 +21,18 @@ const pages: Record<string, string | ((sites: Sites) => string)> = {
 
 export async function startSite() {
   const requests: string[] = []; // such as "GET /orders"
+  const logins: Record<string, string>[] = []; // what the login form sent
   const server = createServer(async (request, response) => {
     const path = new URL(request.url!, "http://localhost").pathname;
     requests.push(`${request.method} ${path}`);
     if (path === "/slow") await sleep(SLOW_MS);
     if (path === "/file.pdf") {
       response.writeHead(200, { "content-type": "application/pdf" }).end(pdf);
+      return;
+    }
+    if (path === "/login" && request.method === "POST") {
+      logins.push(Object.fromEntries(new URLSearchParams(await text(request))));
+      response.writeHead(303, { location: "/account?session=abc123" }).end();
       return;
     }
     if (path === "/moved") {
@@ -45,7 +52,8 @@ export async function startSite() {
     ...sites,
     visits: (path: string) => count("GET", path),
     posts: (path: string) => count("POST", path),
-    forgetVisits: () => void (requests.length = 0),
+    logins: () => logins,
+    forgetVisits: () => void (requests.length = logins.length = 0),
     async close() {
       server.closeAllConnections();
       server.close();

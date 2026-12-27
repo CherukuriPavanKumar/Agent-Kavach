@@ -3,6 +3,8 @@ import { refuse, type RefusalCode } from "../../shared/refusals.ts";
 import type { ClickTarget } from "../content-messages.ts";
 import { askUser } from "./approvals.ts";
 import { decideClick } from "./click-rules.ts";
+import { lastFill } from "./fill.ts";
+import { isKavachLogin } from "./fill-rules.ts";
 import { findItem, type ItemRef } from "./items.ts";
 import type { Done } from "./record.ts";
 import { askContent, kavachTab, readFrames, waitUntilSettled } from "./tab.ts";
@@ -24,7 +26,10 @@ export async function click(id: number, vault: Vault, signal: AbortSignal): Prom
   if (target.disabled) return no("wrong_kind");
 
   let approval: Done["approval"];
-  const decision = decideClick({ ...target, kavachLogin: false });
+  const decision = decideClick({
+    ...target,
+    kavachLogin: isKavachLogin({ ...target, documentId: item.documentId }, await lastFill()),
+  });
   if (decision.ask) {
     const answer = await askUser({ kind: "click", site, label: target.label || target.words, why: decision.why }, signal);
     if (answer === "cancelled") return no("cancelled");
@@ -43,6 +48,8 @@ export async function click(id: number, vault: Vault, signal: AbortSignal): Prom
   await waitUntilSettled(item.documentId);
   const stillLoading = (await kavachTab())?.status === "loading";
   const changed = stillLoading || (await look()) !== before;
+  // The browser shows its reason in a small bubble, which isn't part of the page, so the agent can't read it.
+  if (!changed && target.invalidForm) return no("invalid_form", approval);
   return { result: { ok: true, tool: "click", changed }, site, approval };
 }
 

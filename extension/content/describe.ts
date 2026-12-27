@@ -1,5 +1,6 @@
 // Decides what an element is to the agent (a button, a field...), what it is called and what state it is in.
 import type { RawItem } from "../content-messages.ts";
+import { contentOf, matchesTyped } from "./typed.ts";
 import { isTextVisible, isVisible } from "./visible.ts";
 
 const BUTTON =
@@ -57,7 +58,14 @@ function kindOf(element: Element): Describe | null {
   if (element.matches(LINK)) return (localId, label, disabled) => ({ type: "link", localId, label, ...disabled });
   if (isField(element)) {
     // Only whether it is filled. What it contains must never be part of the item.
-    return (localId, label) => ({ type: "field", localId, label, state: isEmpty(element) ? "empty" : "filled" });
+    const matches = matchesTyped(element);
+    return (localId, label) => ({
+      type: "field",
+      localId,
+      label,
+      state: contentOf(element).trim() === "" ? "empty" : "filled",
+      ...(matches !== undefined && { matchesTyped: matches }),
+    });
   }
   return null;
 }
@@ -70,11 +78,6 @@ export function isField(element: Element): boolean {
 /** The outermost element of a text editor made without <input> or <textarea>. */
 function isEditable(element: Element): boolean {
   return element instanceof HTMLElement && element.isContentEditable && !element.parentElement?.isContentEditable;
-}
-
-function isEmpty(element: Element): boolean {
-  const text = "value" in element ? String(element.value) : element.textContent;
-  return text?.trim() === "";
 }
 
 function isShown(element: Element): boolean {
@@ -150,4 +153,10 @@ export function isInline(element: Element): boolean {
 
 export function tidy(text: string): string {
   return text.replace(/\s+/g, " ").trim();
+}
+
+/** Whether two descriptions of an element say exactly the same. */
+export function isSame<T extends object>(now: T, expected: T): boolean {
+  const written = (value: unknown) => JSON.stringify(value);
+  return Object.entries(now).every(([name, value]) => written(value) === written(expected[name as keyof T]));
 }
