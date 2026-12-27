@@ -12,6 +12,13 @@ export const KEEPALIVE_MS = 20 * SECOND;
 /** Claude Code moves a call to the background after 2 minutes, so an approval must end sooner. */
 export const APPROVAL_MS = 90 * SECOND;
 
+/** You can look at a request for a pass for this long. The agent's calls end sooner, and it calls again. */
+export const PASS_ASK_MS = 10 * MINUTE;
+
+/** How long a pass lasts if the agent asks for no other time, and at most. */
+export const PASS_MINUTES = 30;
+export const MAX_PASS_MINUTES = 120;
+
 /** After a click, the page counts as settled once it has been still this long, or after the longer time. */
 export const STILL_MS = 0.5 * SECOND;
 export const SETTLE_MS = 5 * SECOND;

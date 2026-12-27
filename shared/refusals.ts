@@ -33,6 +33,11 @@ export const refusalTexts = {
   other_site_frame: "Kavach doesn't fill personal values in a frame from another site, or on a page without a site of its own.",
   new_site: "That value hasn't been approved for this site.",
 
+  // Passes
+  bad_pass: "A pass needs a goal in words, and full site addresses, such as https://shop.example.",
+  pass_waiting: "The user is still looking at your pass request. Call request_pass again to wait for the answer.",
+  pass_ended: "The pass has ended, so nothing is allowed. Ask the user, or use request_pass.",
+
   // Asking the user
   declined: "The user said no. Don't try another way.",
   no_answer: "The user didn't answer in time. Ask them before trying again.",

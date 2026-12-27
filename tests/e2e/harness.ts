@@ -19,7 +19,7 @@ export async function startKavach() {
   const port = await freePort();
   process.env.KAVACH_HOME = home; // for an ExtensionLink made inside a test
 
-  await buildExtension({ out: extensionDir, port, approvalMs: 6000 });
+  await buildExtension({ out: extensionDir, port, approvalMs: 6000, passAskMs: 15_000 });
   const profile = path.join(base, "profile"); // Chrome's own folder, where the vault is saved
   let browser = await launchWithExtension(extensionDir, profile);
   const { extensionId } = browser;

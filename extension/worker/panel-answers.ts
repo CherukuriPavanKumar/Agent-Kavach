@@ -3,6 +3,7 @@ import type { PanelAnswer, PanelRequest } from "../panel-messages.ts";
 import { answerQuestion, dropQuestion, openQuestion } from "./approvals.ts";
 import { exportVault, importVault } from "./backup.ts";
 import type { startLink } from "./link.ts";
+import type { PassKeeper } from "./pass.ts";
 import type { ActivityRecord } from "./record.ts";
 import { heldTabs, releaseTab } from "./tabs.ts";
 import type { Vault } from "./vault.ts";
@@ -12,7 +13,7 @@ const importProblems = {
   wrong_passphrase: "That passphrase isn't right for this backup. Nothing was changed.",
 };
 
-export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLink>, record: ActivityRecord) {
+export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLink>, record: ActivityRecord, pass: PassKeeper) {
   async function perform(request: PanelRequest): Promise<Partial<PanelAnswer>> {
     switch (request.do) {
       case "opened":
@@ -43,8 +44,15 @@ export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLi
         dropQuestion();
         return {};
       }
-      case "answer":
-        answerQuestion(request.id, request.yes);
+      case "answer": {
+        const problem = answerQuestion(request.id, request.yes, request.terms);
+        return problem ? { problem } : {};
+      }
+      case "stop_pass":
+        await pass.end();
+        return {};
+      case "continue_without_pass":
+        await pass.continueWithout();
         return {};
       case "release_tab":
         await releaseTab(request.id, request.forAgent);
@@ -75,6 +83,7 @@ export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLi
       problem: error.message || "Something went wrong inside Kavach.",
     }));
     const held = (await heldTabs()).map(({ id, tab }) => ({ id, site: tab.url ? new URL(tab.url).origin : null }));
-    return { status: link.status(), vault: await vault.state(), question: openQuestion(), held, ...result };
+    const now = { status: link.status(), vault: await vault.state(), question: openQuestion() };
+    return { ...now, pass: (await pass.current()) ?? undefined, stopped: await pass.isStopped(), held, ...result };
   };
 }

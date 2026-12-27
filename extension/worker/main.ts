@@ -6,6 +6,7 @@ import { forgetLabels } from "./outgoing.ts";
 import { createPanelAnswers } from "./panel-answers.ts";
 import { createPassKeeper } from "./pass.ts";
 import { createRecord } from "./record.ts";
+import { dropPassRequest } from "./request-pass.ts";
 import { createRouter } from "./router.ts";
 import { createAgentSession } from "./session.ts";
 import { localStore, sessionStore } from "./store.ts";
@@ -20,12 +21,13 @@ const vault = createVault({ local: localStore, session: sessionStore, now: Date.
 const record = createRecord(sessionStore);
 const agent = createAgentSession({ local: localStore, session: sessionStore });
 const pass = createPassKeeper({ session: sessionStore, agent, now: Date.now, setAlarm: setPassAlarm });
-const router = createRouter(vault, record);
+const router = createRouter(vault, record, pass);
 const link = startLink(router.handleRequest, (id) => agent.arrive(id, () => router.startSession(forgetSession)));
-const answer = createPanelAnswers(vault, link, record);
+const answer = createPanelAnswers(vault, link, record, pass);
 
 /** No pass, no tabs, no item numbers and no labels. */
 async function forgetSession(): Promise<void> {
+  dropPassRequest();
   await pass.end();
   await forgetTabs();
   await forgetItems();

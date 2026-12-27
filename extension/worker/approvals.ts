@@ -1,6 +1,9 @@
 // Asks you a question and waits for your answer: in the side panel, or in a small window if that is closed.
 // Questions are only in memory. If Chrome stops the worker, the question is gone and nothing happens.
+import type { PassTerms } from "../../shared/messages.ts";
 import type { AskReason } from "./click-rules.ts";
+import type { Extra } from "./pass-rules.ts";
+import { checkTerms } from "./pass-terms.ts";
 
 export type Question =
   | {
@@ -12,7 +15,11 @@ export type Question =
       label: string;
       why: AskReason;
     }
-  | { kind: "details"; site: string; values: { label: string; value: string }[] };
+  | { kind: "details"; site: string; values: { label: string; value: string }[] }
+  | { kind: "pass"; goal: string; wanted: PassTerms; values: Values }
+  | { kind: "widen"; add: Extra; values: Values; mayType: string[] }; // the labels that may be typed on a site it adds
+/** Your details written out, by label, so that you know which one is meant. */
+export type Values = Record<string, string>;
 export type OpenQuestion = { id: string; question: Question };
 export type Answer = "yes" | "no" | "no_answer" | "cancelled";
 
@@ -20,21 +27,32 @@ const PANEL = "panel/panel.html";
 const WINDOW = "approval/approval.html";
 const PANEL_CHECK_MS = 500;
 
-// The agent's requests run one at a time, so there is never more than one question.
-let open: (OpenQuestion & { finish: (answer: Answer) => void }) | null = null;
+// The agent's requests run one at a time, and wait while you look at one for a pass. So there is never more than one question.
+let open: (OpenQuestion & { finish: (answer: Answer | PassTerms) => void }) | null = null;
 
-export async function askUser(question: Question, signal: AbortSignal): Promise<Answer> {
+/** For a question that one request waits for. */
+export async function askUser(question: Exclude<Question, { kind: "pass" }>, signal: AbortSignal): Promise<Answer> {
+  return (await ask(question, signal, KAVACH_APPROVAL_MS)) as Answer;
+}
+
+/** A yes gives the terms as you have edited them. */
+export async function askForPass(question: Extract<Question, { kind: "pass" }>, signal: AbortSignal): Promise<Exclude<Answer, "yes"> | PassTerms> {
+  return (await ask(question, signal, KAVACH_PASS_ASK_MS)) as Exclude<Answer, "yes"> | PassTerms;
+}
+
+async function ask(question: Question, signal: AbortSignal, ms: number): Promise<Answer | PassTerms> {
   if (signal.aborted) return "cancelled";
-  const { promise, resolve } = Promise.withResolvers<Answer>();
+  const { promise, resolve } = Promise.withResolvers<Answer | PassTerms>();
   const done = new AbortController();
-  open = { id: crypto.randomUUID(), question, finish: resolve };
+  const mine = { id: crypto.randomUUID(), question, finish: resolve };
+  open = mine;
   signal.addEventListener("abort", () => resolve("cancelled"), { signal: done.signal });
-  const tooLate = setTimeout(resolve, KAVACH_APPROVAL_MS, "no_answer");
+  const tooLate = setTimeout(resolve, ms, "no_answer");
   void showWindow(done.signal, () => resolve("no")).catch(() => {}); // without a window, no answer is a no
   try {
     return await promise;
   } finally {
-    open = null;
+    if (open === mine) open = null;
     clearTimeout(tooLate);
     done.abort();
   }
@@ -44,9 +62,17 @@ export function openQuestion(): OpenQuestion | undefined {
   return open ? { id: open.id, question: open.question } : undefined;
 }
 
-/** Does nothing if that question is no longer open. */
-export function answerQuestion(id: string, yes: boolean): void {
-  if (open?.id === id) open.finish(yes ? "yes" : "no");
+/** Gives a problem to show if a pass can't be like that. Does nothing if that question is no longer open. */
+export function answerQuestion(id: string, yes: boolean, terms?: PassTerms): string | null {
+  if (open?.id !== id) return null;
+  if (yes && open.question.kind === "pass") {
+    const checked = checkTerms(terms, open.question.wanted);
+    if (typeof checked === "string") return checked;
+    open.finish(checked);
+  } else {
+    open.finish(yes ? "yes" : "no");
+  }
+  return null;
 }
 
 /** Takes the question back, for example because the vault is locked. */
@@ -58,7 +84,7 @@ export function dropQuestion(): void {
 async function showWindow(done: AbortSignal, onClosedByUser: () => void): Promise<void> {
   while (!done.aborted && (await isPanelOpen())) await new Promise((resolve) => setTimeout(resolve, PANEL_CHECK_MS));
   if (done.aborted) return;
-  const created = await chrome.windows.create({ url: WINDOW, type: "popup", width: 420, height: 420 });
+  const created = await chrome.windows.create({ url: WINDOW, type: "popup", width: 420, height: open?.question.kind === "pass" ? 720 : 420 });
   const onRemoved = (id: number) => {
     if (id === created?.id) onClosedByUser();
   };

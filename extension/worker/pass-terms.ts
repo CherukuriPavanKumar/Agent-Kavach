@@ -1,0 +1,53 @@
+// Checks what the agent asks for in a pass, and what you have made of it before you approve.
+import { MAX_PASS_MINUTES, PASS_MINUTES } from "../../shared/config.ts";
+import type { PassTerms, ToolRequest } from "../../shared/messages.ts";
+import type { RefusalCode } from "../../shared/refusals.ts";
+import { siteFrom } from "./address.ts";
+
+export type PassRequest = Omit<Extract<ToolRequest, { tool: "request_pass" }>, "tool">;
+
+/** The full terms of a request, or why it can't be shown to you. "known" is what your vault has. */
+export function termsWanted(request: PassRequest, known: { logins: string[]; details: string[] }): PassTerms | RefusalCode {
+  const sites = request.sites.map(siteFrom);
+  if (!/[\p{L}\p{N}]/u.test(request.goal) || !areAllThere(sites)) return "bad_pass";
+  const logins = unique(request.logins ?? []);
+  const details = unique((request.details ?? []).map((label) => label.replace(/^\[(.*)\]$/, "$1")));
+  if (!isPartOf(logins, known.logins) || !isPartOf(details, known.details)) return "unknown_secret";
+  const { forms = false, messages = false, minutes = PASS_MINUTES } = request;
+  return { sites: unique(sites), logins, details, forms, messages, minutes };
+}
+
+/** The terms as you edited them, or a problem to show. You can take things out, add sites, and choose the rest. */
+export function checkTerms(terms: PassTerms | undefined, wanted: PassTerms): PassTerms | string {
+  if (!terms) return "This pass can't be approved like that.";
+  const sites = terms.sites.map(siteFrom);
+  if (sites.length === 0) return "A pass needs at least one site.";
+  if (!areAllThere(sites)) return "Write the site in full, starting with https://, such as https://shop.example";
+  if (!Number.isInteger(terms.minutes) || terms.minutes < 1 || terms.minutes > MAX_PASS_MINUTES) {
+    return `Choose between 1 and ${MAX_PASS_MINUTES} minutes.`;
+  }
+  if (!isPartOf(terms.logins, wanted.logins) || !isPartOf(terms.details, wanted.details)) {
+    return "This has a login or detail that the agent hasn't asked for.";
+  }
+  return { ...terms, sites: unique(sites) };
+}
+
+/** The agent's words as one plain line that can't look like Kavach's own: no line breaks, nothing invisible, no closing quote. */
+export function asClaim(text: string): string {
+  return text
+    .replace(/["“”„‟«»＂〝〞〟❝❞]/g, "’")
+    .replace(/(?:(?![\u200C\u200D])[\p{C}\p{Z}\s])+/gu, " ") // but Hindi, for example, needs these two invisible letters
+    .trim();
+}
+
+function areAllThere(sites: (string | null)[]): sites is string[] {
+  return !sites.includes(null);
+}
+
+function isPartOf(names: string[], all: string[]): boolean {
+  return names.every((name) => all.includes(name));
+}
+
+function unique(names: string[]): string[] {
+  return [...new Set(names)];
+}

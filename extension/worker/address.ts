@@ -17,6 +17,15 @@ export function checkAddress(address: string): string | null {
   return url.href;
 }
 
+/** Shortens an address to its site, such as https://shop.example. Gives null for one that isn't written in full. */
+export function siteFrom(address: string): string | null {
+  const checked = checkAddress(address);
+  if (!checked) return null;
+  const { origin, username, password, hostname } = new URL(checked);
+  // A * would look as if it covered several sites, but match none.
+  return username || password || hostname.includes("*") ? null : origin;
+}
+
 /** Turns %5B into [, and so on. Unlike decodeURIComponent, it doesn't fail on a broken address. */
 function decodePercent(text: string): string {
   return text.replace(/%([0-9a-f]{2})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)));

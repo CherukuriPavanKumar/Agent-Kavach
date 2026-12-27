@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryStore } from "./memory-store.ts";
 import { createPassKeeper } from "./pass.ts";
-import type { PassTerms } from "./pass-rules.ts";
+import type { PassTerms } from "../../shared/messages.ts";
 import { createAgentSession } from "./session.ts";
 
 const MINUTE = 60_000;

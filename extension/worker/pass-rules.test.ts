@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { ClickTarget } from "../content-messages.ts";
 import type { AskReason, ClickDecision } from "./click-rules.ts";
 import type { Danger } from "./danger.ts";
-import { additions, clickInPass, decideInPass, missingFrom, type Pass, type PassClick } from "./pass-rules.ts";
+import { clickInPass, decideInPass, missingFrom, type Pass, type PassClick } from "./pass-rules.ts";
 
 const SHOP = "https://shop.example";
 const PAY = "https://pay.example";
@@ -128,10 +128,4 @@ test("says what a pass doesn't cover", () => {
   assert.deepEqual(missingFrom(one, { sites: [BLOG] }), { sites: [BLOG] });
   assert.deepEqual(missingFrom(one, { sites: [`${SHOP}:8443`] }), { sites: [`${SHOP}:8443`] });
   assert.deepEqual(missingFrom(one, { logins: ["bank"], details: ["MY_NAME", "MY_EMAIL", "MY_EMAIL"] }), { logins: ["bank"], details: ["MY_EMAIL"] });
-});
-
-test("a second request can only add sites, logins and details", () => {
-  const wanted = { sites: [SHOP, "https://new.example"], logins: [], details: ["MY_EMAIL"], forms: true, messages: true, minutes: 120 };
-  assert.deepEqual(additions(pass(), wanted), { sites: ["https://new.example"], details: ["MY_EMAIL"] });
-  assert.deepEqual(additions(pass(), { ...wanted, sites: [SHOP], details: [] }), {});
 });

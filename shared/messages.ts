@@ -3,6 +3,7 @@
 // so the two can't disagree. "strictObject" refuses any property that isn't listed.
 
 import * as z from "zod";
+import { MAX_PASS_MINUTES } from "./config.ts";
 import { refusalTexts, type RefusalCode } from "./refusals.ts";
 
 // zod normally builds faster checks with "new Function", which Chrome forbids in extensions.
@@ -11,6 +12,8 @@ z.config({ jitless: true });
 // ---- What the agent can ask for ----
 
 const itemId = z.int().positive();
+const minutes = z.int().min(1).max(MAX_PASS_MINUTES);
+const name = z.string().max(60); // of a login, or a detail's label
 
 /** What each tool takes. The server shows these to the agent. */
 export const toolInputs = {
@@ -25,6 +28,15 @@ export const toolInputs = {
       .min(1)
       .max(30),
   }),
+  request_pass: z.strictObject({
+    goal: z.string().min(1).max(300),
+    sites: z.array(z.string().max(2000)).min(1).max(10),
+    logins: z.array(name).max(10).optional(),
+    details: z.array(name).max(20).optional(),
+    forms: z.boolean().optional(),
+    messages: z.boolean().optional(),
+    minutes: minutes.optional(),
+  }),
 };
 
 export const toolRequestSchema = z.discriminatedUnion("tool", [
@@ -34,6 +46,7 @@ export const toolRequestSchema = z.discriminatedUnion("tool", [
   toolInputs.fill.extend({ tool: z.literal("fill") }),
   toolInputs.press_enter.extend({ tool: z.literal("press_enter") }),
   toolInputs.switch_tab.extend({ tool: z.literal("switch_tab") }),
+  toolInputs.request_pass.extend({ tool: z.literal("request_pass") }),
 ]);
 export type ToolRequest = z.infer<typeof toolRequestSchema>;
 
@@ -89,6 +102,17 @@ export type Page = z.infer<typeof pageSchema>;
 
 // ---- What the agent gets back ----
 
+/** What you approve for a pass. The agent gets it back, so that it knows its limits. */
+const passTermsSchema = z.strictObject({
+  sites: z.array(z.string()), // each one in full, such as https://shop.example
+  logins: z.array(z.string()), // names
+  details: z.array(z.string()), // labels, such as MY_NAME
+  forms: z.boolean(), // send forms without asking
+  messages: z.boolean(), // send messages without asking
+  minutes,
+});
+export type PassTerms = z.infer<typeof passTermsSchema>;
+
 // Only there if Kavach asked the user, who said yes. So the agent doesn't have to guess.
 const approved = z.literal(true).optional();
 
@@ -100,6 +124,10 @@ const successSchema = z.discriminatedUnion("tool", [
   z.strictObject({ ok: z.literal(true), tool: z.literal("read_page"), page: pageSchema }),
   z.strictObject({ ok: z.literal(true), tool: z.enum(["click", "press_enter"]), changed: z.boolean(), approved, newTab }),
   z.strictObject({ ok: z.literal(true), tool: z.literal("fill"), filled: z.int().positive(), approved }),
+  z.discriminatedUnion("status", [
+    z.strictObject({ ok: z.literal(true), tool: z.literal("request_pass"), status: z.literal("waiting") }),
+    z.strictObject({ ok: z.literal(true), tool: z.literal("request_pass"), status: z.literal("approved"), pass: passTermsSchema }),
+  ]),
 ]);
 
 const refusalSchema = z.strictObject({

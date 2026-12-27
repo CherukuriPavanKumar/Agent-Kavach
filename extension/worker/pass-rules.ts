@@ -1,18 +1,10 @@
 // What a pass allows. Version 1's rules decide first (see click-rules.ts), and a pass can only skip a question they would ask.
 // Section 5 of the version 2 design has the reasons.
+import type { PassTerms } from "../../shared/messages.ts";
 import type { ClickTarget } from "../content-messages.ts";
 import { leadsToPage, type AskReason, type ClickDecision } from "./click-rules.ts";
 import { dangersOnButton, readings, type Danger } from "./danger.ts";
 
-/** What you approve. The agent gets these back, so that it knows its limits. */
-export type PassTerms = {
-  sites: string[]; // each one in full, such as https://shop.example
-  logins: string[]; // names
-  details: string[]; // labels, such as MY_NAME
-  forms: boolean; // send forms without asking
-  messages: boolean; // send messages without asking
-  minutes: number;
-};
 export type Pass = PassTerms & {
   id: string;
   session: string; // the agent session it belongs to
@@ -64,7 +56,7 @@ export function clickInPass(target: ClickTarget, site: string): PassClick {
   };
 }
 
-/** What a request needs, or what is added to a pass. */
+/** What a request needs, or what is added to a pass. Forms, messages and time can't be added: for those, you approve a new pass. */
 export type Extra = Partial<Pick<PassTerms, "sites" | "logins" | "details">>;
 
 /** The part of it that the pass doesn't have yet. {} if there is nothing. */
@@ -75,9 +67,4 @@ export function missingFrom(pass: Pass, need: Extra): Extra {
     if (names.length > 0) missing[kind] = names;
   }
   return missing;
-}
-
-/** What a second request would add. Forms, messages and time are left out: for those, you approve a new pass. */
-export function additions(pass: Pass, { sites, logins, details }: PassTerms): Extra {
-  return missingFrom(pass, { sites, logins, details });
 }

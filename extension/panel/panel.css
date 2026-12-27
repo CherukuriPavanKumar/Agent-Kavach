@@ -103,6 +103,21 @@ li button {
   margin-top: 8px;
 }
 
+fieldset {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid GrayText;
+  border-radius: 6px;
+}
+
+label:has(input[type="checkbox"]) {
+  display: block;
+}
+
+input[type="checkbox"] {
+  width: auto;
+}
+
 blockquote {
   max-height: 200px;
   margin: 0;
@@ -112,6 +127,15 @@ blockquote {
 
 details form {
   margin-top: 10px;
+}
+
+/* The agent's own words. The box shows where they start and end. */
+.claim {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px dashed GrayText;
+  overflow-wrap: anywhere;
 }
 
 .problem {

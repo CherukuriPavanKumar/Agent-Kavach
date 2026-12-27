@@ -7,27 +7,32 @@ import { pressEnter } from "./enter.ts";
 import { fill } from "./fill.ts";
 import { createQueue } from "./in-turn.ts";
 import { prepare } from "./outgoing.ts";
+import type { PassKeeper } from "./pass.ts";
 import { readPage } from "./read-page.ts";
 import type { ActivityRecord, Done, RecordEntry } from "./record.ts";
+import { isPassWaiting, requestPass } from "./request-pass.ts";
 import { NotAnswering, openInKavachTab } from "./tab.ts";
 import { kavachTab, useTab } from "./tabs.ts";
+import type { Turn } from "./turn.ts";
 import type { Vault } from "./vault.ts";
 
-export function createRouter(vault: Vault, record: ActivityRecord) {
+export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKeeper) {
   const inTurn = createQueue();
 
   async function perform(request: ToolRequest, signal: AbortSignal): Promise<RecordEntry> {
     let about: Omit<Done, "result"> = { site: null };
     let sent: ToolResult;
+    const turn: Turn = { vault, pass, signal, asked: [] };
     try {
-      const { result, ...rest } = await run(request, vault, signal);
+      const { result, ...rest } = await run(request, turn);
       about = rest;
       sent = await prepare(result, vault, request.tool === "read_page" ? request.part : undefined);
     } catch (error) {
       if (!(error instanceof NotAnswering)) logPlace(error);
       sent = refuse(error instanceof NotAnswering ? "not_answering" : "internal");
     }
-    return { time: Date.now(), tool: request.tool, ...about, outcome: sent.ok ? "ok" : sent.code, sent };
+    const approval = turn.asked.at(-1)?.answer;
+    return { time: Date.now(), tool: request.tool, approval, ...about, outcome: sent.ok ? "ok" : sent.code, sent };
   }
 
   return {
@@ -54,8 +59,14 @@ export function createRouter(vault: Vault, record: ActivityRecord) {
   };
 }
 
-async function run(request: ToolRequest, vault: Vault, signal: AbortSignal): Promise<Done> {
+async function run(request: ToolRequest, turn: Turn): Promise<Done> {
+  const { vault, signal } = turn;
+  if (request.tool !== "request_pass" && isPassWaiting()) return { result: refuse("pass_waiting"), site: null };
   switch (request.tool) {
+    case "request_pass": {
+      const { tool, ...wanted } = request;
+      return { result: await requestPass(wanted, turn), site: null };
+    }
     case "open_page": {
       const address = checkAddress(request.address);
       if (!address) return { result: refuse("bad_address"), site: null };

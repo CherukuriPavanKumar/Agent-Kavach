@@ -304,7 +304,7 @@ keepAsking(question: Question, signal: AbortSignal): Promise<Answer | { terms: P
 checkTerms(terms: PassTerms, wanted: PassTerms, vault: Vault): string | null   // a problem to show, or null
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 | Test | Must hold |
 |---|---|
@@ -319,9 +319,9 @@ checkTerms(terms: PassTerms, wanted: PassTerms, vault: Vault): string | null   /
 | `markup in the goal is only text` | `<b>`, line breaks and "Kavach says:" stay inside the quote |
 
   Logic tests for `checkTerms` and the input: an unknown login or detail → `unknown_secret`; addresses become sites; repeats go.
-- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** The build's `approvalMs` also sets the wait per call.
-- [ ] **Step 4: Run everything.** PASS.
-- [ ] **Step 5: Commit.** `Ask the user for a pass, which they can edit`
+- [x] **Step 2: Run them.** FAIL. **Step 3: Implement.** The build's `approvalMs` also sets the wait per call.
+- [x] **Step 4: Run everything.** PASS.
+- [x] **Step 5: Commit.** `Ask the user for a pass, which they can edit`
 
 ### Task 8: Enforce the pass
 

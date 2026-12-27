@@ -1,6 +1,7 @@
 // The current pass: starts it, adds to it and ends it. What a pass allows is in pass-rules.ts.
+import type { PassTerms } from "../../shared/messages.ts";
 import { createQueue } from "./in-turn.ts";
-import type { Extra, Pass, PassTerms } from "./pass-rules.ts";
+import type { Extra, Pass } from "./pass-rules.ts";
 import type { AgentSession } from "./session.ts";
 import type { Store } from "./store.ts";
 
