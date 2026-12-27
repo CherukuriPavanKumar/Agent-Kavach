@@ -28,14 +28,14 @@ export function labelFor(book: LabelBook, kind: PatternKind, value: string, site
   return known.label;
 }
 
-/** Remembers that one of the user's own details was seen on a site. */
+/** Remembers that one of the user's own details was seen on a site. Each of its values is remembered apart. */
 export function noteDetail(book: LabelBook, label: string, value: string, site: string): void {
-  let known = findLabel(book, label);
+  const key = `${label} ${value}`;
+  let known = book.labels.find((label) => label.key === key);
   if (!known) {
-    known = { label, key: label, value, seenOn: [] };
+    known = { label, key, value, seenOn: [] };
     book.labels.push(known);
   }
-  known.value = value; // the user may have changed it since
   addSite(known, site);
 }
 

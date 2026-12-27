@@ -61,3 +61,36 @@ test("refuses what can't be clicked", async () => {
   await open("/click");
   expect(await shared.agent.call("click", { id: old })).toEqual(refuse("stale_id"));
 });
+
+test("notices changes in fields and buttons, not only in text", async () => {
+  await open("/states");
+  expect(await click("Add one")).toEqual(clicked(true));
+  expect(await shared.valueOf("#quantity")).toBe("2");
+  expect(await click("Like")).toEqual(clicked(true));
+  expect(await click("Like")).toEqual(clicked(false)); // it was already on
+});
+
+test("a page that stops answering doesn't hold up everything", async () => {
+  test.setTimeout(60_000);
+  await open("/dialog");
+  const page = shared.kavach.context.pages().find((page) => page.url().endsWith("/dialog"))!;
+  let dismiss = () => {};
+  page.on("dialog", (dialog) => (dismiss = () => void dialog.dismiss())); // left open, as in a real browser
+  expect(await click("Show note")).toMatchObject({ ok: true });
+  const started = Date.now();
+  expect(await click("Orders")).toEqual(refuse("not_answering"));
+  expect(Date.now() - started).toBeLessThan(8000);
+  dismiss();
+  expect((await read()).title).toBe("Dialog"); // the late click didn't happen
+  expect(await click("Orders")).toEqual(clicked(true));
+});
+
+test("asks for buttons in disguise", async () => {
+  await open("/odd-buttons");
+  for (const label of ["More", "Permanently delete", "Now delete it"]) {
+    const result = click(label);
+    await (await approvalWindow(shared.kavach)).getByRole("button", { name: "No" }).click();
+    expect(await result, label).toEqual(refuse("declined"));
+    await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
+  }
+});

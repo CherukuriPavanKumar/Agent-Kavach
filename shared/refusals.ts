@@ -20,6 +20,7 @@ export const refusalTexts = {
   no_page: "There is no readable page in the Kavach tab. Use open_page first.",
   stale_id: "That item is no longer on the page as you saw it. Use read_page again.",
   wrong_kind: "That item can't be used that way.",
+  not_answering: "The page isn't answering. It may be showing a message box. Ask the user to look at the Kavach tab.",
 
   invalid_form: "The browser didn't send this form, because a field in it is missing or not filled in correctly.",
 
@@ -28,7 +29,7 @@ export const refusalTexts = {
   wrong_site:
     "This login isn't allowed on this site. Don't try another way. The user can add the site in the vault.",
   wrong_field: "This login can't go into that kind of field.",
-  other_site_frame: "Kavach doesn't fill personal values in a frame from another site.",
+  other_site_frame: "Kavach doesn't fill personal values in a frame from another site, or on a page without a site of its own.",
   new_site: "That value hasn't been approved for this site.",
 
   // Asking the user

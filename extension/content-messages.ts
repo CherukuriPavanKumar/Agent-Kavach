@@ -4,6 +4,9 @@ import type { PageItem } from "../shared/messages.ts";
 import type { ClickFacts } from "./worker/click-rules.ts";
 import type { FieldFacts } from "./worker/fill-rules.ts";
 
+/** Stands in a text where two elements touch, as in <b>Phone</b><i>98765</i>. It is invisible, and never sent. */
+export const EDGE = "\u2060";
+
 export type ContentMessage =
   | { do: "read" } // gives DocumentRead, or null
   | { do: "describe_click"; localId: number } // gives ClickTarget, or null if it is gone
@@ -11,7 +14,11 @@ export type ContentMessage =
   | { do: "describe_field"; localId: number; text: string } // gives FieldAnswer, or null if it is gone
   // Gives false if it is no longer as expected. For a dropdown, the value is an option's position.
   | { do: "fill"; localId: number; value: string | boolean | number; expected: FieldTarget; isPrivate: boolean }
+  | { do: "look" } // gives a short code for all that can be seen, to notice a change
   | { do: "settle" }; // gives true once the page is still
+
+/** Until when a message may be acted on, so that a page that was stuck doesn't do it much later. */
+export type Timed = { until: number };
 
 /** An item as the page's script sees it: with a number of its own, and not knowing which frame it is in. */
 type InPage<T> = T extends { id: number } ? Omit<T, "id" | "frame"> & { localId: number } : Omit<T, "frame">;
@@ -32,11 +39,11 @@ export type DocumentRead = {
 /** Everything that matters about a click before it happens. If any of it changes, the click is refused. */
 export type ClickTarget = Omit<ClickFacts, "kavachLogin"> & {
   disabled: boolean;
-  goesTo: string | null; // the full address of the link, or of the form it would send
   formId: number | null; // the form it would send
   submitsTo: string | null; // the site that form goes to
   invalidForm: boolean; // the browser itself won't send it as it is now
   passwordFields: number;
+  choices: number[]; // the fields in the form that a person could fill in
   newPassword: boolean; // a field for choosing a password, as on a sign-up form
 };
 
@@ -46,4 +53,4 @@ export type FieldTarget = FieldFacts & {
   formId: number | null;
   options: (string | null)[]; // of a dropdown. Null for one that can't be chosen.
 };
-export type FieldAnswer = { field: FieldTarget; takesText: boolean };
+export type FieldAnswer = { field: FieldTarget; label: string; takesText: boolean };

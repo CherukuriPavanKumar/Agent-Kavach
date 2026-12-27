@@ -15,11 +15,12 @@ const LOCK_ALARM = "lock";
 
 const vault = createVault({ local: localStore, session: sessionStore, now: Date.now });
 const record = createRecord(sessionStore);
-const link = startLink(createRouter(vault, record), startSession);
+const router = createRouter(vault, record);
+const link = startLink(router.handleRequest, () => router.startSession(forgetSession));
 const answer = createPanelAnswers(vault, link, record);
 
-/** A new agent session gets nothing from the last one: no tab, no item numbers and no labels. */
-async function startSession(): Promise<void> {
+/** No tab, no item numbers and no labels. */
+async function forgetSession(): Promise<void> {
   await forgetTab();
   await forgetItems();
   await forgetLabels();

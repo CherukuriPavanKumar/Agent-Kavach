@@ -142,3 +142,15 @@ test("the question names the site of the frame a button is in", async () => {
   await window.getByRole("button", { name: "No" }).click();
   expect(await result).toEqual(refuse("declined"));
 });
+
+test("the question says when a form goes to another site, or a button has no site of its own", async () => {
+  await open("/sends-elsewhere");
+  for (const [label, words] of [["Go on", `sends it to ${shared.site.otherSite}`], ["Buy", "a frame without a site of its own"]] as const) {
+    const result = click(label);
+    const window = await approvalWindow(shared.kavach);
+    await expect(window.locator("#question")).toContainText(words);
+    await window.getByRole("button", { name: "No" }).click();
+    expect(await result).toEqual(refuse("declined"));
+    await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
+  }
+});

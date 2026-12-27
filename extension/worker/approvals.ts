@@ -3,7 +3,14 @@
 import type { AskReason } from "./click-rules.ts";
 
 export type Question =
-  | { kind: "click"; site: string; label: string; why: AskReason }
+  | {
+      kind: "click";
+      site: string;
+      inSandbox: boolean; // in a frame that belongs to no site
+      sendsTo: string | null; // another site that its form goes to
+      label: string;
+      why: AskReason;
+    }
   | { kind: "details"; site: string; values: { label: string; value: string }[] };
 export type OpenQuestion = { id: string; question: Question };
 export type Answer = "yes" | "no" | "no_answer" | "cancelled";
@@ -48,7 +55,7 @@ export function dropQuestion(): void {
 
 /** Opens the window as soon as there is no panel, and closes it when the question is done. */
 async function showWindow(done: AbortSignal, onClosedByUser: () => void): Promise<void> {
-  while (await isPanelOpen()) await new Promise((resolve) => setTimeout(resolve, PANEL_CHECK_MS));
+  while (!done.aborted && (await isPanelOpen())) await new Promise((resolve) => setTimeout(resolve, PANEL_CHECK_MS));
   if (done.aborted) return;
   const created = await chrome.windows.create({ url: WINDOW, type: "popup", width: 420, height: 420 });
   const onRemoved = (id: number) => {

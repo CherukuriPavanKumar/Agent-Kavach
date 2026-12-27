@@ -35,7 +35,8 @@ function describe(question: Question): HTMLElement[] {
   return [
     element("h2", "Let the agent click this?"),
     element("blockquote", `“${question.label}”`),
-    element("p", `On ${question.site}`),
+    element("p", `${question.inSandbox ? "In a frame without a site of its own, on" : "On"} ${question.site}`),
+    ...(question.sendsTo ? [element("p", `It sends it to ${question.sendsTo}, which is another site.`)] : []),
     element("p", `${reasons[question.why]} The words in quotes come from the website.`),
   ];
 }

@@ -200,3 +200,43 @@ test("the record shows exactly what was sent, and locking empties it", async () 
   await expect(rows).toHaveCount(0);
   expect(await panel.evaluate(() => chrome.storage.session.get())).toEqual({ lastSession: expect.any(String) });
 });
+
+test("hides your details also when words touch in the page's code", async () => {
+  await shared.kavach.ask({ do: "save_detail", detail: { kind: "NAME", values: ["Priya Sharma"] } });
+  await shared.kavach.ask({ do: "save_detail", detail: { kind: "PHONE", values: ["98765 43210"] } });
+  expect((await open("/touching")).items).toEqual([
+    { type: "text", text: "P[MY_NAME]" },
+    { type: "text", text: "Phone[MY_PHONE]" },
+    { type: "text", text: "[EMAIL_1]" },
+    { type: "button", id: 1, label: "P[MY_NAME]" },
+  ]);
+});
+
+test("what is typed into a field never becomes a label", async () => {
+  const page = await open("/labelled");
+  expect(JSON.stringify(page)).not.toContain("typed-");
+  expect(page.items).toContainEqual({ type: "field", id: 1, label: "Note", state: "filled" });
+  expect(page.items).toContainEqual({ type: "button", id: 4, label: "Comment" });
+});
+
+test("a form's field names can't make a page unreadable", async () => {
+  const page = await open("/odd-names");
+  expect(page.items.map((item) => ("text" in item ? item.text : item.label))).toEqual(["Hello", "A", "B", "C", "D", "Go on"]);
+});
+
+test("locking while a page is being read leaves nothing in memory", async () => {
+  await open("/account");
+  const page = shared.kavach.context.pages().find((page) => page.url().endsWith("/account"))!;
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.src = "/never-ends"; // holds up the read
+    document.body.append(frame);
+  });
+  await page.waitForTimeout(500);
+  const result = shared.agent.call("read_page");
+  await page.waitForTimeout(700);
+  await shared.kavach.ask({ do: "lock" });
+  expect(await result).toEqual(refuse("locked"));
+  const panel = await shared.kavach.openPanel();
+  expect(await panel.evaluate(() => chrome.storage.session.get())).toEqual({ lastSession: expect.any(String) });
+});

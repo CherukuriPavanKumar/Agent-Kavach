@@ -39,6 +39,11 @@ export async function startSite() {
       response.writeHead(302, { location: "/orders?token=abc123" }).end();
       return;
     }
+    if (path === "/never-ends") {
+      response.writeHead(200, { "content-type": "text/html" }).write("<p>Still loading");
+      return;
+    }
+    if (path === "/no-site") response.setHeader("content-security-policy", "sandbox allow-scripts allow-forms");
     const page = pages[path];
     response.writeHead(page ? 200 : 404, { "content-type": "text/html; charset=utf-8" });
     response.end(`<!doctype html>${typeof page === "function" ? page(sites) : (page ?? "Not found")}`);

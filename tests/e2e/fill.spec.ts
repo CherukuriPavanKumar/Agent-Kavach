@@ -67,3 +67,33 @@ test("a label can be typed on the site it came from, and only there", async () =
   await open(`${shared.site.otherSite}/all-fields`); // shows the same address, so it is known there too
   expect(await fill({ Nickname: "[EMAIL_1]" })).toEqual(filled(1));
 });
+
+test("a page without a site of its own gets no personal values", async () => {
+  await open("/mail"); // shows the address in a sandboxed frame, whose site is "null"
+  await open(`${shared.site.otherSite}/no-site`); // and so is this one's
+  expect(await fill({ "Your email": "[EMAIL_1]" })).toEqual(refuse("other_site_frame"));
+  expect(await valueOf("#email")).toBe("");
+});
+
+test("a field that now has another label gets nothing", async () => {
+  await open("/scripted");
+  const page = shared.kavach.context.pages().find((page) => page.url().endsWith("/scripted"))!;
+  await page.evaluate(() => (document.querySelector("label")!.firstChild!.textContent = "Message to seller "));
+  expect(await fill({ City: "Pune" })).toEqual(refuse("stale_id"));
+});
+
+test("fills checkboxes that a site has made itself", async () => {
+  await open("/states");
+  expect(await item("Gift wrap")).toMatchObject({ type: "checkbox", checked: false });
+  expect(await fill({ "Gift wrap": true })).toEqual(filled(1));
+  expect(await item("Gift wrap")).toMatchObject({ checked: true });
+  expect(await fill({ "Gift wrap": true })).toEqual(filled(1)); // already so
+  expect(await item("Gift wrap")).toMatchObject({ checked: true });
+});
+
+test("says there is no page when the tab has left it for one of Chrome's own", async () => {
+  await open("/scripted");
+  await shared.kavach.context.pages().find((page) => page.url().endsWith("/scripted"))!.goto("chrome://version");
+  expect(await fill({ City: "Pune" })).toEqual(refuse("no_page"));
+  expect(await shared.agent.call("click", { id: 1 })).toEqual(refuse("no_page"));
+});

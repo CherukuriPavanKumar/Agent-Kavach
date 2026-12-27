@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { decideClick, type ClickFacts } from "./click-rules.ts";
 
 const button = (label: string, more: Partial<ClickFacts> = {}): ClickFacts => ({
-  kind: "button", label, words: label, submits: false, formWords: "", plainSearch: false, kavachLogin: false, ...more,
+  kind: "button", label, words: label, goesTo: null, submits: false, formWords: "", plainSearch: false, kavachLogin: false, ...more,
 });
-const link = (label: string): ClickFacts => ({ ...button(label), kind: "link" });
+const link = (label: string, goesTo: string | null = "/page"): ClickFacts => ({ ...button(label), kind: "link", goesTo });
 const submit = (label: string, more: Partial<ClickFacts> = {}) => button(label, { submits: true, ...more });
 
 const asks = (facts: ClickFacts, why: string) => assert.deepEqual(decideClick(facts), { ask: true, why }, facts.label);
@@ -22,6 +22,16 @@ test("a link asks only when it starts with a risky word", () => {
   asks(link("Delete"), "risky_word");
   asks(link("🗑 Delete"), "risky_word");
   for (const label of ["Blog posts", "How to delete an app", "Orders", ""]) doesNotAsk(link(label));
+});
+
+test("a link that goes nowhere is really a button", () => {
+  for (const goesTo of [null, "#", "javascript:void(0)", " JavaScript:remove()"]) asks(link("Permanently delete", goesTo), "risky_word");
+  for (const goesTo of ["/help", "#delete", "https://shop.example"]) doesNotAsk(link("How to delete", goesTo));
+});
+
+test("words of two elements that touch are still two words", () => {
+  asks(button("Delete\u2060account"), "risky_word");
+  asks(button("De\u2060lete"), "risky_word");
 });
 
 test("looks at everything written on it, not only the label", () => {

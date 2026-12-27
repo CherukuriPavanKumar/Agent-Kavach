@@ -29,9 +29,10 @@ const username = (changes: Partial<FieldFacts>) => checkVaultFill("username", [S
 test("a password goes only into a visible password field on a site its login allows", () => {
   assert.equal(password({}), null);
   assert.equal(password({ outerOrigins: [SHOP] }), null); // in a frame of the same site
-  for (const frameOrigin of ["https://sh0p.example", "https://www.shop.example", "http://shop.example", "https://shop.example:8443", "null"]) {
+  for (const frameOrigin of ["https://sh0p.example", "https://www.shop.example", "http://shop.example", "https://shop.example:8443"]) {
     assert.equal(password({ frameOrigin }), "wrong_site", frameOrigin);
   }
+  assert.equal(password({ frameOrigin: "null" }), "other_site_frame"); // it has no site of its own
   assert.equal(password({ outerOrigins: ["https://evil.example"] }), "other_site_frame");
   assert.equal(password({ outerOrigins: ["https://evil.example", SHOP] }), "other_site_frame"); // one in between
   assert.equal(password({ frameOrigin: "https://evil.example", outerOrigins: [SHOP] }), "other_site_frame");
@@ -53,6 +54,7 @@ test("a label goes into a text field on a site where its value was seen", () => 
     checkLabelFill(seenOn, { ...field, inputType: "text", ...changes });
   assert.equal(label([SHOP]), null);
   assert.equal(label([SHOP], { inputType: "textarea" }), null);
+  assert.equal(label(["null"], { frameOrigin: "null" }), "other_site_frame");
   assert.equal(label([]), "new_site");
   assert.equal(label(["https://other.example"]), "new_site");
   assert.equal(label([SHOP], { outerOrigins: ["https://evil.example"] }), "other_site_frame");
@@ -62,13 +64,13 @@ test("a label goes into a text field on a site where its value was seen", () => 
 });
 
 test("a login Kavach has just filled", () => {
-  const click = { documentId: "D", formId: 7, passwordFields: 1, newPassword: false, submitsTo: SHOP };
-  const lastFill = { documentId: "D", formId: 7, sites: [SHOP] };
+  const click = { documentId: "D", formId: 7, passwordFields: 1, newPassword: false, submitsTo: SHOP, choices: [1, 2] };
+  const lastFill = { documentId: "D", formId: 7, loginId: "L", sites: [SHOP], fields: [1, 2] };
   assert.equal(isKavachLogin(click, lastFill), true);
   assert.equal(isKavachLogin(click, null), false);
   for (const change of [
     { documentId: "E" }, { formId: 8 }, { formId: null }, { passwordFields: 0 }, { passwordFields: 2 },
-    { newPassword: true }, { submitsTo: "https://evil.example" }, { submitsTo: "null" }, { submitsTo: null },
+    { newPassword: true }, { choices: [1, 2, 3] }, { submitsTo: "https://evil.example" }, { submitsTo: "null" }, { submitsTo: null },
   ]) {
     assert.equal(isKavachLogin({ ...click, ...change }, lastFill), false, JSON.stringify(change));
   }

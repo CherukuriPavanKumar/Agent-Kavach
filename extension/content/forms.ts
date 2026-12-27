@@ -1,16 +1,18 @@
 // Finds out what a button would do with its form: where it goes, and what kind of form it is.
 import type { ClickTarget } from "../content-messages.ts";
 import { numberOf, visibleText } from "./describe.ts";
+import { own } from "./own.ts";
+import { isVisible } from "./visible.ts";
 
 type Submitter = HTMLButtonElement | HTMLInputElement;
 type FormFacts = Pick<
   ClickTarget,
-  "goesTo" | "submits" | "formWords" | "plainSearch" | "formId" | "submitsTo" | "invalidForm" | "passwordFields" | "newPassword"
+  "goesTo" | "submits" | "formWords" | "plainSearch" | "formId" | "submitsTo" | "invalidForm" | "choices" | "passwordFields" | "newPassword"
 >;
 
 const NO_FORM: FormFacts = {
   goesTo: null, submits: false, formWords: "", plainSearch: false, formId: null, submitsTo: null, invalidForm: false,
-  passwordFields: 0, newPassword: false,
+  choices: [], passwordFields: 0, newPassword: false,
 };
 
 /** The button that a click on this element would press. The element can be inside it. */
@@ -26,7 +28,8 @@ export function formFacts(element: Element): FormFacts {
   const method = submitter.hasAttribute("formmethod") ? submitter.formMethod : own(form, "method");
   if (method === "dialog") return NO_FORM; // it only closes a box on the page
 
-  const fields = Array.from(own(form, "elements")).filter((field) => field instanceof HTMLInputElement);
+  const elements = Array.from(own(form, "elements"));
+  const fields = elements.filter((field) => field instanceof HTMLInputElement);
   const passwords = fields.filter((field) => field.type === "password");
   const forSearching = fields.some(
     (field) => field.type === "search" || (field.type === "text" && /^(q|query|search)$/i.test(field.name)),
@@ -42,14 +45,19 @@ export function formFacts(element: Element): FormFacts {
     formId: numberOf(form),
     submitsTo: originOf(goesTo),
     invalidForm: !submitter.formNoValidate && !own(form, "noValidate") && own(form, "matches").call(form, ":invalid"),
+    choices: choicesIn(elements),
     passwordFields: passwords.length,
     newPassword: passwords.some((field) => /\bnew-password\b/i.test(field.getAttribute("autocomplete") ?? "")),
   };
 }
 
-/** A form's own property. A field named "action" would otherwise hide the form's real action. */
-export function own<K extends keyof HTMLFormElement>(form: HTMLFormElement, key: K): HTMLFormElement[K] {
-  return Reflect.get(HTMLFormElement.prototype, key, form);
+/** The fields that a person could fill in or choose from. A checkbox isn't one, because of "Remember me". */
+function choicesIn(elements: Element[]): number[] {
+  const notText = "[type=hidden], [type=checkbox], [type=radio], [type=submit], [type=button], [type=reset], [type=image]";
+  return elements
+    .filter((element) => element.matches("input, textarea, select") && !element.matches(notText))
+    .filter((element) => !element.matches(":disabled, [readonly]") && isVisible(element))
+    .map(numberOf);
 }
 
 function headingsOf(form: HTMLFormElement): string {

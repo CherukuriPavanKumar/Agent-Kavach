@@ -115,6 +115,19 @@ test("asks when the login goes elsewhere, or is more than a login", async () => 
   await fill(login);
   await clickIsAsked("Continue");
 
+  await open("/new-password");
+  await fill(login);
+  await clickIsAsked("Sign in");
+
+  await open("/change-email"); // the agent chose the new email, and used the password to allow it
+  await fill({ Email: "attacker@evil.example", Password: login.Password });
+  await clickIsAsked("Update email");
+
+  await open("/login"); // filled as a login, and then changed by the agent
+  await fill(login);
+  await fill({ Email: "attacker@evil.example" });
+  await clickIsAsked("Sign in");
+
   await open("/login"); // the agent typed this one itself
   await fill({ Email: "me@example.com", Password: "my own" });
   await clickIsAsked("Sign in");
@@ -131,10 +144,23 @@ test("locking forgets that a login was filled", async () => {
 });
 
 test("says so when the browser won't send a form that isn't filled in correctly", async () => {
+  const odd = { name: "odd", sites: [shared.site.home], username: "not an email", password: PASSWORD };
+  await shared.kavach.ask({ do: "save_login", login: odd });
   await open("/login");
-  await fill({ Email: "not an email", Password: login.Password });
+  await fill({ Email: "{{vault:odd.username}}", Password: "{{vault:odd.password}}" });
   expect(await click("Sign in")).toEqual(refuse("invalid_form"));
-  await fill({ Email: login.Email });
+  await fill(login);
   expect(await click("Sign in")).toMatchObject({ ok: true, changed: true });
   expect(shared.site.logins()).toHaveLength(1);
+});
+
+test("a password stays hidden after its login is changed or deleted", async () => {
+  await open("/login-repeats");
+  await fill(login);
+  const { entries } = await shared.kavach.ask({ do: "entries" });
+  const saved = entries!.logins[0]!;
+  await shared.kavach.ask({ do: "save_login", login: { ...saved, username: EMAIL, password: "Another!pass-word" } });
+  expect((await read()).items).toContainEqual({ type: "text", text: "You typed [PASSWORD]" });
+  await shared.kavach.ask({ do: "delete_login", id: saved.id });
+  expect((await read()).items).toContainEqual({ type: "text", text: "You typed [PASSWORD]" });
 });

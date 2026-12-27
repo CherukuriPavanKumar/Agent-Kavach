@@ -6,10 +6,10 @@ import type { FieldAnswer, FieldTarget } from "../content-messages.ts";
 import { askUser } from "./approvals.ts";
 import { checkLabelFill, checkVaultFill, parseValue, type LastFill } from "./fill-rules.ts";
 import { findItem, type ItemRef } from "./items.ts";
-import { FILLED_LOGINS, knownLabel, maskOptions } from "./outgoing.ts";
+import { knownLabel, maskOptions, noteFilledLogin } from "./outgoing.ts";
 import type { Done } from "./record.ts";
 import { sessionStore } from "./store.ts";
-import { askContent, kavachTab } from "./tab.ts";
+import { askContent, ifGone, kavachSite } from "./tab.ts";
 import type { LoginInfo, Vault } from "./vault.ts";
 
 type FillRequest = Extract<ToolRequest, { tool: "fill" }>;
@@ -28,9 +28,9 @@ type Source =
 type Planned = { item: ItemRef; field: FieldTarget; source: Source };
 
 export async function fill(request: FillRequest, vault: Vault, signal: AbortSignal): Promise<Done> {
-  const tab = await kavachTab();
-  if (!tab) return { result: refuse("no_page"), site: null };
-  let site = new URL(tab.url!).origin;
+  const pageSite = await kavachSite();
+  if (!pageSite) return { result: refuse("no_page"), site: null };
+  let site = pageSite;
 
   const plans: Planned[] = [];
   for (const { id, value } of request.fields) {
@@ -50,7 +50,9 @@ export async function fill(request: FillRequest, vault: Vault, signal: AbortSign
     if (signal.aborted) return done(refuse("cancelled"));
     if ((await vault.state()) !== "unlocked") return done(refuse("locked"));
     // The page may react to the first field by changing the next. Then the rest is not typed.
-    if (!(await typeInto(plan, vault))) return done(refuse("stale_id"));
+    const problem = await typeInto(plan, vault);
+    if (problem) return done(refuse(problem));
+    await noteTyped(plan);
   }
   return done({ ok: true, tool: "fill", filled: plans.length });
 }
@@ -85,14 +87,14 @@ export async function lastFill(): Promise<LastFill | null> {
 async function planField(item: ItemRef, value: Value, vault: Vault): Promise<Planned | RefusalCode> {
   if (item.type === "link" || item.type === "button") return "wrong_kind";
   const answer = await describe(item, typeof value === "string" ? value : "");
-  if (!answer || answer.field.type !== item.type) return "stale_id";
+  if (!answer || answer.field.type !== item.type || answer.label !== item.label) return "stale_id";
   const source = await chooseSource(answer, value, vault);
   return typeof source === "string" ? source : { item, field: answer.field, source };
 }
 
 /** Null if the page it was on has been left. */
 function describe({ documentId, localId }: ItemRef, text: string): Promise<FieldAnswer | null> {
-  return askContent<FieldAnswer | null>(documentId, { do: "describe_field", localId, text }).catch(() => null);
+  return askContent<FieldAnswer | null>(documentId, { do: "describe_field", localId, text }).catch(ifGone(null));
 }
 
 async function chooseSource({ field, takesText }: FieldAnswer, value: Value, vault: Vault): Promise<Source | RefusalCode> {
@@ -119,7 +121,7 @@ async function chooseSource({ field, takesText }: FieldAnswer, value: Value, vau
       return checkVaultFill(wanted.part, login.sites, field) ?? { login, part: wanted.part };
     }
     case "label": {
-      const known = await knownLabel(wanted.label, vault);
+      const known = await knownLabel(wanted.label, field.frameOrigin, vault);
       if (!known) return "unknown_secret";
       const { value } = known;
       const problem = checkLabelFill(known.seenOn, field);
@@ -136,21 +138,38 @@ async function approved(): Promise<Approved[]> {
   return ((await sessionStore.get(APPROVED)) as Approved[] | undefined) ?? [];
 }
 
-async function typeInto({ item, field, source }: Planned, vault: Vault): Promise<boolean> {
-  const send = (value: string | boolean | number, isPrivate: boolean) => {
-    const { documentId, localId } = item;
-    return askContent<boolean>(documentId, { do: "fill", localId, value, expected: field, isPrivate }).catch(() => false);
-  };
-  if (!("login" in source)) return send(source.value, source.isPrivate);
+/** Gives the reason if it wasn't typed. */
+async function typeInto({ item, field, source }: Planned, vault: Vault): Promise<RefusalCode | null> {
+  let value;
+  if ("login" in source) {
+    // Before typing, so that the password is masked from the first moment it is on the page.
+    if (source.part === "password") await noteFilledLogin(source.login.id, vault);
+    value = (await vault.openLogin(source.login.id))[source.part];
+  } else {
+    value = source.value;
+  }
+  const isPrivate = "login" in source || source.isPrivate;
+  const { documentId, localId } = item;
+  try {
+    const typed = await askContent<boolean>(documentId, { do: "fill", localId, value, expected: field, isPrivate })
+      .catch(ifGone(false));
+    return typed ? null : "stale_id";
+  } catch {
+    return "interrupted"; // the page got stuck, perhaps because of what was typed
+  }
+}
 
-  const { login, part } = source;
-  if (part === "username") return send((await vault.openLogin(login.id)).username, true);
-
-  // Before typing, so that the password is masked from the first moment it is on the page.
-  const filled = ((await sessionStore.get(FILLED_LOGINS)) as string[] | undefined) ?? [];
-  if (!filled.includes(login.id)) await sessionStore.set(FILLED_LOGINS, [...filled, login.id]);
-  if (!(await send((await vault.openLogin(login.id)).password, true))) return false;
-  const last: LastFill | null = field.formId === null ? null : { documentId: item.documentId, formId: field.formId, sites: login.sites };
-  await sessionStore.set(LAST_FILL, last);
-  return true;
+/** Keeps track of which fields of a form hold what Kavach typed from a login, and nothing else. */
+async function noteTyped({ item, field, source }: Planned): Promise<void> {
+  const { documentId, localId } = item;
+  const last = await lastFill();
+  const sameForm = last?.documentId === documentId && last.formId === field.formId;
+  if ("login" in source) {
+    if (field.formId === null) return;
+    const { id: loginId, sites } = source.login;
+    const fields = sameForm && last.loginId === loginId ? last.fields : [];
+    await sessionStore.set(LAST_FILL, { documentId, formId: field.formId, loginId, sites, fields: [...fields, localId] } satisfies LastFill);
+  } else if (sameForm) {
+    await sessionStore.set(LAST_FILL, { ...last, fields: last.fields.filter((one) => one !== localId) });
+  }
 }

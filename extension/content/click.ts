@@ -1,7 +1,8 @@
 // Clicks things on the page. Each time it first checks that nothing has changed since the worker decided.
 import type { ClickTarget } from "../content-messages.ts";
-import { describe, elementOf, isSame, tidy, visibleText } from "./describe.ts";
-import { formFacts, own, submitterOf } from "./forms.ts";
+import { allText, describe, elementOf, isSame, tidy, visibleText } from "./describe.ts";
+import { formFacts, submitterOf } from "./forms.ts";
+import { own } from "./own.ts";
 
 /** Gives null if it is gone, can't be seen, or is no longer something to click. */
 export function describeClick(localId: number): ClickTarget | null {
@@ -9,10 +10,11 @@ export function describeClick(localId: number): ClickTarget | null {
   const item = element && describe(element);
   if (!item || (item.type !== "link" && item.type !== "button")) return null;
   const form = formFacts(element);
+  const ownWords = element instanceof HTMLInputElement ? element.value : ""; // what an <input> button says
   return {
     kind: item.type,
     label: item.label,
-    words: tidy([visibleText(element), element.textContent, element.getAttribute("title")].join(" ")),
+    words: tidy([ownWords, visibleText(element), allText(element), element.getAttribute("title")].join(" ")),
     disabled: item.disabled ?? false,
     ...form,
     goesTo: form.goesTo ?? element.closest("a, area")?.getAttribute("href") ?? null,

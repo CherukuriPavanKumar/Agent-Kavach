@@ -7,34 +7,45 @@ import { fill } from "./fill.ts";
 import { createQueue } from "./in-turn.ts";
 import { prepare } from "./outgoing.ts";
 import { readPage } from "./read-page.ts";
-import type { ActivityRecord, Done } from "./record.ts";
-import { kavachTab, openInKavachTab } from "./tab.ts";
+import type { ActivityRecord, Done, RecordEntry } from "./record.ts";
+import { kavachTab, NotAnswering, openInKavachTab } from "./tab.ts";
 import type { Vault } from "./vault.ts";
 
 export function createRouter(vault: Vault, record: ActivityRecord) {
   const inTurn = createQueue();
 
-  return function handleRequest(request: ToolRequest, signal: AbortSignal): Promise<ToolResult> {
-    return inTurn(async () => {
-      if (signal.aborted) return refuse("cancelled"); // while it waited for its turn
-      if ((await vault.state()) !== "unlocked") return refuse("locked");
-      await vault.touch();
+  async function perform(request: ToolRequest, signal: AbortSignal): Promise<RecordEntry> {
+    let about: Omit<Done, "result"> = { site: null };
+    let sent: ToolResult;
+    try {
+      const { result, ...rest } = await run(request, vault, signal);
+      about = rest;
+      sent = await prepare(result, vault, request.tool === "read_page" ? request.part : undefined);
+    } catch (error) {
+      if (!(error instanceof NotAnswering)) logPlace(error);
+      sent = refuse(error instanceof NotAnswering ? "not_answering" : "internal");
+    }
+    return { time: Date.now(), tool: request.tool, ...about, outcome: sent.ok ? "ok" : sent.code, sent };
+  }
 
-      let done: Omit<Done, "result"> = { site: null };
-      let sent: ToolResult;
-      try {
-        const { result, ...about } = await run(request, vault, signal);
-        done = about;
-        if ((await vault.state()) !== "unlocked") return refuse("locked"); // you locked it meanwhile
-        sent = await prepare(result, vault, request.tool === "read_page" ? request.part : undefined);
-      } catch (error) {
+  return {
+    handleRequest(request: ToolRequest, signal: AbortSignal): Promise<ToolResult> {
+      return inTurn(async () => {
+        if (signal.aborted) return refuse("cancelled"); // while it waited for its turn
         if ((await vault.state()) !== "unlocked") return refuse("locked");
-        logPlace(error);
-        sent = refuse("internal");
-      }
-      await record.addEntry({ time: Date.now(), tool: request.tool, ...done, outcome: sent.ok ? "ok" : sent.code, sent });
-      return sent;
-    });
+        await vault.touch();
+        const entry = await perform(request, signal);
+        await record.addEntry(entry);
+        if ((await vault.state()) === "unlocked") return entry.sent;
+        await vault.lock(); // again, to forget what this request has remembered since you locked it
+        return refuse("locked");
+      });
+    },
+
+    /** A new agent session gets nothing from the last one. Waits until the last one's request has ended. */
+    startSession(forget: () => Promise<void>): Promise<void> {
+      return inTurn(forget);
+    },
   };
 }
 

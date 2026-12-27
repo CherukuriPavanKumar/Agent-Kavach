@@ -4,12 +4,11 @@ import { emptyBook, findLabel, type LabelBook } from "./labels.ts";
 import { maskAddress, maskPage, maskTexts, type MaskInput } from "./masking.ts";
 import { splitPage } from "./parts.ts";
 import { localStore, sessionStore } from "./store.ts";
-import type { Vault } from "./vault.ts";
+import type { FilledLogin, Vault } from "./vault.ts";
 
 const LABELS = "labels"; // in sessionStore: what each label stands for
 const NEXT_LABELS = "nextLabels"; // in localStore, so that a label's number is never used again
-/** In sessionStore: the IDs of the logins Kavach has filled since the vault was unlocked. */
-export const FILLED_LOGINS = "filledLogins";
+const FILLED_LOGINS = "filledLogins"; // in sessionStore: the logins typed since the vault was unlocked
 
 /** Masks a result. A page is also split, and only the part that was asked for is kept. */
 export async function prepare(result: ToolResult, vault: Vault, part = 1): Promise<ToolResult> {
@@ -35,14 +34,18 @@ export async function maskOptions(options: (string | null)[], site: string, vaul
   return masked.map((option, i) => (options[i] === null ? null : option));
 }
 
-/** The value a label stands for, and the sites where Kavach has seen it. */
-export async function knownLabel(label: string, vault: Vault): Promise<{ value: string; seenOn: string[] } | null> {
-  const known = findLabel(await loadBook(), label);
-  if (!label.startsWith("MY_")) return known ?? null;
+/** The value a label stands for, and the sites where Kavach has seen it. Of a detail's values, one this site has shown. */
+export async function knownLabel(
+  label: string, site: string, vault: Vault,
+): Promise<{ value: string; seenOn: string[] } | null> {
+  const book = await loadBook();
+  if (!label.startsWith("MY_")) return findLabel(book, label) ?? null;
   const detail = (await vault.details()).find((detail) => detail.label === label);
   if (!detail) return null;
-  // After an edit, the value that was seen is no longer yours, so what is known about it doesn't count.
-  return known && detail.values.includes(known.value) ? known : { value: detail.values[0]!, seenOn: [] };
+  const seen = book.labels.find((one) => {
+    return one.label === label && one.seenOn.includes(site) && detail.values.includes(one.value);
+  });
+  return seen ?? { value: detail.values[0]!, seenOn: [] };
 }
 
 /** For a new agent session: labels from the last one no longer mean anything. */
@@ -65,10 +68,19 @@ async function loadBook(): Promise<LabelBook> {
   return { labels: labels ?? [], next: next ?? emptyBook().next };
 }
 
+/** Call this before typing a login's password. From then on the password is masked, also if you change the login. */
+export async function noteFilledLogin(id: string, vault: Vault): Promise<void> {
+  const login = await vault.encryptedLogin(id);
+  const filled = await filledLogins();
+  if (!filled.some(({ sealed }) => sealed.iv === login.sealed.iv)) await sessionStore.set(FILLED_LOGINS, [...filled, login]);
+}
+
+async function filledLogins(): Promise<FilledLogin[]> {
+  return ((await sessionStore.get(FILLED_LOGINS)) as FilledLogin[] | undefined) ?? [];
+}
+
 /** Opened for this one check, and never stored. */
 async function filledPasswords(vault: Vault): Promise<string[]> {
-  const ids = ((await sessionStore.get(FILLED_LOGINS)) as string[] | undefined) ?? [];
-  const saved = new Set((await vault.logins()).map(({ id }) => id)); // one may have been deleted since
-  const logins = await Promise.all(ids.filter((id) => saved.has(id)).map((id) => vault.openLogin(id)));
+  const logins = await Promise.all((await filledLogins()).map((login) => vault.openEncrypted(login)));
   return logins.map(({ password }) => password);
 }

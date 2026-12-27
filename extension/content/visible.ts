@@ -1,6 +1,8 @@
 // Decides whether a person could see something on the page, if need be by scrolling to it.
 // This removes much hidden text, but not all: white text on white still counts as visible.
 
+import { own } from "./own.ts";
+
 type Box = { left: number; top: number; right: number; bottom: number };
 
 export function isVisible(element: Element): boolean {
@@ -17,7 +19,7 @@ export function isTextVisible(text: Text): boolean {
 
 /** Covers display, visibility, opacity and closed <details>, on the element and around it. */
 function isRendered(element: Element): boolean {
-  return element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  return own(element, "checkVisibility").call(element, { opacityProperty: true, visibilityProperty: true });
 }
 
 function someBox(boxes: DOMRectList, position: string, around: Element | null): boolean {
@@ -36,13 +38,13 @@ function canBeReached(box: Box, position: string, around: Element | null): boole
     if (position === "absolute" && style.position === "static" && style.transform === "none") continue;
     position = style.position;
 
-    const { left, top, right, bottom } = outer.getBoundingClientRect();
+    const { left, top, right, bottom } = own(outer, "getBoundingClientRect").call(outer);
     if (style.overflowX !== "visible") {
-      const horizontal = cut(box.left, box.right, left, right, style.overflowX, outer.scrollLeft);
+      const horizontal = cut(box.left, box.right, left, right, style.overflowX, own(outer, "scrollLeft"));
       box = { ...box, left: horizontal.start, right: horizontal.end };
     }
     if (style.overflowY !== "visible") {
-      const vertical = cut(box.top, box.bottom, top, bottom, style.overflowY, outer.scrollTop);
+      const vertical = cut(box.top, box.bottom, top, bottom, style.overflowY, own(outer, "scrollTop"));
       box = { ...box, top: vertical.start, bottom: vertical.end };
     }
     if (!hasSize(box)) return false;
@@ -77,9 +79,9 @@ function hasSize({ left, top, right, bottom }: Box): boolean {
 
 /** The element around a node as it is shown, which can be outside the web component it was written in. */
 function parentOf(node: Node): Element | null {
-  const slot = (node as Element | Text).assignedSlot;
+  const slot = own(node as Element | Text, "assignedSlot");
   if (slot) return slot;
-  const parent = node.parentNode;
+  const parent = own(node, "parentNode");
   if (parent instanceof ShadowRoot) return parent.host;
   return parent instanceof Element ? parent : null;
 }

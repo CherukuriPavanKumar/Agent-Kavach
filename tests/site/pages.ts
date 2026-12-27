@@ -147,6 +147,34 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
     <label>Your email <input type="email" id="email"></label><label>Your name <input id="name"></label>
     <label>Your phone <input type="tel" id="phone"></label>`,
   "/contact-framed": ({ otherSite }) => `<title>Framed</title><iframe src="${otherSite}/contact" width="400" height="200"></iframe>`,
+  // Forms with a password that do something else than log in.
+  "/change-email": `<title>Settings</title><form method="post" action="/continue"><h2>Change your email address</h2>
+    <label>Email <input type="email" name="email"></label>
+    <label>Password <input type="password" name="password"></label><button>Update email</button></form>`,
+  "/new-password": loginWith("").replace('type="password"', 'type="password" autocomplete="new-password"'),
+  "/no-site": `<title>No site</title><label>Your email <input id="email"></label>`, // sent with a sandbox header
+  "/mail": `<title>Mail</title><iframe sandbox="" width="300" height="100" srcdoc="<p>Write to help@shop.example</p>"></iframe>`,
+
+  // Words that touch in the code, but not on the screen.
+  "/touching": `<title>Touching</title><p><span style="display:inline-block;width:30px">P</span><span>Priya Sharma</span></p>
+    <p><b>Phone</b><span style="margin-left:9px">98765 43210</span></p><p>pri<b>ya</b>@mail.example</p>
+    <button><span style="display:inline-block;width:30px">P</span><span>Priya Sharma</span></button>`,
+  "/labelled": `<title>Labelled</title><span id="l">Note</span>
+    <div contenteditable role="textbox" id="e" aria-labelledby="l e">typed-in-editor</div>
+    <input role="button" readonly value="typed-in-input">
+    <div role="group" id="g">Comment <textarea aria-label="Draft">typed-draft</textarea></div><button aria-labelledby="g">x</button>`,
+  "/odd-names": `<title>Odd names</title><p>Hello</p><form><input name="matches" aria-label="A"><input name="parentNode" aria-label="B">
+    <input name="tagName" aria-label="C"><input name="childNodes" aria-label="D"><button type="button">Go on</button></form>`,
+
+  "/states": `<title>States</title><label>Quantity <input id="quantity" value="1"></label>
+    <button type="button" onclick="quantity.value = Number(quantity.value) + 1">Add one</button>
+    <button type="button" aria-pressed="false" onclick="this.setAttribute('aria-pressed', 'true')">Like</button>
+    <div role="checkbox" aria-checked="false" onclick="this.setAttribute('aria-checked', this.ariaChecked !== 'true')">Gift wrap</div>`,
+  "/dialog": `<title>Dialog</title><button type="button" onclick="setTimeout(() => alert('hi'), 0)">Show note</button><a href="/orders">Orders</a>`,
+  "/odd-buttons": `<title>Odd</title><input type="button" value="Delete" aria-label="More">
+    <a href="#" onclick="return false">Permanently delete</a><span role="link" tabindex="0">Now delete it</span>`,
+  "/sends-elsewhere": ({ otherSite }) => `<title>Elsewhere</title><form method="post" action="${otherSite}/continue"><button>Go on</button></form>
+    <iframe sandbox="allow-scripts" width="300" height="100" srcdoc="<button>Buy</button>"></iframe>`,
 
   // About 200,000 characters, with a button after every paragraph.
   "/long": `<title>Long</title>${Array.from({ length: 200 }, (_, i) => `<p>${i}: ${words.repeat(22)}</p><button>Button ${i}</button>`).join("")}`,

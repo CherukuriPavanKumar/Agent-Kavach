@@ -16,8 +16,8 @@ export type FieldFacts = {
   outerOrigins: string[]; // the sites around it, if it is in a frame
 };
 
-/** The last login Kavach typed, to recognise its form. */
-export type LastFill = { documentId: string; formId: number; sites: string[] };
+/** The last login Kavach typed, to recognise its form. The fields are the ones that still hold what Kavach typed. */
+export type LastFill = { documentId: string; formId: number; loginId: string; sites: string[]; fields: number[] };
 
 const TEXT_TYPES = ["text", "email", "tel", "search", "url", "textarea", "editable"];
 
@@ -32,7 +32,7 @@ export function parseValue(value: string): FillValue {
 }
 
 export function checkVaultFill(part: "username" | "password", sites: string[], field: FieldFacts): RefusalCode | null {
-  if (isInOtherSitesPage(field)) return "other_site_frame";
+  if (hasUnclearSite(field)) return "other_site_frame";
   if (!sites.includes(field.frameOrigin)) return "wrong_site";
   const types = part === "password" ? ["password"] : ["text", "email"];
   return types.includes(field.inputType) && field.editable && field.visible ? null : "wrong_field";
@@ -40,17 +40,19 @@ export function checkVaultFill(part: "username" | "password", sites: string[], f
 
 /** "new_site" means that everything else is fine. */
 export function checkLabelFill(seenOn: string[], field: FieldFacts): RefusalCode | null {
-  if (isInOtherSitesPage(field)) return "other_site_frame";
+  if (hasUnclearSite(field)) return "other_site_frame";
   if (!TEXT_TYPES.includes(field.inputType) || !field.editable || !field.visible) return "wrong_kind";
   return seenOn.includes(field.frameOrigin) ? null : "new_site";
 }
 
-function isInOtherSitesPage({ frameOrigin, outerOrigins }: FieldFacts): boolean {
-  return outerOrigins.some((outer) => outer !== frameOrigin);
+/** In a frame inside another site's page, or sandboxed. All sandboxed pages of all sites are called "null". */
+function hasUnclearSite({ frameOrigin, outerOrigins }: FieldFacts): boolean {
+  return frameOrigin === "null" || outerOrigins.some((outer) => outer !== frameOrigin);
 }
 
 type LoginClick = {
   documentId: string; formId: number | null; passwordFields: number; newPassword: boolean; submitsTo: string | null;
+  choices: number[]; // the fields a person could fill in
 };
 
 /** Whether this click sends a login that Kavach has just filled, to a site that login allows. */
@@ -61,6 +63,8 @@ export function isKavachLogin(click: LoginClick, lastFill: LastFill | null): boo
     click.formId === lastFill.formId &&
     click.passwordFields === 1 &&
     !click.newPassword &&
+    // Anything else in the form means it does more, such as setting a new email address.
+    click.choices.every((field) => lastFill.fields.includes(field)) &&
     click.submitsTo !== null &&
     lastFill.sites.includes(click.submitsTo)
   );

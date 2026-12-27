@@ -5,8 +5,9 @@
 // meaning, and that are removed from the page's own text beforehand. The placeholders become labels only
 // at the very end, so a later step can't mistake Kavach's own labels for the page's text.
 import type { Page, PageItem } from "../../shared/messages.ts";
+import { EDGE } from "../content-messages.ts";
 import { labelFor, LABEL, noteDetail, VAULT_REFERENCE, type LabelBook } from "./labels.ts";
-import { findPatterns, type Span } from "./patterns.ts";
+import { findPatterns, type Pattern, type Span } from "./patterns.ts";
 import type { Detail } from "./vault.ts";
 
 export type MaskInput = { passwords: string[]; details: Detail[]; book: LabelBook };
@@ -14,8 +15,9 @@ export type MaskInput = { passwords: string[]; details: Detail[]; book: LabelBoo
 const TEXT_END = "\uE001"; // stands between two joined texts
 const PLACEHOLDER = /\uE000([\uE100-\uE1FF])([\uE200-\uE2FF])/g; // two characters that make one number
 
-// Private use characters, and ones that nobody can see but that would split up a value.
-const REMOVED = /[\uE000-\uF8FF\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
+// Private use characters, and ones that nobody can see but that would split up a value or carry a hidden message.
+const REMOVED =
+  /[\uE000-\uF8FF\u00AD\u200B\u200E\u200F\u202A-\u202E\u2061-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E01EF}]/gu;
 
 /** Masks texts that follow each other on one site. Gives back as many as it was given. */
 export function maskTexts(texts: string[], site: string, { passwords, details, book }: MaskInput): string[] {
@@ -23,8 +25,9 @@ export function maskTexts(texts: string[], site: string, { passwords, details, b
   const labels = createPlaceholders();
   let text = texts.map((one) => one.replace(REMOVED, "")).join(TEXT_END);
 
-  text = hidePasswords(text, passwords, labels.add("PASSWORD"));
-  text = changeImitations(text);
+  const password = labels.add("PASSWORD");
+  text = replaceSpans(text, ignoringEdges(text, (text) => findPasswords(text, passwords)).map((span) => ({ ...span, by: password })));
+  text = replaceSpans(text, ignoringEdges(text, findImitations));
   text = replaceSpans(
     text,
     findDetails(text, details).map(({ detail, value, ...span }) => {
@@ -32,13 +35,16 @@ export function maskTexts(texts: string[], site: string, { passwords, details, b
       return { ...span, by: labels.add(detail.label) };
     }),
   );
-  text = replaceSpans(
-    text,
-    findPatterns(text).map(({ kind, start, end }) => {
-      return { start, end, by: labels.add(labelFor(book, kind, text.slice(start, end), site)) };
-    }),
-  );
-  return labels.fillIn(text).split(TEXT_END);
+  const hidePatterns = (found: Pattern[]) => {
+    const spans = found.map(({ kind, start, end }) => {
+      const value = text.slice(start, end).replaceAll(EDGE, "");
+      return { start, end, by: labels.add(labelFor(book, kind, value, site)) };
+    });
+    text = replaceSpans(text, spans);
+  };
+  hidePatterns(ignoringEdges(text, findPatterns)); // one that runs over the edge of an element
+  if (text.includes(EDGE)) hidePatterns(findPatterns(text)); // one that starts or ends at such an edge
+  return labels.fillIn(text).replaceAll(EDGE, "").split(TEXT_END);
 }
 
 /** Keeps an address's shape, but hides every value in it. */
@@ -119,21 +125,41 @@ function replaceStrings(item: PageItem, replace: (text: string) => string): Page
 
 // ---- The steps of maskTexts ----
 
-function hidePasswords(text: string, passwords: string[], placeholder: string): string {
-  const cleaned = passwords
-    .map((password) => password.replace(REMOVED, ""))
-    .filter((password) => password.trim() !== "")
-    .sort((a, b) => b.length - a.length); // longest first, in case one is part of another
-  if (cleaned.length === 0) return text;
-  // Ignores case, because a page can show text in capitals.
-  return text.replace(new RegExp(cleaned.map((password) => RegExp.escape(password)).join("|"), "giu"), placeholder);
+/** Finds something as if the edges of elements weren't there. */
+function ignoringEdges<T extends Span>(text: string, find: (text: string) => T[]): T[] {
+  if (!text.includes(EDGE)) return find(text);
+  const places: number[] = []; // for each character that is left, where it was
+  for (let i = 0; i < text.length; i++) if (text[i] !== EDGE) places.push(i);
+  return find(text.replaceAll(EDGE, "")).map((span) => {
+    return { ...span, start: places[span.start]!, end: places[span.end - 1]! + 1 };
+  });
 }
 
-/** Changes the brackets of page text that looks like a label or a vault reference. */
-function changeImitations(text: string): string {
-  return text
-    .replace(new RegExp(LABEL, "g"), "($1)")
-    .replace(new RegExp(`${VAULT_REFERENCE.source}[^{}]*\\}\\}`, "gi"), (found) => `((${found.slice(2, -2)}))`);
+function findPasswords(text: string, passwords: string[]): Span[] {
+  const cleaned = passwords
+    .map((password) => password.replace(REMOVED, "").replaceAll(EDGE, ""))
+    .filter((password) => password.trim() !== "")
+    .sort((a, b) => b.length - a.length); // longest first, in case one is part of another
+  if (cleaned.length === 0) return [];
+  // Ignores case, because a page can show text in capitals.
+  return spansOf(text, new RegExp(cleaned.map((password) => RegExp.escape(password)).join("|"), "giu"));
+}
+
+/** The brackets of page text that looks like a label or a vault reference, and what to write instead. */
+function findImitations(text: string): (Span & { by: string })[] {
+  const brackets = (found: Span[], open: string, close: string) =>
+    found.flatMap(({ start, end }) => [
+      { start, end: start + open.length, by: open },
+      { start: end - close.length, end, by: close },
+    ]);
+  return [
+    ...brackets(spansOf(text, new RegExp(LABEL, "g")), "(", ")"),
+    ...brackets(spansOf(text, new RegExp(`${VAULT_REFERENCE.source}[^{}]*\\}\\}`, "gi")), "((", "))"),
+  ].sort((a, b) => a.start - b.start);
+}
+
+function spansOf(text: string, pattern: RegExp): Span[] {
+  return Array.from(text.matchAll(pattern), ({ index, 0: found }) => ({ start: index, end: index + found.length }));
 }
 
 type FoundDetail = Span & { detail: Detail; value: string };
@@ -162,11 +188,13 @@ function findDetails(text: string, details: Detail[]): FoundDetail[] {
   }
 
   // In anil.sharma@mail.example, hiding only "sharma" would show the rest. Leave it to the patterns.
-  const wider = findPatterns(text).filter(({ kind }) => kind === "EMAIL" || kind === "CODE");
+  const wider = ignoringEdges(text, findPatterns).filter(({ kind }) => kind === "EMAIL" || kind === "CODE");
   let i = 0; // both lists are in order, so each is walked once
   return found
     .sort((a, b) => a.start - b.start)
-    .filter(({ start, end }) => {
+    .filter(({ start, end, detail }) => {
+      // An email that starts at the edge of an element is whole, even if words before it touch it.
+      if (detail.kind === "EMAIL" && text.charAt(start - 1) === EDGE) return true;
       while (i < wider.length && wider[i]!.end <= start) i++;
       const around = wider[i];
       const inside = around && around.start <= start && end <= around.end;
@@ -244,10 +272,13 @@ function replaceSpans(text: string, spans: (Span & { by: string })[]): string {
 
 /** Turns %40 into @, again and again until nothing changes, because some addresses are encoded twice. */
 function decode(text: string): string {
-  try {
-    const decoded = decodeURIComponent(text);
-    return decoded === text ? text : decode(decoded);
-  } catch {
-    return text; // not valid percent-encoding
-  }
+  const decoded = text.replace(/(?:%[0-9a-f]{2})+/gi, (codes) => {
+    try {
+      return decodeURIComponent(codes);
+    } catch {
+      // Not valid as a whole. Plain letters and signs can still be read one by one.
+      return codes.replace(/%[0-7][0-9a-f]/gi, (code) => decodeURIComponent(code));
+    }
+  });
+  return decoded === text ? text : decode(decoded);
 }

@@ -1,6 +1,6 @@
 // Reads what a person can see in this document, in order: its text, images, links, buttons and fields.
 import type { DocumentRead, FramePlace, RawItem } from "../content-messages.ts";
-import { childrenOf, describe, isField, isInline, labelOf, tidy, visibleText } from "./describe.ts";
+import { childrenOf, createLine, describe, isField, isInline, labelOf, tidy, visibleText } from "./describe.ts";
 import { isTextVisible, isVisible } from "./visible.ts";
 
 /** Gives null for a document that isn't a web page, such as a PDF. */
@@ -22,23 +22,23 @@ function readItems(body: Element): (RawItem | FramePlace)[] {
   const items: (RawItem | FramePlace)[] = [];
 
   // Text is collected until a new block starts, so that <b>pri</b>ya@example.com stays in one piece.
-  let text = "";
+  const text = createLine();
   const endBlock = () => {
-    const whole = tidy(text);
+    const whole = tidy(text.read());
     if (whole !== "") items.push({ type: "text", text: whole });
-    text = "";
+    text.clear();
   };
 
   /** Without "withText", only the items inside are added, because their text is already in a label. */
   const walk = (node: Node, withText: boolean): void => {
     if (node instanceof Text) {
-      if (withText && isTextVisible(node)) text += node.data;
+      if (withText && isTextVisible(node)) text.add(node.data);
       return;
     }
     if (!(node instanceof Element) || getComputedStyle(node).display === "none") return;
 
-    if (node.tagName === "BR") {
-      text += " "; // the lines of an address belong together
+    if (node instanceof HTMLBRElement) {
+      text.add(" "); // the lines of an address belong together
     } else if (node instanceof HTMLIFrameElement || node instanceof HTMLFrameElement) {
       endBlock();
       const index = frameIndex(window, node.contentWindow);
@@ -54,10 +54,11 @@ function readItems(body: Element): (RawItem | FramePlace)[] {
         items.push(item);
       }
       if (isField(node) || node instanceof HTMLSelectElement) return; // never read what is inside
-      if (!isInline(node)) endBlock();
+      const edge = isInline(node) ? text.edge : endBlock;
+      edge();
       const childText = withText && !item && !isLabelOfField(node);
       for (const child of childrenOf(node)) walk(child, childText);
-      if (!isInline(node)) endBlock();
+      edge();
     }
   };
 

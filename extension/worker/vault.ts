@@ -15,6 +15,9 @@ export type DetailInput = { label?: string; kind: DetailKind; values: string[] }
 export type DetailKind = "NAME" | "EMAIL" | "PHONE" | "ADDRESS" | "OTHER";
 export type Vault = ReturnType<typeof createVault>;
 
+/** A login as it was when it was typed, still encrypted. */
+export type FilledLogin = { id: string; sealed: Sealed };
+
 type LoginSecrets = { username: string; password: string };
 /** "last" is the highest number each kind has had, so a deleted detail's label is never used again. */
 type DetailBook = { list: Detail[]; last: Partial<Record<DetailKind, number>> };
@@ -125,9 +128,19 @@ export function createVault({ local, session, now }: { local: Store; session: St
 
   /** Decrypts one login. Use it at once and don't store it. */
   async function openLogin(id: string): Promise<LoginSecrets> {
-    const { file, key } = await unlocked();
+    return openEncrypted(await encryptedLogin(id));
+  }
+
+  async function encryptedLogin(id: string): Promise<FilledLogin> {
+    const { file } = await unlocked();
     const sealed = file.logins[id];
     if (!sealed) throw new Error("There is no such login.");
+    return { id, sealed };
+  }
+
+  /** Opens a login as it was, even if it has been changed or deleted since. Don't store it. */
+  async function openEncrypted({ id, sealed }: FilledLogin): Promise<LoginSecrets> {
+    const { key } = await unlocked();
     return (await open(key, loginSlot(id), sealed)) as LoginSecrets;
   }
 
@@ -204,7 +217,7 @@ export function createVault({ local, session, now }: { local: Store; session: St
 
   return {
     state, create, unlock, lock, destroy, touch,
-    logins, openLogin, saveLogin, deleteLogin,
+    logins, openLogin, encryptedLogin, openEncrypted, saveLogin, deleteLogin,
     details, saveDetail, deleteDetail,
   };
 }

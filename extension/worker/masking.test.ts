@@ -93,7 +93,7 @@ test("your own email and phone get your labels, not numbered ones", () => {
   const masked = maskTexts(["Priya@Example.com, +91 98765-43210"], SITE, given);
   assert.deepEqual(masked, ["[MY_EMAIL], +91 [MY_PHONE]"]);
   assert.deepEqual(findLabel(given.book, "MY_EMAIL"), {
-    label: "MY_EMAIL", key: "MY_EMAIL", value: "priya@example.com", seenOn: [SITE],
+    label: "MY_EMAIL", key: "MY_EMAIL priya@example.com", value: "priya@example.com", seenOn: [SITE],
   });
 });
 
@@ -242,4 +242,40 @@ test("a very long page is masked quickly", () => {
   const masked = maskTexts(texts, SITE, input({ details: [priya], passwords: ["Tr4il-mango-92!kite"] }));
   assert.equal(masked[4999], "Row 4999: [EMAIL_5000], [MY_NAME], and more text");
   assert.ok(Date.now() - started < 3000, `${Date.now() - started} ms`);
+});
+
+test("each value of a detail is only known to the sites that showed that value", () => {
+  const given = input({ details: [{ ...priya, values: ["Priya", "Priya Sharma"] }] });
+  maskTexts(["Hello Priya Sharma"], "https://bank.example", given);
+  maskTexts(["Anna, Priya or Tom?"], "https://evil.example", given);
+  maskTexts(["Hello Priya Sharma"], "https://bank.example", given);
+  const seen = given.book.labels.map(({ label, value, seenOn }) => [label, value, seenOn]);
+  assert.deepEqual(seen, [
+    ["MY_NAME", "Priya Sharma", ["https://bank.example"]],
+    ["MY_NAME", "Priya", ["https://evil.example"]],
+  ]);
+});
+
+// The page's script puts this invisible character between two elements whose words touch.
+const EDGE = "\u2060";
+
+test("the edge of an element counts as the edge of a word", () => {
+  const details = [priya, { label: "MY_PHONE", kind: "PHONE" as const, values: ["98765 43210"] }];
+  assert.equal(mask(`P${EDGE}Priya Sharma`, { details }), "P[MY_NAME]");
+  assert.equal(mask(`Pri${EDGE}ya Sharma`, { details }), "[MY_NAME]");
+  assert.equal(mask(`Phone${EDGE}98765 43210`, { details }), "Phone[MY_PHONE]");
+  assert.equal(mask(`Phone${EDGE}91234 56789`), "Phone[PHONE_1]");
+  assert.equal(mask(`pri${EDGE}ya@mail.example`), "[EMAIL_1]");
+  assert.equal(mask(`S3cret${EDGE}!pass`, { passwords: ["S3cret!pass"] }), "[PASSWORD]");
+  assert.equal(mask(`[MY_${EDGE}EMAIL] {${EDGE}{vault:shop.password}}`), "(MY_EMAIL) ((vault:shop.password))");
+  assert.equal(mask(`just${EDGE}words`), "justwords");
+});
+
+test("removes characters that nobody can see but a program would read", () => {
+  assert.equal(mask("hi\u{E0049}\u{E0047}\u{E0100} there"), "hi there");
+});
+
+test("one badly written character doesn't hide the rest of an address from masking", () => {
+  assert.equal(maskAddress("https://a.example/caf%E9-priya%40example.com", input()).includes("priya"), false);
+  assert.equal(maskAddress("https://a.example/caf%E9", input()), "https://a.example/caf%E9");
 });

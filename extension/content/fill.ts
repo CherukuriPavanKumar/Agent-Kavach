@@ -1,6 +1,6 @@
 // Fills fields, checkboxes and dropdowns. Checks right before that nothing has changed since the worker decided.
 import type { FieldTarget } from "../content-messages.ts";
-import { describe, elementOf, isSame, numberOf, tidy } from "./describe.ts";
+import { describe, elementOf, isChecked, isOwnCheckbox, isSame, numberOf, tidy } from "./describe.ts";
 import { forgetTyped, rememberTyped } from "./typed.ts";
 import { isVisible } from "./visible.ts";
 
@@ -11,15 +11,14 @@ export function describeField(localId: number): FieldTarget | null {
   const element = elementOf(localId);
   const item = element && describe(element);
   if (!item || (item.type !== "field" && item.type !== "checkbox" && item.type !== "choice")) return null;
-  const isInput = element instanceof HTMLInputElement;
-  const isTextField = isInput || element instanceof HTMLTextAreaElement;
+  const isTextField = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement;
   const form = isTextField || element instanceof HTMLSelectElement ? element.form : null;
   return {
     type: item.type,
-    inputType: isInput ? element.type : element instanceof HTMLTextAreaElement ? "textarea" : "editable",
+    inputType: typeOf(element),
     editable:
       !element.matches(":disabled, [aria-disabled=true]") &&
-      (isTextField ? !element.readOnly : element instanceof HTMLSelectElement || isTextEditor(element)),
+      (isTextField ? !element.readOnly : element instanceof HTMLSelectElement || isOwnCheckbox(element) || isTextEditor(element)),
     visible: isVisible(element),
     frameOrigin: self.origin,
     outerOrigins: Array.from(location.ancestorOrigins),
@@ -54,7 +53,7 @@ export function fillItem(localId: number, value: string | boolean | number, expe
 
   if (typeof value === "boolean") {
     // A real click, because it also turns off the other radio buttons and tells the page.
-    if ((element as HTMLInputElement).checked !== value) (element as HTMLInputElement).click();
+    if (isChecked(element) !== value) (element as HTMLElement).click();
     return true;
   }
   if (typeof value === "number") {
@@ -70,6 +69,12 @@ export function fillItem(localId: number, value: string | boolean | number, expe
   element.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
   element.dispatchEvent(new Event("change", { bubbles: true }));
   return true;
+}
+
+function typeOf(element: Element): string {
+  if (element instanceof HTMLInputElement) return element.type;
+  if (isOwnCheckbox(element)) return /radio/.test(element.getAttribute("role")!) ? "radio" : "checkbox";
+  return element instanceof HTMLTextAreaElement ? "textarea" : "editable";
 }
 
 function isTextEditor(element: Element): boolean {

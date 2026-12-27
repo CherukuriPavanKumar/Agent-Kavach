@@ -1,14 +1,16 @@
 // Decides what an element is to the agent (a button, a field...), what it is called and what state it is in.
-import type { RawItem } from "../content-messages.ts";
+import { EDGE, type RawItem } from "../content-messages.ts";
+import { isLike, own } from "./own.ts";
 import { contentOf, matchesTyped } from "./typed.ts";
 import { isTextVisible, isVisible } from "./visible.ts";
 
 const BUTTON =
   "button, summary, input:is([type=submit], [type=button], [type=reset], [type=image]), " +
-  "[role=button], [role=tab], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], " +
-  "[role=checkbox], [role=radio], [role=switch], [role=combobox]:not(input)";
+  "[role=button], [role=tab], [role=menuitem], [role=combobox]:not(input)";
+const INPUT_BUTTON = "input:is([type=submit], [type=button], [type=reset], [type=image])";
 const LINK = "a[href], area[href], [role=link]";
 const CHECKBOX = "input:is([type=checkbox], [type=radio])";
+const OWN_CHECKBOX = "[role=checkbox], [role=radio], [role=switch], [role=menuitemcheckbox], [role=menuitemradio]";
 const FIELD = "input:not([type=hidden]), textarea, [role=textbox], [role=searchbox]";
 
 const numbers = new WeakMap<Element, number>();
@@ -32,6 +34,7 @@ export function elementOf(number: number): Element | null {
 
 /** Describes an element that can be used and seen. Gives null for anything else. */
 export function describe(element: Element): RawItem | null {
+  if (element instanceof HTMLFormElement) return null;
   const describeIt = kindOf(element);
   if (!describeIt || !isShown(element)) return null;
   const isDisabled = element.matches(":disabled, [aria-disabled=true]");
@@ -51,8 +54,8 @@ function kindOf(element: Element): Describe | null {
       options: Array.from(element.options, textOfOption),
     });
   }
-  if (element.matches(CHECKBOX)) {
-    return (localId, label) => ({ type: "checkbox", localId, label, checked: (element as HTMLInputElement).checked });
+  if (element.matches(CHECKBOX) || isOwnCheckbox(element)) {
+    return (localId, label) => ({ type: "checkbox", localId, label, checked: isChecked(element) });
   }
   if (element.matches(BUTTON)) return (localId, label, disabled) => ({ type: "button", localId, label, ...disabled });
   if (element.matches(LINK)) return (localId, label, disabled) => ({ type: "link", localId, label, ...disabled });
@@ -70,14 +73,26 @@ function kindOf(element: Element): Describe | null {
   return null;
 }
 
+/** A checkbox, radio button or switch that the site has made itself. One that would send a form is a button. */
+export function isOwnCheckbox(element: Element): boolean {
+  if (element instanceof HTMLButtonElement && element.form && element.type === "submit") return false;
+  return element.matches(OWN_CHECKBOX) && !(element instanceof HTMLInputElement);
+}
+
+export function isChecked(element: Element): boolean {
+  return element instanceof HTMLInputElement ? element.checked : element.getAttribute("aria-checked") === "true";
+}
+
 /** Whether what is inside this element was typed in, and so must not be read. */
 export function isField(element: Element): boolean {
-  return element.matches(FIELD) || isEditable(element);
+  return isLike(element, FIELD) || isEditable(element);
 }
 
 /** The outermost element of a text editor made without <input> or <textarea>. */
 function isEditable(element: Element): boolean {
-  return element instanceof HTMLElement && element.isContentEditable && !element.parentElement?.isContentEditable;
+  if (!(element instanceof HTMLElement) || !own(element, "isContentEditable")) return false;
+  const parent = own(element, "parentElement");
+  return !parent || !own(parent, "isContentEditable");
 }
 
 function isShown(element: Element): boolean {
@@ -93,15 +108,15 @@ function isShown(element: Element): boolean {
 export function labelOf(element: Element): string {
   const sources = [
     () => element.getAttribute("aria-label"),
-    () => element.ariaLabelledByElements?.map((other) => other.textContent).join(" "),
+    () => element.ariaLabelledByElements?.map(allText).join(" "),
     () => labelElements(element).map(visibleText).join(" "),
-    () => (element instanceof HTMLInputElement && element.matches(BUTTON) ? buttonText(element) : null),
+    () => (element.matches(INPUT_BUTTON) ? buttonText(element as HTMLInputElement) : null),
     () => (isField(element) || element instanceof HTMLSelectElement ? null : visibleText(element)),
     () => element.getAttribute("alt"),
     () => element.getAttribute("placeholder") ?? element.getAttribute("aria-placeholder"),
     () => element.getAttribute("title"),
     // Text that only screen readers get is still better than no label.
-    () => (isField(element) || element instanceof HTMLSelectElement ? null : element.textContent),
+    () => allText(element),
   ];
   for (const source of sources) {
     const label = tidy(source() ?? "");
@@ -121,20 +136,46 @@ function buttonText(input: HTMLInputElement): string {
 
 /** The text a person can see inside an element, without what is typed into fields. */
 export function visibleText(element: Element): string {
-  let text = "";
+  return textIn(element, isTextVisible, isVisible);
+}
+
+/** Also the text that only screen readers get, but still nothing that is typed into fields. */
+export function allText(element: Element): string {
+  return isField(element) || element instanceof HTMLSelectElement ? "" : textIn(element, () => true, () => true);
+}
+
+function textIn(element: Element, showsText: (text: Text) => boolean, showsImage: (image: Element) => boolean): string {
+  const text = createLine();
   const walk = (node: Node) => {
     if (node instanceof Text) {
-      if (isTextVisible(node)) text += node.data;
-    } else if (node instanceof Element && !isField(node) && !(node instanceof HTMLSelectElement)) {
-      if (node instanceof HTMLImageElement && isVisible(node)) text += ` ${node.alt} `;
-      const space = isInline(node) ? "" : " ";
-      text += space;
+      if (showsText(node)) text.add(node.data);
+    } else if (node instanceof Element && !isField(node) && !isLike(node, "select, script, style")) {
+      if (node instanceof HTMLImageElement && showsImage(node)) text.add(` ${node.alt} `);
+      const edge = () => (isInline(node) ? text.edge() : text.add(" "));
+      edge();
       childrenOf(node).forEach(walk);
-      text += space;
+      edge();
     }
   };
   childrenOf(element).forEach(walk);
-  return tidy(text);
+  return tidy(text.read());
+}
+
+/** Puts texts together, and marks where the words of two elements touch. */
+export function createLine() {
+  let text = "";
+  let atEdge = false;
+  return {
+    add(more: string): void {
+      if (more === "") return;
+      if (atEdge && /[\p{L}\p{N}]/u.test(text.slice(-1)) && /^[\p{L}\p{N}]/u.test(more)) text += EDGE;
+      text += more;
+      atEdge = false;
+    },
+    edge: () => void (atEdge = true),
+    read: () => text,
+    clear: () => void (text = ""),
+  };
 }
 
 // ---- Shared by the reader ----
@@ -143,12 +184,12 @@ export function visibleText(element: Element): string {
 export function childrenOf(element: Element): Node[] {
   if (element instanceof HTMLSlotElement && element.assignedNodes().length > 0) return element.assignedNodes();
   const inside = element instanceof HTMLElement ? chrome.dom.openOrClosedShadowRoot(element) : null;
-  return Array.from((inside ?? element).childNodes);
+  return Array.from(inside ? inside.childNodes : own(element, "childNodes"));
 }
 
 /** Whether an element continues the line it is in, as <b> does, or starts its own block, as <p> does. */
 export function isInline(element: Element): boolean {
-  return element.tagName !== "BR" && /^(inline|contents|ruby)/.test(getComputedStyle(element).display);
+  return !(element instanceof HTMLBRElement) && /^(inline|contents|ruby)/.test(getComputedStyle(element).display);
 }
 
 export function tidy(text: string): string {
