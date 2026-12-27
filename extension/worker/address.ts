@@ -1,7 +1,5 @@
 // Decides which web addresses the agent may open.
-
-const LABEL = /\[[A-Z][A-Z0-9_]*\]/; // such as [MY_EMAIL] or [EMAIL_1]
-const VAULT_REFERENCE = /\{\{\s*vault:/i; // such as {{vault:shop.password}}
+import { LABEL, VAULT_REFERENCE } from "./labels.ts";
 
 /** Gives the cleaned address, or null to refuse it. */
 export function checkAddress(address: string): string | null {

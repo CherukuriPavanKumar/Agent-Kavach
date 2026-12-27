@@ -512,8 +512,9 @@ type PatternKind = "EMAIL" | "PHONE" | "CARD" | "CODE";
 findPatterns(text: string): { kind: PatternKind; start: number; end: number }[] // sorted, no overlaps
 
 // labels.ts
-type Label = { label: string; value: string; seenOn: string[] };        // label without brackets
+type Label = { label: string; key: string; value: string; seenOn: string[] };   // label without brackets; key: how the value is recognised
 type LabelBook = { labels: Label[]; next: Record<PatternKind, number> };
+emptyBook(): LabelBook
 labelFor(book: LabelBook, kind: PatternKind, value: string, site: string): string
 noteDetail(book: LabelBook, label: string, value: string, site: string): void
 findLabel(book: LabelBook, label: string): Label | undefined
@@ -526,7 +527,7 @@ maskPage(page: Page, input: MaskInput): Page
 ```
   `labels` lives in `sessionStore`. `next` lives in `localStore`, so numbers are never reused.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 | Input | Expected |
 |---|---|
@@ -544,15 +545,15 @@ maskPage(page: Page, input: MaskInput): Page
 
   And two rules over a whole `Page`: every string in `title`, labels, options, `selected`, image text and `address` is masked, while `type`, `id`, `note` and `vault` are untouched. An item with a `frame` is recorded in `seenOn` under the frame's site, not the page's.
 
-- [ ] **Step 2: Run them.** `npm test` → FAIL.
-- [ ] **Step 3: Implement**
+- [x] **Step 2: Run them.** `npm test` → FAIL.
+- [x] **Step 3: Implement**
 
   - **Order inside `maskTexts`:** passwords, then imitation labels, then My details, then patterns. Each replacement is first written as a placeholder built from private-use characters (removed from page text beforehand) and turned into `[LABEL]` at the end. Without this, a later step would treat Kavach's own labels as page text.
-  - **My details matching:** join all texts and build a copy with only lower-case letters and digits, keeping each character's original position. Find each value in the copy, longest first. Accept a match only if it starts and ends at a word edge in the original. Put the label where the match starts and remove the rest from any later texts.
-  - **Patterns:** cards need 13 to 19 digits and a valid Luhn check, and are tried before phones. Phones need 10 to 15 digits, or 8 or more after a `+`. Codes need 20 or more characters from `A-Za-z0-9_-+/=` with at least one letter and one digit.
+  - **My details matching:** join all texts and build a copy with only lower-case letters and digits, keeping each character's original position. Find each value in the copy, longest first. Accept a match only if it starts and ends at a word edge in the original, and isn't part of a longer email or code (hiding only "sharma" in `anil.sharma@mail.example` would show the rest). Put the label where the match starts and remove the rest from any later texts.
+  - **Patterns:** cards need 13 to 19 digits and a valid Luhn check, and are tried before phones. Codes are tried before both, as one can contain a phone number. Phones need 10 to 15 digits, or 8 or more after a `+`. Codes need 20 or more characters from `A-Za-z0-9_-+/=` with at least one letter and one digit.
 
-- [ ] **Step 4: Run them.** `npm run check && npm test` → PASS.
-- [ ] **Step 5: Commit.** `git add extension && git commit -m "Mask passwords, saved details and common patterns"`
+- [x] **Step 4: Run them.** `npm run check && npm test` → PASS.
+- [x] **Step 5: Commit.** `git add extension && git commit -m "Mask passwords, saved details and common patterns"`
 
 ---
 
