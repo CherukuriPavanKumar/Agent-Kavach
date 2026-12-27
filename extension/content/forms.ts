@@ -4,13 +4,13 @@ import { numberOf, visibleText } from "./describe.ts";
 import { own, titleOfPage } from "./own.ts";
 import { isVisible } from "./visible.ts";
 
-type Submitter = HTMLButtonElement | HTMLInputElement;
+export type Submitter = HTMLButtonElement | HTMLInputElement;
 type FormFacts = Pick<
   ClickTarget,
   "goesTo" | "submits" | "formWords" | "pageWords" | "plainSearch" | "formId" | "submitsTo" | "invalidForm" | "choices" | "passwordFields" | "newPassword"
 >;
 
-const NO_FORM: FormFacts = {
+export const NO_FORM: FormFacts = {
   goesTo: null, submits: false, formWords: "", pageWords: "", plainSearch: false, formId: null, submitsTo: null, invalidForm: false,
   choices: [], passwordFields: 0, newPassword: false,
 };
@@ -23,33 +23,42 @@ export function submitterOf(element: Element): Submitter | null {
 
 export function formFacts(element: Element): FormFacts {
   const submitter = submitterOf(element);
-  if (!submitter) return NO_FORM;
-  const form = submitter.form!;
-  const method = submitter.hasAttribute("formmethod") ? submitter.formMethod : own(form, "method");
+  return submitter ? sendingFacts(submitter.form!, submitter) : NO_FORM;
+}
+
+/** What happens when this form is sent with this button, or without one. */
+export function sendingFacts(form: HTMLFormElement, submitter: Submitter | null): FormFacts {
+  const method = submitter?.hasAttribute("formmethod") ? submitter.formMethod : own(form, "method");
   if (method === "dialog") return NO_FORM; // it only closes a box on the page
 
   const elements = Array.from(own(form, "elements"));
   const fields = elements.filter((field) => field instanceof HTMLInputElement);
   const passwords = fields.filter((field) => field.type === "password");
-  const forSearching = fields.some(
-    (field) => field.type === "search" || (field.type === "text" && /^(q|query|search)$/i.test(field.name)),
-  );
-  const inSearch = own(form, "closest").call(form, "search, [role=search]") !== null;
+  const forSearching = fields.some(isSearchField);
   // The button can send the form somewhere else than the form itself says.
-  const goesTo = submitter.hasAttribute("formaction") ? submitter.formAction : own(form, "action");
+  const goesTo = submitter?.hasAttribute("formaction") ? submitter.formAction : own(form, "action");
   return {
     goesTo,
     submits: true,
     formWords: headingsOf(form),
     pageWords: passwords.length > 0 ? wordsAbove(form) : "", // only then, because a title can change often
-    plainSearch: method === "get" && passwords.length === 0 && (forSearching || inSearch),
+    plainSearch: method === "get" && passwords.length === 0 && (forSearching || isInSearch(form)),
     formId: numberOf(form),
     submitsTo: originOf(goesTo),
-    invalidForm: !submitter.formNoValidate && !own(form, "noValidate") && own(form, "matches").call(form, ":invalid"),
+    invalidForm: !submitter?.formNoValidate && !own(form, "noValidate") && own(form, "matches").call(form, ":invalid"),
     choices: choicesIn(elements),
     passwordFields: passwords.length,
     newPassword: passwords.some((field) => /\bnew-password\b/i.test(field.getAttribute("autocomplete") ?? "")),
   };
+}
+
+export function isSearchField(field: Element): boolean {
+  if (!(field instanceof HTMLInputElement)) return false;
+  return field.type === "search" || (field.type === "text" && /^(q|query|search)$/i.test(field.name));
+}
+
+export function isInSearch(element: Element): boolean {
+  return own(element, "closest").call(element, "search, [role=search]") !== null;
 }
 
 /** The fields that a person could fill in or choose from. A checkbox isn't one, because of "Remember me". */

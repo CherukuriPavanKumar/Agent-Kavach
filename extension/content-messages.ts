@@ -11,6 +11,8 @@ export type ContentMessage =
   | { do: "read" } // gives DocumentRead, or null
   | { do: "describe_click"; localId: number } // gives ClickTarget, or null if it is gone
   | { do: "click"; localId: number; expected: ClickTarget } // gives false if it is no longer as expected
+  | { do: "describe_enter"; localId: number } // gives EnterAnswer, or null if it is gone
+  | { do: "press_enter"; localId: number; expected: ClickTarget } // gives false if it is no longer as expected
   | { do: "describe_field"; localId: number; text: string } // gives FieldAnswer, or null if it is gone
   // Gives false if it is no longer as expected. For a dropdown, the value is an option's position.
   | { do: "fill"; localId: number; value: string | boolean | number; expected: FieldTarget; isPrivate: boolean }
@@ -46,6 +48,9 @@ export type ClickTarget = Omit<ClickFacts, "kavachLogin"> & {
   choices: number[]; // the fields in the form that a person could fill in
   newPassword: boolean; // a field for choosing a password, as on a sign-up form
 };
+
+/** What Enter would do in a field, said as a click, because it mostly presses the form's button. */
+export type EnterAnswer = { field: string; target: ClickTarget }; // the field's label, and what it leads to
 
 /** Everything that matters about a field before it is filled. If any of it changes, nothing is typed. */
 export type FieldTarget = FieldFacts & {

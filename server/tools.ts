@@ -1,4 +1,4 @@
-// The four tools the agent sees. Each one only passes its request to the extension, which decides.
+// The tools the agent sees. Each one only passes its request to the extension, which decides.
 import { McpServer } from "@modelcontextprotocol/server";
 import { toolInputs, type ToolRequest, type ToolResult } from "../shared/messages.ts";
 import type { ExtensionLink } from "./link.ts";
@@ -54,6 +54,16 @@ export function createServer(link: ExtensionLink): McpServer {
       inputSchema: toolInputs.fill,
     },
     (input, ctx) => pass({ tool: "fill", ...input }, ctx.mcpReq.signal),
+  );
+  server.registerTool(
+    "press_enter",
+    {
+      description:
+        "Presses Enter in one field, for example to start a search. It can send the form the field is in, so Kavach may " +
+        "ask the user first.",
+      inputSchema: toolInputs.press_enter,
+    },
+    (input, ctx) => pass({ tool: "press_enter", ...input }, ctx.mcpReq.signal),
   );
   return server;
 }

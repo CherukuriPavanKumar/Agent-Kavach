@@ -96,7 +96,7 @@ pressEnter(localId: number, expected: ClickTarget, answer: (will: boolean) => vo
 act(tool: "click" | "press_enter", item: ItemRef, target: ClickTarget, vault: Vault, signal: AbortSignal): Promise<Done>
 ```
 
-- [ ] **Step 1: Write the failing tests.** New pages: a GET search with no button; a script search that listens for `keydown` and has no form; a POST form with a "Delete account" button; a form with two text fields and no button.
+- [x] **Step 1: Write the failing tests.** New pages: a GET search with no button; a script search that listens for `keydown` and has no form; a POST form with a "Delete account" button; a form with two text fields and no button.
 
 | Test | Must hold |
 |---|---|
@@ -108,10 +108,10 @@ act(tool: "click" | "press_enter", item: ItemRef, target: ClickTarget, vault: Va
 | `Enter on a login Kavach filled` | Logs in, no question |
 | `Enter only works in a field` | On a link → `wrong_kind` |
 
-- [ ] **Step 2: Run them.** FAIL: unknown tool.
-- [ ] **Step 3: Implement.** Send `keydown`; if it wasn't stopped, `keypress`, then click the form's first submit button, or `requestSubmit()` if it has none and only one text field; then `keyup`. A switched-off button sends nothing. For a form without a button, `label` is the field's label and `submits` is true. For a field outside a form, `submits` is true unless it is a search field.
-- [ ] **Step 4: Run everything.** PASS. The tool list test now expects `press_enter` too; the word limit for the instructions stays.
-- [ ] **Step 5: Commit.** `Press Enter, with the same rules as a click`
+- [x] **Step 2: Run them.** FAIL: unknown tool.
+- [x] **Step 3: Implement.** Send `keydown`; if it wasn't stopped, `keypress`, then click the form's first submit button, or `requestSubmit()` if it has none and only one text field; then `keyup`. A switched-off button sends nothing. For a form without a button, `label` is the field's label and `submits` is true. For a field outside a form, `submits` is true unless it is a search field.
+- [x] **Step 4: Run everything.** PASS. The tool list test now expects `press_enter` too; the word limit for the instructions stays.
+- [x] **Step 5: Commit.** `Press Enter, with the same rules as a click`
 
 ### Task 3: Two-page logins
 

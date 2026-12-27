@@ -5,6 +5,7 @@ import type { AskReason } from "./click-rules.ts";
 export type Question =
   | {
       kind: "click";
+      by: "click" | "press_enter";
       site: string;
       inSandbox: boolean; // in a frame that belongs to no site
       sendsTo: string | null; // another site that its form goes to

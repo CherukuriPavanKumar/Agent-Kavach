@@ -10,15 +10,20 @@ export function describeClick(localId: number): ClickTarget | null {
   const item = element && describe(element);
   if (!item || (item.type !== "link" && item.type !== "button")) return null;
   const form = formFacts(element);
-  const ownWords = element instanceof HTMLInputElement ? element.value : ""; // what an <input> button says
   return {
     kind: item.type,
     label: item.label,
-    words: tidy([ownWords, visibleText(element), allText(element), element.getAttribute("title")].join(" ")),
+    words: wordsOn(element),
     disabled: item.disabled ?? false,
     ...form,
     goesTo: form.goesTo ?? element.closest("a, area")?.getAttribute("href") ?? null,
   };
+}
+
+/** Everything written on something to click, also what only screen readers get. */
+export function wordsOn(element: Element): string {
+  const ownWords = element instanceof HTMLInputElement ? element.value : ""; // what an <input> button says
+  return tidy([ownWords, visibleText(element), allText(element), element.getAttribute("title")].join(" "));
 }
 
 /** Answers whether it will click, and only then clicks, because a click can unload the page. */
@@ -34,7 +39,7 @@ export function clickItem(localId: number, expected: ClickTarget, answer: (willC
 }
 
 /** Runs the click so that a link or form for a new tab opens in this one. */
-function inThisTab(element: Element, click: () => void): void {
+export function inThisTab(element: Element, click: () => void): void {
   const submitter = submitterOf(element);
   const opener = submitter ?? element.closest("a, area");
   const attribute = submitter ? "formtarget" : "target";

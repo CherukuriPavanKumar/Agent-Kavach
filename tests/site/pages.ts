@@ -178,6 +178,21 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
   "/sends-elsewhere": ({ otherSite }) => `<title>Elsewhere</title><form method="post" action="${otherSite}/continue"><button>Go on</button></form>
     <iframe sandbox="allow-scripts" width="300" height="100" srcdoc="<button>Buy</button>"></iframe>`,
 
+  // For the Enter key.
+  "/enter": `<title>Enter</title>
+    <form action="/orders" role="search"><input name="q" aria-label="Search orders"></form>
+    <form action="/orders" role="search"><input name="q" aria-label="Search with icon"><button><svg width="9" height="9"></svg></button></form>
+    <input type="search" aria-label="Quick find" onkeydown="if (event.key === 'Enter') found.textContent = 'Found ' + this.value"><p id="found"></p>
+    <form method="post" action="/delete"><input aria-label="Reason"><button>Delete account</button></form>
+    <form method="post" action="/continue"><input aria-label="First"><input aria-label="Second"></form>
+    <form method="post" action="/continue"><input aria-label="Only one"></form>
+    <form method="post" action="/continue"><input aria-label="Handled" onkeydown="event.preventDefault(); this.value = 'handled'"><button>Go on</button></form>
+    <form method="post" action="/continue"><input aria-label="Changes its form" onkeydown="this.form.action = '/delete'"><button>Go on</button></form>
+    <form method="post" action="/continue"><input aria-label="Switched off"><button disabled>Go on</button><button>Other</button></form>
+    <form method="post" action="/continue"><textarea aria-label="Long text"></textarea><button>Go on</button></form>
+    <input aria-label="Chat" onkeydown="if (event.key === 'Enter') fetch('/clicked', { method: 'POST' })">
+    <a href="/orders">Orders</a>`,
+
   // About 200,000 characters, with a button after every paragraph.
   "/long": `<title>Long</title>${Array.from({ length: 200 }, (_, i) => `<p>${i}: ${words.repeat(22)}</p><button>Button ${i}</button>`).join("")}`,
   "/one-long-text": `<title>One</title><p>${words.repeat(3000)}</p>

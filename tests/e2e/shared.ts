@@ -20,6 +20,8 @@ type Shared = {
   valueOf(selector: string): Promise<string>;
   /** Clicks the item with this label. It must be on the page read last. */
   click(label: string, signal?: AbortSignal): Promise<ToolResult>;
+  /** Presses Enter in the field with this label. */
+  enter(label: string): Promise<ToolResult>;
 };
 
 /** Call this once in a test file. The parts are filled in when each test starts. */
@@ -45,6 +47,7 @@ export function shareKavach(): Shared {
       return tab.locator(selector).first().inputValue();
     },
     click: (label, signal) => shared.agent.call("click", { id: idOf(latest, label) }, signal),
+    enter: (label) => shared.agent.call("press_enter", { id: idOf(latest, label) }),
   } as Shared;
 
   test.beforeAll(async () => {

@@ -3,6 +3,7 @@ import type { ToolRequest, ToolResult } from "../../shared/messages.ts";
 import { refuse } from "../../shared/refusals.ts";
 import { checkAddress } from "./address.ts";
 import { click } from "./click.ts";
+import { pressEnter } from "./enter.ts";
 import { fill } from "./fill.ts";
 import { createQueue } from "./in-turn.ts";
 import { prepare } from "./outgoing.ts";
@@ -68,6 +69,8 @@ async function run(request: ToolRequest, vault: Vault, signal: AbortSignal): Pro
     }
     case "click":
       return click(request.id, vault, signal);
+    case "press_enter":
+      return pressEnter(request.id, vault, signal);
     case "fill":
       return fill(request, vault, signal);
   }

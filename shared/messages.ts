@@ -17,6 +17,7 @@ export const toolInputs = {
   open_page: z.strictObject({ address: z.string() }),
   read_page: z.strictObject({ part: z.int().positive().optional() }),
   click: z.strictObject({ id: itemId }),
+  press_enter: z.strictObject({ id: itemId }),
   fill: z.strictObject({
     fields: z
       .array(z.strictObject({ id: itemId, value: z.union([z.string(), z.boolean()]) }))
@@ -30,6 +31,7 @@ export const toolRequestSchema = z.discriminatedUnion("tool", [
   toolInputs.read_page.extend({ tool: z.literal("read_page") }),
   toolInputs.click.extend({ tool: z.literal("click") }),
   toolInputs.fill.extend({ tool: z.literal("fill") }),
+  toolInputs.press_enter.extend({ tool: z.literal("press_enter") }),
 ]);
 export type ToolRequest = z.infer<typeof toolRequestSchema>;
 
@@ -89,7 +91,7 @@ const approved = z.literal(true).optional();
 const successSchema = z.discriminatedUnion("tool", [
   z.strictObject({ ok: z.literal(true), tool: z.literal("open_page"), address: z.string() }),
   z.strictObject({ ok: z.literal(true), tool: z.literal("read_page"), page: pageSchema }),
-  z.strictObject({ ok: z.literal(true), tool: z.literal("click"), changed: z.boolean(), approved }),
+  z.strictObject({ ok: z.literal(true), tool: z.enum(["click", "press_enter"]), changed: z.boolean(), approved }),
   z.strictObject({ ok: z.literal(true), tool: z.literal("fill"), filled: z.int().positive(), approved }),
 ]);
 

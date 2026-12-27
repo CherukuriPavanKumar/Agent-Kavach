@@ -33,7 +33,7 @@ function describe(question: Question): HTMLElement[] {
   }
   // The label comes from the page, so it is shown as a quote and can't pass as Kavach's own words.
   return [
-    element("h2", "Let the agent click this?"),
+    element("h2", question.by === "click" ? "Let the agent click this?" : "Let the agent press Enter here?"),
     element("blockquote", `“${question.label}”`),
     element("p", `${question.inSandbox ? "In a frame without a site of its own, on" : "On"} ${question.site}`),
     ...(question.sendsTo ? [element("p", `It sends it to ${question.sendsTo}, which is another site.`)] : []),

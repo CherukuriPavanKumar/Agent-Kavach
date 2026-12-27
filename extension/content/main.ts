@@ -3,6 +3,7 @@
 import type { ContentMessage, Timed } from "../content-messages.ts";
 import { clickItem, describeClick } from "./click.ts";
 import { elementOf, labelOf } from "./describe.ts";
+import { describeEnter, pressEnter } from "./enter.ts";
 import { describeField, fillItem, takesText } from "./fill.ts";
 import { look } from "./look.ts";
 import { readDocument } from "./read.ts";
@@ -30,6 +31,12 @@ if (!marked.kavachIsHere) {
         return;
       case "click":
         clickItem(message.localId, message.expected, answer);
+        return;
+      case "describe_enter":
+        answer(describeEnter(message.localId));
+        return;
+      case "press_enter":
+        pressEnter(message.localId, message.expected, answer);
         return;
       case "describe_field": {
         const field = describeField(message.localId);
