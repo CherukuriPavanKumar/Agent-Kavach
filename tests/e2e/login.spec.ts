@@ -119,6 +119,10 @@ test("asks when the login goes elsewhere, or is more than a login", async () => 
   await fill(login);
   await clickIsAsked("Sign in");
 
+  await open("/confirm-delete"); // only the page says what the password is for
+  await fill({ Password: login.Password });
+  await clickIsAsked("Continue");
+
   await open("/change-email"); // the agent chose the new email, and used the password to allow it
   await fill({ Email: "attacker@evil.example", Password: login.Password });
   await clickIsAsked("Update email");
@@ -163,4 +167,24 @@ test("a password stays hidden after its login is changed or deleted", async () =
   expect((await read()).items).toContainEqual({ type: "text", text: "You typed [PASSWORD]" });
   await shared.kavach.ask({ do: "delete_login", id: saved.id });
   expect((await read()).items).toContainEqual({ type: "text", text: "You typed [PASSWORD]" });
+});
+
+test("locking and unlocking while a page is being read doesn't send the password", async () => {
+  await open("/login-repeats");
+  await fill(login);
+  const page = shared.kavach.context.pages().find((page) => page.url().endsWith("/login-repeats"))!;
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.src = "/never-ends"; // holds up the read
+    document.body.append(frame);
+  });
+  await page.waitForTimeout(500);
+  const result = shared.agent.call("read_page");
+  await page.waitForTimeout(500);
+  await shared.kavach.ask({ do: "lock" });
+  await shared.kavach.unlock();
+  expect(await result).toEqual(refuse("locked"));
+  expect(shared.agent.rawOutput()).not.toContain(PASSWORD);
+  expect((await shared.kavach.ask({ do: "status" })).vault).toBe("unlocked"); // you just unlocked it
+  expect((await shared.kavach.ask({ do: "record" })).record).toEqual([]);
 });

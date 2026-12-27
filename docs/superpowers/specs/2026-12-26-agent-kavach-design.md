@@ -157,7 +157,7 @@ Otherwise Kavach refuses. It doesn't offer to add a new site. You do that by edi
 
 Rules for clicks, checked in order:
 
-1. **A login Kavach just filled:** don't ask. The form must have exactly one password field and submit to a site that login allows. If its button or headings have a risky word other than "submit", or the form has a field that Kavach didn't fill from that login, ask **[call]**.
+1. **A login Kavach just filled:** don't ask. The form must have exactly one password field and submit to a site that login allows. If its button or headings have a risky word other than "submit", or the form has a field that Kavach didn't fill from that login, ask **[call]**. Also ask if the page's title or a heading above the form is about deleting, removing, closing, paying, transferring or confirming something. That list is shorter, because words such as "Post" and "Order" are in the names of ordinary sites.
 2. **A risky word in the label or form:** ask every time. Whole words only. A plain link counts only if its label starts with the word.
 3. **Submitting any other form:** ask, unless it is a plain search.
 4. **A button with no readable label:** ask.
@@ -262,7 +262,7 @@ Kavach checks the site, frame and fields, decrypts the login, checks again, and 
 
 We'll also try a few real login pages by hand. The docs don't say how many ignore clicks from an extension.
 
-**Recommended Claude Code settings** ship with version 1. They block other browser tools, Chrome's profile folder (where the vault is) and the pairing key file, and turn on the sandbox. Claude Code's docs say file blocks don't stop a script that opens the file itself, and that the sandbox isn't a full security boundary.
+**Recommended Claude Code settings** ship with version 1. They block other browser tools, Chrome's profile folder (where the vault is) and the pairing key file, and turn on the sandbox. They also say how to keep an agent from changing Kavach's own folder. Claude Code's docs say file blocks don't stop a script that opens the file itself, and that the sandbox isn't a full security boundary.
 
 **Known limits:** search boxes that only work with the Enter key, English-only risky words, and one prompt on logins that ask for the username on a separate page.
 

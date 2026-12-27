@@ -1,17 +1,17 @@
 // Finds out what a button would do with its form: where it goes, and what kind of form it is.
 import type { ClickTarget } from "../content-messages.ts";
 import { numberOf, visibleText } from "./describe.ts";
-import { own } from "./own.ts";
+import { own, titleOfPage } from "./own.ts";
 import { isVisible } from "./visible.ts";
 
 type Submitter = HTMLButtonElement | HTMLInputElement;
 type FormFacts = Pick<
   ClickTarget,
-  "goesTo" | "submits" | "formWords" | "plainSearch" | "formId" | "submitsTo" | "invalidForm" | "choices" | "passwordFields" | "newPassword"
+  "goesTo" | "submits" | "formWords" | "pageWords" | "plainSearch" | "formId" | "submitsTo" | "invalidForm" | "choices" | "passwordFields" | "newPassword"
 >;
 
 const NO_FORM: FormFacts = {
-  goesTo: null, submits: false, formWords: "", plainSearch: false, formId: null, submitsTo: null, invalidForm: false,
+  goesTo: null, submits: false, formWords: "", pageWords: "", plainSearch: false, formId: null, submitsTo: null, invalidForm: false,
   choices: [], passwordFields: 0, newPassword: false,
 };
 
@@ -41,6 +41,7 @@ export function formFacts(element: Element): FormFacts {
     goesTo,
     submits: true,
     formWords: headingsOf(form),
+    pageWords: passwords.length > 0 ? wordsAbove(form) : "", // only then, because a title can change often
     plainSearch: method === "get" && passwords.length === 0 && (forSearching || inSearch),
     formId: numberOf(form),
     submitsTo: originOf(goesTo),
@@ -60,10 +61,19 @@ function choicesIn(elements: Element[]): number[] {
     .map(numberOf);
 }
 
+const HEADINGS = "h1, h2, h3, h4, h5, h6, legend, [role=heading]";
+
 function headingsOf(form: HTMLFormElement): string {
-  const headings = own(form, "querySelectorAll").call(form, "h1, h2, h3, h4, h5, h6, legend, [role=heading]");
+  const headings = own(form, "querySelectorAll").call(form, HEADINGS);
   const label = own(form, "getAttribute").call(form, "aria-label") ?? "";
   return [label, ...Array.from(headings, visibleText)].join(" · ");
+}
+
+function wordsAbove(form: HTMLFormElement): string {
+  const above = Array.from(document.querySelectorAll(HEADINGS)).filter((heading) => {
+    return heading.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING;
+  });
+  return [titleOfPage(), ...above.map(visibleText)].join(" · ");
 }
 
 function originOf(address: string): string {

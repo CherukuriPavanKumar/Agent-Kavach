@@ -8,13 +8,24 @@ export async function ask(request: PanelRequest): Promise<PanelAnswer> {
   return answer;
 }
 
+const SURE_AFTER_MS = 800;
+
+/** Wait for this after a question appears, so that a double click can't answer it before it is read. */
+export function timeToRead(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, SURE_AFTER_MS));
+}
+
 /** Makes a button that needs a second press, after asking "are you sure" in its own words. */
 export function onSecondPress(button: HTMLButtonElement, question: string, work: () => Promise<unknown>): void {
   const label = button.textContent;
   button.addEventListener("click", async () => {
     const isSecond = button.textContent === question;
     button.textContent = isSecond ? label : question;
-    if (isSecond) await work();
+    if (isSecond) return void (await work());
+    button.disabled = true;
+    await timeToRead();
+    button.disabled = false;
+    button.focus(); // turning it off took the focus away
   });
 }
 

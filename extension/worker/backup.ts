@@ -36,9 +36,9 @@ export async function exportVault(vault: Vault): Promise<string> {
   return JSON.stringify(file);
 }
 
-/** Replaces the vault with the one in the file, and locks it. If anything is wrong, nothing changes. */
+/** Puts the vault in the file in place, locked. If anything is wrong, or it may not replace one, nothing changes. */
 export async function importVault(
-  backup: string, passphrase: string, vault: Vault,
+  backup: string, passphrase: string, vault: Vault, mayReplace: boolean,
 ): Promise<"ok" | "bad_file" | "wrong_passphrase"> {
   const file = readBackup(backup);
   if (!file) return "bad_file";
@@ -58,7 +58,7 @@ export async function importVault(
   const listed = index.value.map(({ id }) => id);
   if (listed.sort().join() !== ids.sort().join()) return "bad_file";
 
-  await vault.replace(file);
+  await vault.replace(file, mayReplace);
   return "ok";
 }
 

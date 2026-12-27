@@ -31,7 +31,7 @@ test("round trip", async () => {
   const file = await exportVault(old);
 
   const { vault, session } = emptyVault();
-  assert.equal(await importVault(file, PASSPHRASE, vault), "ok");
+  assert.equal(await importVault(file, PASSPHRASE, vault, true), "ok");
   assert.equal(await vault.state(), "locked");
   assert.deepEqual(await session.keys(), []);
   assert.equal(await vault.unlock(PASSPHRASE), true);
@@ -58,7 +58,7 @@ test("importing replaces the vault and locks it", async () => {
   const { vault, session } = emptyVault();
   await vault.create(PASSPHRASE);
   await session.set("labels", "something private");
-  assert.equal(await importVault(await exportVault(old), OTHER_PASSPHRASE, vault), "ok");
+  assert.equal(await importVault(await exportVault(old), OTHER_PASSPHRASE, vault, true), "ok");
   assert.deepEqual(await session.keys(), []);
   assert.equal(await vault.unlock(PASSPHRASE), false);
   assert.equal(await vault.unlock(OTHER_PASSPHRASE), true);
@@ -69,8 +69,8 @@ test("a failed import keeps the current vault", async () => {
   const { vault, local } = await filledVault();
   const before = local.text();
   const file = await exportVault((await filledVault(OTHER_PASSPHRASE)).vault);
-  assert.equal(await importVault(file, PASSPHRASE, vault), "wrong_passphrase");
-  assert.equal(await importVault("{}", PASSPHRASE, vault), "bad_file");
+  assert.equal(await importVault(file, PASSPHRASE, vault, true), "wrong_passphrase");
+  assert.equal(await importVault("{}", PASSPHRASE, vault, true), "bad_file");
   assert.equal(local.text(), before);
   assert.equal(await vault.state(), "unlocked"); // nothing happened to it
   assert.equal((await vault.logins()).length, 1);
@@ -80,7 +80,7 @@ test("a damaged or huge file is refused", async () => {
   const { vault } = await filledVault();
   const file = await exportVault(vault);
   const target = emptyVault();
-  const result = (text: string) => importVault(text, PASSPHRASE, target.vault);
+  const result = (text: string) => importVault(text, PASSPHRASE, target.vault, true);
   type Parts = { version: number; kdf: Record<string, unknown>; index: { data: string }; details: unknown; logins: Record<string, { iv: string; data: string }> };
   const changed = (change: (parts: Parts) => void) => {
     const parts = JSON.parse(file) as Parts;
@@ -113,6 +113,25 @@ test("what is inside must be what a vault holds", async () => {
   const [id] = Object.keys(file.logins);
   for (const index of ["text", [{ id }], [{ id, name: "shop", sites: "https://shop.example" }]]) {
     const text = JSON.stringify({ ...file, index: await seal(key, "index", index) });
-    assert.equal(await importVault(text, PASSPHRASE, emptyVault().vault), "bad_file");
+    assert.equal(await importVault(text, PASSPHRASE, emptyVault().vault, true), "bad_file");
   }
+});
+
+test("a vault made while a backup is being checked isn't replaced", async () => {
+  const file = await exportVault((await filledVault(OTHER_PASSPHRASE)).vault);
+  const { vault } = emptyVault();
+  const importing = importVault(file, OTHER_PASSPHRASE, vault, false); // there is nothing to replace yet
+  await vault.create(PASSPHRASE);
+  await assert.rejects(importing, /already a vault/);
+  assert.equal(await vault.unlock(PASSPHRASE), true);
+});
+
+test("unlocking the old vault during an import doesn't open the new one", async () => {
+  const file = await exportVault((await filledVault(OTHER_PASSPHRASE)).vault);
+  const { vault, local } = await filledVault();
+  await vault.lock();
+  const slow = vault.unlock(PASSPHRASE);
+  await local.set("vault", JSON.parse(file)); // the import finishes first
+  assert.equal(await slow, false);
+  assert.equal(await vault.state(), "locked");
 });

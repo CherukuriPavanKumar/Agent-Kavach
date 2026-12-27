@@ -275,3 +275,23 @@ test("starting over deletes the vault and everything in memory", async () => {
   await vault.create(PASSPHRASE);
   assert.deepEqual(await vault.logins(), []);
 });
+
+test("a lock ends what was started before it, even if you unlock again", async () => {
+  const { vault } = await openVault();
+  const before = vault.untilLock();
+  assert.equal(before.aborted, false);
+  await vault.lock();
+  await vault.unlock(PASSPHRASE);
+  assert.equal(before.aborted, true);
+  assert.equal(vault.untilLock().aborted, false);
+});
+
+test("forgetting clears everything except what keeps the vault open", async () => {
+  const { vault, session } = await openVault();
+  await session.set("labels", "something private");
+  await session.set(SESSION_ID, "one");
+  await vault.forget();
+  assert.equal(await vault.state(), "unlocked");
+  assert.equal(await session.get("labels"), undefined);
+  assert.equal(await session.get(SESSION_ID), "one");
+});

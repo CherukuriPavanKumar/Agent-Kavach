@@ -37,9 +37,7 @@ export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLi
       case "export_vault":
         return { backup: await exportVault(vault) };
       case "import_vault": {
-        // It could have been made in another window, after this one asked.
-        if (!request.replace && (await vault.state()) !== "none") return { problem: "There is already a vault." };
-        const result = await importVault(request.file, request.passphrase, vault);
+        const result = await importVault(request.file, request.passphrase, vault, request.replace);
         if (result !== "ok") return { problem: importProblems[result] };
         dropQuestion();
         return {};

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { decideClick, type ClickFacts } from "./click-rules.ts";
 
 const button = (label: string, more: Partial<ClickFacts> = {}): ClickFacts => ({
-  kind: "button", label, words: label, goesTo: null, submits: false, formWords: "", plainSearch: false, kavachLogin: false, ...more,
+  kind: "button", label, words: label, goesTo: null, submits: false, formWords: "", pageWords: "", plainSearch: false, kavachLogin: false,
+  ...more,
 });
 const link = (label: string, goesTo: string | null = "/page"): ClickFacts => ({ ...button(label), kind: "link", goesTo });
 const submit = (label: string, more: Partial<ClickFacts> = {}) => button(label, { submits: true, ...more });
@@ -60,4 +61,13 @@ test("still asks when a form with a password does more than log in", () => {
   // Some sites ask for the password again before something serious.
   asks(submit("Delete my account", { kavachLogin: true }), "risky_word");
   asks(submit("Continue", { kavachLogin: true, formWords: "Transfer money" }), "risky_word");
+});
+
+test("a page about deleting something asks, even when its form looks like a login", () => {
+  const login = { ...button("Continue"), submits: true, kavachLogin: true };
+  for (const pageWords of ["Delete your account", "Account deletion · Settings", "Close account", "Confirm access"]) {
+    asks({ ...login, pageWords }, "risky_word");
+  }
+  // Words that are in the names of ordinary sites and pages don't.
+  for (const pageWords of ["Log in - The Daily Post", "Sign in · Order pizza", "Share photos"]) doesNotAsk({ ...login, pageWords });
 });

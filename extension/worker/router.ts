@@ -32,12 +32,15 @@ export function createRouter(vault: Vault, record: ActivityRecord) {
     handleRequest(request: ToolRequest, signal: AbortSignal): Promise<ToolResult> {
       return inTurn(async () => {
         if (signal.aborted) return refuse("cancelled"); // while it waited for its turn
+        const untilLock = vault.untilLock(); // before the check, so that no lock is missed
         if ((await vault.state()) !== "unlocked") return refuse("locked");
         await vault.touch();
-        const entry = await perform(request, signal);
-        await record.addEntry(entry);
-        if ((await vault.state()) === "unlocked") return entry.sent;
-        await vault.lock(); // again, to forget what this request has remembered since you locked it
+        const entry = await perform(request, AbortSignal.any([signal, untilLock]));
+        if (!untilLock.aborted) await record.addEntry(entry);
+        if (!untilLock.aborted) return entry.sent;
+        // Locking made Kavach forget which passwords to hide, so this result can't be trusted, even if you have
+        // unlocked again. What the request has remembered since then goes too.
+        await vault.forget();
         return refuse("locked");
       });
     },

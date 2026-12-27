@@ -1,6 +1,7 @@
 // Reads what a person can see in this document, in order: its text, images, links, buttons and fields.
 import type { DocumentRead, FramePlace, RawItem } from "../content-messages.ts";
 import { childrenOf, createLine, describe, isField, isInline, labelOf, tidy, visibleText } from "./describe.ts";
+import { titleOfPage } from "./own.ts";
 import { isTextVisible, isVisible } from "./visible.ts";
 
 /** Gives null for a document that isn't a web page, such as a PDF. */
@@ -12,7 +13,7 @@ export async function readDocument(): Promise<DocumentRead | null> {
   return {
     address: location.href,
     origin: self.origin,
-    title: tidy(document.title),
+    title: tidy(titleOfPage()),
     path: framePath(),
     items: document.body ? readItems(document.body) : [],
   };

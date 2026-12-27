@@ -8,6 +8,11 @@ export function own<E extends Node, K extends keyof E>(node: E, name: K): E[K] {
   return node instanceof HTMLFormElement ? Reflect.get(HTMLFormElement.prototype, name, node) : node[name];
 }
 
+/** An image named "title" would hide document.title in the same way. */
+export function titleOfPage(): string {
+  return Reflect.get(Document.prototype, "title", document);
+}
+
 export function isLike(element: Element, selector: string): boolean {
   return own(element, "matches").call(element, selector);
 }

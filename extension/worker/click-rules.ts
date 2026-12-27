@@ -9,6 +9,7 @@ export type ClickFacts = {
   goesTo: string | null; // the address of the link, or of the form it would send
   submits: boolean; // whether it sends a form
   formWords: string; // that form's headings
+  pageWords: string; // for a form with a password: the page's title, and the headings above the form
   plainSearch: boolean;
   kavachLogin: boolean; // it submits a login that Kavach has just filled
 };
@@ -22,6 +23,11 @@ const RISKY =
 const riskyWord = new RegExp(`(?<![\\p{L}\\p{N}])(${RISKY})(?![\\p{L}\\p{N}])`, "giu");
 const startsRisky = new RegExp(`^[^\\p{L}\\p{N}]*(${RISKY})(?![\\p{L}\\p{N}])`, "iu");
 
+// On a page with one of these in its title or headings, a password allows something more than logging in.
+// It is a shorter list, because "Post", "Order" and "Share" are in the names of many sites.
+const riskyPage =
+  /(?<![\p{L}\p{N}])(delet(e|ing|ion)|remov(e|ing|al)|deactivat(e|ing|ion)|clos(e|ing|ure)|transfer|pay|payment|confirm|unsubscribe)(?![\p{L}\p{N}])/iu;
+
 export function decideClick(facts: ClickFacts): ClickDecision {
   const texts = [facts.label, facts.words].flatMap(readings);
   const formTexts = facts.submits ? readings(facts.formWords) : [];
@@ -30,7 +36,7 @@ export function decideClick(facts: ClickFacts): ClickDecision {
     // "Submit" is a normal word on a login. Any other risky word means the form does something more,
     // such as asking for the password again before deleting the account.
     const others = [...texts, ...formTexts].flatMap(riskyWords).filter((word) => word !== "submit");
-    return others.length > 0 ? { ask: true, why: "risky_word" } : { ask: false };
+    return others.length > 0 || readings(facts.pageWords).some((text) => riskyPage.test(text)) ? { ask: true, why: "risky_word" } : { ask: false };
   }
   // A link that leads nowhere runs a script when it is clicked, so it gets the rules for a button.
   const isLink = facts.kind === "link" && facts.goesTo !== null && !/^\s*(#?\s*$|javascript:)/i.test(facts.goesTo);

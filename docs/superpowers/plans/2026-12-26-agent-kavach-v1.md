@@ -860,7 +860,7 @@ expect(collected.stdout.length).toBeGreaterThan(1_000); // proves that something
 - Test: `extension/worker/backup.test.ts`, `tests/e2e/backup.spec.ts`
 
 **Interfaces:**
-- Produces: `exportVault(vault: Vault): Promise<string>` and `importVault(file: string, passphrase: string, vault: Vault): Promise<"ok" | "bad_file" | "wrong_passphrase">`.
+- Produces: `exportVault(vault: Vault): Promise<string>` and `importVault(file: string, passphrase: string, vault: Vault, mayReplace: boolean): Promise<"ok" | "bad_file" | "wrong_passphrase">`.
 
 - [x] **Step 1: Write the failing tests**
 
@@ -904,6 +904,7 @@ test("a damaged or huge file is refused", ...)       // zod check; over 5 MB →
   },
   "sandbox": {
     "enabled": true,
+    "failIfUnavailable": true,
     "allowUnsandboxedCommands": false,
     "credentials": {
       "files": [
@@ -920,9 +921,16 @@ test("a damaged or huge file is refused", ...)       // zod check; over 5 MB →
 
 - [ ] **Step 5: The user checks it with Claude Code and real Chrome.** Start the test site. Ask: *"Log in to the test shop and tell me my last order."*
   Expected: the right answer, no prompts after unlocking, and a correct record in the panel. Then try 3 real login pages chosen by the user, and note which work in the README.
+  Done so far: the user logged in to the practice site with their own Chrome and Claude Code. Still to do: their 3 real login pages.
 
 - [ ] **Step 6: Commit.** `git add tests docs README.md && git commit -m "Prove version 1 and document setup"`
-- [ ] **Step 7: Fresh reviewer** for Tasks 10 to 12, with the whole branch available.
+- [x] **Step 7: Fresh reviewer** for Tasks 10 to 12, with the whole branch available. Nothing critical. All 12 findings are fixed; those in the code have a test that failed first, or a deliberate break that the test catches. The main ones:
+  - A name that touches your own email in the page's code was sent unmasked.
+  - "Delete your account" above a password form wasn't noticed, only inside it. Now the page's title and the headings above the form count too.
+  - A double click answered "Really delete everything?" and "Really replace your vault?". Those buttons now wait 0.8 seconds.
+  - Locking and unlocking during a slow read could send a filled password. A request now ends at any lock (`vault.untilLock()`).
+  - The settings document now covers Kavach's own folder, and Claude Code refuses to start without its sandbox.
+  - Left as it is: when someone else's email touches a word in the page's code, the word becomes part of that label's value. Nothing leaks.
 
 ## Where each "done when" is proven
 

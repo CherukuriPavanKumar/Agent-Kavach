@@ -32,7 +32,7 @@ You need Node 26 and Chrome 140 or newer.
 4. Press "Pair" in the panel, run `npm run pair` in your own terminal, and type the code there.
 5. Add Kavach to Claude Code, with the full path of this folder:
    `claude mcp add --scope user kavach -- node /path/to/AgentKavach/server/main.ts`
-6. Add the [recommended settings](docs/claude-code-settings.md), so that the agent can't easily go around Kavach.
+6. Add the [recommended settings](docs/claude-code-settings.md), so that the agent can't easily go around Kavach. Start Claude Code in another folder than this one, so that it can't change Kavach itself.
 7. Add your logins and details, then press "Save a backup". Removing the extension deletes the vault.
 
 To try it without a real account, run `npm run site`. It starts a practice shop on your computer.
@@ -40,7 +40,7 @@ To try it without a real account, run `npm run site`. It starts a practice shop 
 ## What it doesn't protect against
 
 - **An agent with shell access.** It could go around Kavach. The recommended settings only make that harder.
-- **Personal data it doesn't know.** Kavach finds your saved details, emails, phone numbers, card numbers and secret-looking codes. Other people's names and unsaved addresses get through.
+- **Personal data it doesn't know.** Kavach finds your saved details, emails, phone numbers, card numbers and secret-looking codes. Other people's names, unsaved addresses and most usernames get through.
 - **Altered passwords.** If a site shows your password encoded, split up or in an image, Kavach misses it.
 - **Every risky click.** A page can label a delete button "Continue".
 - **What the agent already knows.** It could type that into a page.

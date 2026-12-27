@@ -94,3 +94,23 @@ test("asks for buttons in disguise", async () => {
     await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
   }
 });
+
+test("a page's script doesn't act on a message that comes too late", async () => {
+  await open("/states");
+  const panel = await shared.kavach.openPanel();
+  const send = (message: object, until: number) =>
+    panel.evaluate(async (message) => {
+      const [tab] = await chrome.tabs.query({ url: "http://localhost/*" });
+      return chrome.tabs.sendMessage(tab!.id!, message).catch(() => null);
+    }, { ...message, until });
+  const later = Date.now() + 60_000;
+  const localIds = Array.from({ length: 6 }, (_, i) => i + 1);
+  const targets = await Promise.all(localIds.map((localId) => send({ do: "describe_click", localId }, later)));
+  const at = targets.findIndex((target) => target?.label === "Add one");
+  const message = { do: "click", localId: localIds[at], expected: targets[at] };
+  await send(message, Date.now() - 1);
+  expect(await shared.valueOf("#quantity")).toBe("1");
+  expect(await send(message, later)).toBe(true);
+  expect(await shared.valueOf("#quantity")).toBe("2"); // so it was only the time
+  await panel.close();
+});

@@ -16,6 +16,7 @@ You add them yourself. Put this in `~/.claude/settings.json`, next to what is al
   },
   "sandbox": {
     "enabled": true,
+    "failIfUnavailable": true,
     "allowUnsandboxedCommands": false,
     "credentials": {
       "files": [
@@ -34,15 +35,28 @@ You add them yourself. Put this in `~/.claude/settings.json`, next to what is al
 | `Read(...)` rules | Claude's own file tools can't open these folders |
 | `mcp__...` rules | Claude can't use these two other browser tools |
 | `sandbox` | Commands that Claude runs are fenced in, and can't open these folders either |
+| `failIfUnavailable: true` | Claude Code refuses to start if the fence can't be put up, instead of going on without it |
 | `allowUnsandboxedCommands: false` | Claude can't ask to run a command outside the fence |
 
 ## Before you use them
 
-- **They apply to every project**, not only to Kavach. In the sandbox, commands can write only in the project folder, and can reach only websites you allow. Some of your usual commands may need [extra permissions](https://code.claude.com/docs/en/sandbox-setup.md).
-- **Linux needs two programs** for the sandbox: `bubblewrap` and `socat`. Without them, Claude Code runs commands without a sandbox. `/status` shows a "Sandbox not running" line when that happens.
+- **They apply to every project**, not only to Kavach. In the sandbox, commands can write only in the folder where you started Claude Code. Some of your usual commands may need [extra permissions](https://code.claude.com/docs/en/sandbox-setup.md).
+- **Linux needs two programs** for the sandbox: `bubblewrap` and `socat`. Install them first, because Claude Code won't start without them.
+- **Websites:** the sandbox doesn't block these by itself. Your permission mode decides which ones a command may reach.
 - **Brave:** add `~/.config/BraveSoftware` in both places. Other browsers have their own folder too.
 - **Other browser tools** need their own `mcp__<server>__*` line. `/mcp` shows which ones you have.
 - **Kavach itself keeps working**, because Claude Code starts it outside the sandbox.
+
+## Protect Kavach's own folder
+
+Chrome and Claude Code run Kavach from its folder. An agent that changes the files there changes Kavach itself, and could then get at your vault once you unlock it. So:
+
+- **Don't let an agent browse while it works in this folder.** Start Claude Code in another folder for everyday use. Its commands then can't write here.
+- **Block its editing tools too**, unless you are developing Kavach. Add this line to `deny`, with the full path of your folder after the two slashes:
+
+  ```json
+  "Edit(//home/you/AgentKavach/**)"
+  ```
 
 ## What they can't do
 

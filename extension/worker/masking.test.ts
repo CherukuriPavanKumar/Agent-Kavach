@@ -279,3 +279,21 @@ test("one badly written character doesn't hide the rest of an address from maski
   assert.equal(maskAddress("https://a.example/caf%E9-priya%40example.com", input()).includes("priya"), false);
   assert.equal(maskAddress("https://a.example/caf%E9", input()), "https://a.example/caf%E9");
 });
+
+test("your email and what touches it are both hidden", () => {
+  const details = [
+    { ...priya, values: ["Priya Sharma", "Priya"] },
+    { label: "MY_EMAIL", kind: "EMAIL" as const, values: ["priya@example.com"] },
+  ];
+  assert.equal(mask(`Priya${EDGE}priya@example.com`, { details }), "[MY_NAME][MY_EMAIL]");
+  assert.equal(mask(`Hello Priya Sharma${EDGE}priya@example.com${EDGE}Priya`, { details }), "Hello [MY_NAME][MY_EMAIL][MY_NAME]");
+  assert.equal(mask(`priya@example.com${EDGE}Edit`, { details }), "[MY_EMAIL]Edit");
+  assert.equal(mask(`pri${EDGE}ya@example.com`, { details }), "[MY_EMAIL]");
+  // Without an edge it is someone else's address, and none of it may show.
+  assert.equal(mask("anil.priya@example.com", { details }), "[EMAIL_1]");
+});
+
+test("a password is found even though a page's spaces are tidied", () => {
+  assert.equal(mask("You typed correct horse", { passwords: ["correct horse "] }), "You typed [PASSWORD]");
+  assert.equal(mask("You typed correct horse", { passwords: [" correct  horse"] }), "You typed [PASSWORD]");
+});

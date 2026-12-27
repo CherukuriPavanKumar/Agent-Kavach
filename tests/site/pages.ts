@@ -151,6 +151,8 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
   "/change-email": `<title>Settings</title><form method="post" action="/continue"><h2>Change your email address</h2>
     <label>Email <input type="email" name="email"></label>
     <label>Password <input type="password" name="password"></label><button>Update email</button></form>`,
+  "/confirm-delete": `<title>Settings</title><h1>Delete your account</h1><h2>Is it you?</h2><p>This can't be undone.</p>
+    <form method="post" action="/continue"><label>Password <input type="password" name="password"></label><button>Continue</button></form>`,
   "/new-password": loginWith("").replace('type="password"', 'type="password" autocomplete="new-password"'),
   "/no-site": `<title>No site</title><label>Your email <input id="email"></label>`, // sent with a sandbox header
   "/mail": `<title>Mail</title><iframe sandbox="" width="300" height="100" srcdoc="<p>Write to help@shop.example</p>"></iframe>`,

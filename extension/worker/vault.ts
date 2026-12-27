@@ -32,12 +32,13 @@ export type VaultFile = {
 const VAULT = "vault"; // in local storage
 const KEY = "vaultKey"; // in session storage, only while unlocked
 const LAST_ACTIVE = "lastActive"; // in session storage
-/** In session storage: which agent session we last spoke to. The only thing that locking keeps. */
+/** In session storage: which agent session we last spoke to. Locking keeps it. */
 export const SESSION_ID = "lastSession";
 
 export const loginSlot = (id: string) => `login:${id}`;
 
 export function createVault({ local, session, now }: { local: Store; session: Store; now: () => number }) {
+  let untilNextLock = new AbortController(); // aborted by the next lock
   const inTurn = createQueue(); // two changes at the same time would each overwrite the other's work
 
   /** The vault as it is saved, encrypted. */
@@ -86,8 +87,12 @@ export function createVault({ local, session, now }: { local: Store; session: St
     } catch {
       return false;
     }
-    await keepKey(key);
-    return true;
+    return inTurn(async () => {
+      // Making the key takes a moment. By now a backup may have been put in this vault's place.
+      if ((await readFile())?.kdf.salt !== file.kdf.salt) return false;
+      await keepKey(key);
+      return true;
+    });
   }
 
   async function keepKey(key: CryptoKey): Promise<void> {
@@ -96,9 +101,23 @@ export function createVault({ local, session, now }: { local: Store; session: St
   }
 
   async function lock(): Promise<void> {
+    untilNextLock.abort();
+    untilNextLock = new AbortController();
+    await session.remove(KEY); // first, so that nothing can be opened from here on
+    await session.remove(LAST_ACTIVE);
+    await forget();
+  }
+
+  /** Clears everything that was remembered about pages, but leaves the vault as it is. */
+  async function forget(): Promise<void> {
     for (const name of await session.keys()) {
-      if (name !== SESSION_ID) await session.remove(name);
+      if (![SESSION_ID, KEY, LAST_ACTIVE].includes(name)) await session.remove(name);
     }
+  }
+
+  /** Aborted at the next lock, so that a request notices it even if you have unlocked again since. */
+  function untilLock(): AbortSignal {
+    return untilNextLock.signal;
   }
 
   /** Deletes the vault for good. For when the passphrase is forgotten. */
@@ -110,8 +129,9 @@ export function createVault({ local, session, now }: { local: Store; session: St
   }
 
   /** Puts another vault in its place, and leaves it locked. */
-  function replace(file: VaultFile): Promise<void> {
+  function replace(file: VaultFile, mayReplace: boolean): Promise<void> {
     return inTurn(async () => {
+      if (!mayReplace && (await readFile())) throw new Error("There is already a vault.");
       await lock(); // first, because the key in memory doesn't fit the new vault
       await local.set(VAULT, file);
     });
@@ -225,7 +245,7 @@ export function createVault({ local, session, now }: { local: Store; session: St
   }
 
   return {
-    state, create, unlock, lock, destroy, replace, touch, file: readFile,
+    state, create, unlock, lock, destroy, replace, forget, untilLock, touch, file: readFile,
     logins, openLogin, encryptedLogin, openEncrypted, saveLogin, deleteLogin,
     details, saveDetail, deleteDetail,
   };

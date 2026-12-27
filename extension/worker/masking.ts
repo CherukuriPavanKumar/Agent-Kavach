@@ -137,12 +137,14 @@ function ignoringEdges<T extends Span>(text: string, find: (text: string) => T[]
 
 function findPasswords(text: string, passwords: string[]): Span[] {
   const cleaned = passwords
-    .map((password) => password.replace(REMOVED, "").replaceAll(EDGE, ""))
-    .filter((password) => password.trim() !== "")
+    .map((password) => password.replace(REMOVED, "").replaceAll(EDGE, "").trim())
+    .filter((password) => password !== "")
     .sort((a, b) => b.length - a.length); // longest first, in case one is part of another
   if (cleaned.length === 0) return [];
   // Ignores case, because a page can show text in capitals.
-  return spansOf(text, new RegExp(cleaned.map((password) => RegExp.escape(password)).join("|"), "giu"));
+  // Any amount of space matches any other, because the page's own spaces were tidied.
+  const patterns = cleaned.map((password) => password.split(/\s+/).map((part) => RegExp.escape(part)).join("\\s+"));
+  return spansOf(text, new RegExp(patterns.join("|"), "giu"));
 }
 
 /** The brackets of page text that looks like a label or a vault reference, and what to write instead. */
@@ -187,19 +189,29 @@ function findDetails(text: string, details: Detail[]): FoundDetail[] {
     }
   }
 
-  // In anil.sharma@mail.example, hiding only "sharma" would show the rest. Leave it to the patterns.
-  const wider = ignoringEdges(text, findPatterns).filter(({ kind }) => kind === "EMAIL" || kind === "CODE");
+  found.sort((a, b) => a.start - b.start);
+  const covered = coveredByPattern(text, found);
+  return found.filter((one) => !covered.has(one));
+}
+
+/** In anil.sharma@mail.example, hiding only "sharma" would show the rest. These are left to the patterns. */
+function coveredByPattern(text: string, found: FoundDetail[]): Set<FoundDetail> {
+  const covered = new Set<FoundDetail>();
+  const wholeEmails = new Map(findPatterns(text).map(({ start, end }) => [start, end])); // these stop at an edge
   let i = 0; // both lists are in order, so each is walked once
-  return found
-    .sort((a, b) => a.start - b.start)
-    .filter(({ start, end, detail }) => {
-      // An email that starts at the edge of an element is whole, even if words before it touch it.
-      if (detail.kind === "EMAIL" && text.charAt(start - 1) === EDGE) return true;
-      while (i < wider.length && wider[i]!.end <= start) i++;
-      const around = wider[i];
-      const inside = around && around.start <= start && end <= around.end;
-      return !inside || around.end - around.start === end - start;
-    });
+  for (const pattern of ignoringEdges(text, findPatterns)) {
+    if (pattern.kind !== "EMAIL" && pattern.kind !== "CODE") continue;
+    const inside: FoundDetail[] = [];
+    while (i < found.length && found[i]!.start < pattern.end) {
+      const one = found[i++]!;
+      if (one.start >= pattern.start && one.end <= pattern.end) inside.push(one);
+    }
+    const isWhole = inside.some(({ start, end }) => start === pattern.start && end === pattern.end);
+    // Here your email only touches other words, as in <b>Priya</b><i>priya@example.com</i>. Those stand on their own.
+    const onlyTouches = inside.some(({ start, end, detail }) => detail.kind === "EMAIL" && wholeEmails.get(start) === end);
+    if (!isWhole && !onlyTouches) inside.forEach((one) => covered.add(one));
+  }
+  return covered;
 }
 
 const WORD = /[\p{L}\p{N}\p{M}]/u; // letters, digits, and signs that belong to a letter

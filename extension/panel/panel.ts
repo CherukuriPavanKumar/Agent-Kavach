@@ -109,6 +109,11 @@ document.querySelector("#lock")!.addEventListener("click", async () => {
 });
 document.querySelector("#pair")!.addEventListener("click", async () => show(await ask({ do: "pair" })));
 
+// A key that is held down repeats, and would press a button again and again.
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && event.repeat && !(event.target instanceof HTMLTextAreaElement)) event.preventDefault();
+});
+
 async function refresh(request: PanelRequest): Promise<void> {
   try {
     show(await ask(request));

@@ -84,7 +84,29 @@ test("asks before it replaces a vault, and a failed import changes nothing", asy
   await expect(panel.locator("#details")).toBeEmpty();
 });
 
-test("a vault made meanwhile in another window isn't replaced without a question", async () => {
-  const result = kavach.ask({ do: "import_vault", file: "{}", passphrase: PASSPHRASE, replace: false });
-  await expect(result).rejects.toThrow("There is already a vault");
+test("a double press doesn't answer the question it brings up", async () => {
+  const { backup } = await kavach.ask({ do: "export_vault" });
+  const file = { name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup!) };
+  await kavach.ask({ do: "save_detail", detail: { kind: "NAME", values: ["Newer Than Backup"] } });
+  const panel = await kavach.openPanel();
+  const form = await fillRestore(panel, file, PASSPHRASE);
+  await form.getByRole("button", { name: "Restore" }).dblclick();
+  await expect(form.getByRole("button", { name: "Really replace your vault?" })).toBeEnabled();
+
+  await fillRestore(panel, file, PASSPHRASE); // typing takes the question back
+  await form.getByLabel("The backup's passphrase").focus();
+  await panel.keyboard.press("Enter");
+  await panel.keyboard.press("Enter");
+  await panel.keyboard.down("Enter");
+  await panel.waitForTimeout(1200);
+  await panel.keyboard.down("Enter"); // held down, so it repeats
+  await panel.keyboard.up("Enter");
+  await panel.waitForTimeout(1000);
+  await expect(panel.locator("#details")).toContainText("Newer Than Backup");
+
+  await kavach.ask({ do: "lock" });
+  await panel.getByText("Forgot your passphrase?").click();
+  await panel.locator("#delete-vault").dblclick();
+  await expect(panel.locator("#delete-vault")).toBeEnabled();
+  expect((await kavach.ask({ do: "status" })).vault).toBe("locked");
 });

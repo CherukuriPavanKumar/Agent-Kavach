@@ -2,7 +2,7 @@
 import { MAX_BACKUP_SIZE } from "../../shared/config.ts";
 import type { PanelRequest } from "../panel-messages.ts";
 import type { VaultState } from "../worker/vault.ts";
-import { ask, onSubmit } from "./ask.ts";
+import { ask, onSubmit, timeToRead } from "./ask.ts";
 
 const REPLACE = "Really replace your vault?";
 
@@ -25,7 +25,7 @@ saveButton.addEventListener("click", async () => {
   try {
     const { backup } = await ask({ do: "export_vault" });
     download(backup!, `kavach-backup-${today()}.json`);
-    done.textContent = "Saved. Keep the file and your passphrase safe, but not in the same place.";
+    done.textContent = "Check that the file is in your downloads. Keep it and your passphrase safe, but not in the same place.";
   } catch (error) {
     done.textContent = (error as Error).message;
   }
@@ -36,7 +36,7 @@ export function onRestore(send: (request: PanelRequest) => Promise<void>): void 
     const replace = restoreButton.textContent === REPLACE;
     if (hasVault && !replace) {
       restoreButton.textContent = REPLACE;
-      return;
+      return timeToRead(); // the button is off until this ends
     }
     restoreButton.textContent = "Restore";
     const file = fields.get("file") as File;

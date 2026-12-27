@@ -32,6 +32,8 @@ Kavach skips the prompt for submitting a form only when all of these are true:
 - it just filled that form from the vault
 - the form has exactly one password field
 - the form submits to a site that secret is tied to
+- every other field in it was filled from the same login
+- nothing on the button, in the form, or in the title and headings above it says that it does more than log in, such as "Delete your account"
 
 Sign-up, change-password and any other form follow the normal rules.
 
