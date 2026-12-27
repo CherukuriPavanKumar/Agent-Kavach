@@ -134,3 +134,21 @@ test("details show the labels the agent will see", async () => {
   await expect(list.locator("li").first()).toContainText("new@mail.example");
   await expect(list.locator("li").first()).toContainText("[MY_EMAIL]");
 });
+
+test("two open panels don't undo each other's changes", async () => {
+  const first = await kavach.openPanel(); // each Chrome window has its own side panel
+  await createVault(first);
+  const second = await kavach.openPanel();
+  const save = async (panel: Page, kind: string, value: string) => {
+    const form = panel.getByRole("form", { name: "Detail" });
+    await form.getByLabel("Kind").selectOption(kind);
+    await form.getByLabel("Values").fill(value);
+    await form.getByRole("button", { name: "Save" }).click();
+  };
+  await save(first, "EMAIL", "one@mail.example");
+  await expect(second.locator("#details")).toContainText("one@mail.example");
+  await save(second, "PHONE", "+91 98765 43210");
+  for (const panel of [first, second]) {
+    await expect(panel.locator("#details li")).toContainText(["one@mail.example", "+91 98765 43210"]);
+  }
+});

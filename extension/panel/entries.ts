@@ -1,6 +1,6 @@
 // The unlocked screen: the lists of logins and details, and the forms to add or change them.
-import type { Entries, PanelRequest } from "../panel-messages.ts";
-import type { Detail, DetailKind, LoginInfo } from "../worker/vault.ts";
+import type { Entries } from "../panel-messages.ts";
+import type { Detail, DetailInput, DetailKind, LoginInfo } from "../worker/vault.ts";
 import { ask, onSubmit } from "./ask.ts";
 
 const loginList = document.querySelector<HTMLElement>("#logins")!;
@@ -10,9 +10,8 @@ const detailList = document.querySelector<HTMLElement>("#details")!;
 const detailForm = document.querySelector<HTMLFormElement>("#detail")!;
 const detailTitle = detailForm.querySelector("h3")!;
 
-let details: Detail[] = []; // as last listed, because they are saved as a whole list
 let editedLogin: string | undefined; // the ID, while the form is changing a saved login
-let editedDetail = ""; // the label, while the form is changing a saved detail
+let editedDetail: string | undefined; // the label, while the form is changing a saved detail
 
 export async function loadEntries(): Promise<void> {
   showEntries((await ask({ do: "entries" })).entries!);
@@ -26,14 +25,8 @@ export function clearEntries(): void {
 }
 
 function showEntries(entries: Entries): void {
-  details = entries.details;
   loginList.replaceChildren(...entries.logins.map(loginRow));
   detailList.replaceChildren(...entries.details.map(detailRow));
-}
-
-/** Asks the worker to change something, then shows the new lists. */
-async function change(request: PanelRequest): Promise<void> {
-  showEntries((await ask(request)).entries!);
 }
 
 // ---- Logins ----
@@ -51,7 +44,7 @@ function loginRow(login: LoginInfo): HTMLElement {
     field(loginForm, "name").focus();
   };
   const remove = async () => {
-    await change({ do: "delete_login", id: login.id });
+    await ask({ do: "delete_login", id: login.id });
     if (editedLogin === login.id) loginForm.reset();
   };
   return row(login.name, [...login.sites, "Password: ••••••••"], edit, remove);
@@ -65,7 +58,7 @@ onSubmit(loginForm, async (fields) => {
     username: text(fields, "username"),
     password: text(fields, "password"),
   };
-  await change({ do: "save_login", login });
+  await ask({ do: "save_login", login });
   loginForm.reset();
 });
 
@@ -88,7 +81,7 @@ function detailRow(detail: Detail): HTMLElement {
     field(detailForm, "values").focus();
   };
   const remove = async () => {
-    await change({ do: "save_details", details: details.filter(({ label }) => label !== detail.label) });
+    await ask({ do: "delete_detail", label: detail.label });
     if (editedDetail === detail.label) detailForm.reset();
   };
   return row(`[${detail.label}]`, detail.values, edit, remove);
@@ -96,16 +89,13 @@ function detailRow(detail: Detail): HTMLElement {
 
 onSubmit(detailForm, async (fields) => {
   const kind = field(detailForm, "kind").value as DetailKind; // FormData leaves out a disabled field
-  const detail: Detail = { label: editedDetail, kind, values: lines(fields, "values") };
-  const list = editedDetail
-    ? details.map((saved) => (saved.label === editedDetail ? detail : saved))
-    : [...details, detail];
-  await change({ do: "save_details", details: list });
+  const detail: DetailInput = { label: editedDetail, kind, values: lines(fields, "values") };
+  await ask({ do: "save_detail", detail });
   detailForm.reset();
 });
 
 detailForm.addEventListener("reset", () => {
-  editedDetail = "";
+  editedDetail = undefined;
   detailTitle.textContent = "Add a detail";
   field(detailForm, "kind").disabled = false;
 });

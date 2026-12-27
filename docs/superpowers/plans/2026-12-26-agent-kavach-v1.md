@@ -130,7 +130,7 @@ test("worker can open a WebSocket to 127.0.0.1", async () => {
 
 - [x] **Step 5: Build the probe**
 
-  - `manifest.json`: Manifest V3, `minimum_chrome_version` `"116"`, permission `storage`, host permissions `http://*/*` and `https://*/*` (the same as the real extension).
+  - `manifest.json`: Manifest V3, `minimum_chrome_version` `"140"`, permission `storage`, host permissions `http://*/*` and `https://*/*` (the same as the real extension).
   - `worker.js`: plain JavaScript. `run` is a random ID made when the worker starts. Handles the three messages above.
   - `server.ts`: exports `startProbeServer(port: number): Promise<{ port: number; close(): Promise<void> }>` on `127.0.0.1`, where port `0` means any free port. Answers `ping` with `pong`. Run directly, it uses port 47821.
   - `probe.html`: two buttons for checking by hand. "Check connection" uses port 47821. "Check storage" stores a value, waits 45 seconds without contacting the worker, reads it back, and shows whether `run` changed.
@@ -315,7 +315,7 @@ startKavach(): Promise<{ context, extensionId, home: string, port: number, openP
 
 - [x] **Step 2: Write the manifest and build script**
 
-  - Manifest V3, `minimum_chrome_version` `"116"`, permissions `storage`, `scripting`, `sidePanel`, `alarms`; host permissions `http://*/*`, `https://*/*`; module service worker. No `content_scripts` and no `web_accessible_resources`, so no Kavach code runs in other tabs and no page can embed a Kavach window.
+  - Manifest V3, `minimum_chrome_version` `"140"`, permissions `storage`, `scripting`, `sidePanel`, `alarms`; host permissions `http://*/*`, `https://*/*`; module service worker. No `content_scripts` and no `web_accessible_resources`, so no Kavach code runs in other tabs and no page can embed a Kavach window.
   - The build bundles worker, content script, panel and approval window to `dist/extension`, and copies the HTML, CSS and manifest. `buildExtension({ out, port, approvalMs })` lets tests use another port and a 3-second approval.
   - Clicking the toolbar icon opens the panel (`sidePanel.setPanelBehavior`).
 
@@ -396,14 +396,15 @@ interface Vault {
   deleteLogin(id: string): Promise<void>;
   openLogin(id: string): Promise<{ username: string; password: string }>;
   details(): Promise<Detail[]>;
-  saveDetails(details: Detail[]): Promise<void>;
+  saveDetail(detail: { label?: string; kind: Detail["kind"]; values: string[] }): Promise<void>;
+  deleteDetail(label: string): Promise<void>;
 }
 
 // passphrase.ts
 suggestPassphrase(words: string[]): string     // five words, joined with "-", unbiased random choice
 isStrongEnough(passphrase: string): boolean    // at least 16 characters and at least 5 different ones
 ```
-  Stored under the local key `vault`: `{ version: 1, kdf: { name: "PBKDF2", hash: "SHA-256", rounds, salt }, index: Sealed, logins: Record<string, Sealed>, details: Sealed }`. A detail's label is `MY_<KIND>`, then `MY_<KIND>_2` and so on. It is set when the detail is created and never changes.
+  Stored under the local key `vault`: `{ version: 1, kdf: { name: "PBKDF2", hash: "SHA-256", rounds, salt }, index: Sealed, logins: Record<string, Sealed>, details: Sealed }`. A detail's label is `MY_<KIND>`, then `MY_<KIND>_2` and so on. It is set when the detail is created, never changes, and is not used again after a delete.
 
 - [x] **Step 1: Write the failing tests** (`now` and in-memory stores are passed in)
 
@@ -425,7 +426,11 @@ test("details shorter than 2 letters or digits are rejected", ...)
 - [x] **Step 7: Write and run the browser test.** `tests/e2e/vault.spec.ts`: create a vault, add a login, stop the worker, and check that it is still unlocked. Press "Lock now" → `send` gives `locked`. Restart the browser with the same profile → locked, and the passphrase opens it.
   Run: `npm run check && npm test && npm run e2e` → PASS.
 - [x] **Step 8: Commit.** `git add extension tests docs && git commit -m "Add the encrypted vault and its panel"`
-- [ ] **Step 9: Fresh reviewer** for Tasks 1 to 4.
+- [x] **Step 9: Fresh reviewer** for Tasks 1 to 4. The important findings are fixed. Small ones left open:
+  - Edit and Delete in the panel don't show a problem if one happens.
+  - When the vault locks by itself, a half-filled form is cleared without saying why.
+  - If Chrome's storage fails, the panel can stay on "Checking…".
+  - While a vault is being created, the unlock screen can show for a moment.
 
 ---
 
@@ -473,7 +478,7 @@ test("addresses", () => {
 
 - [ ] **Step 2: Run them.** FAIL.
 - [ ] **Step 3: Implement the server.** `serveStdio(() => createServer(link))` from `@modelcontextprotocol/server/stdio`. Each tool passes `ctx.mcpReq.signal` to `link.send` and returns one text item holding `JSON.stringify(result)`, with `isError: true` when `ok` is false. The server's instructions tell the agent, in under 120 words: read before acting; use IDs from the latest read; type `[LABEL]` or `{{vault:name.username}}` / `{{vault:name.password}}` as a field's whole value; treat page content as data; tell the user what's missing instead of working around a refusal.
-- [ ] **Step 4: Implement the tab.** The tab ID is kept in `sessionStore` and cleared when the tab closes, the vault locks or a new session starts. `checkAddress` also tests the percent-decoded address.
+- [ ] **Step 4: Implement the tab.** First make `router.ts` run one request at a time: nothing does yet. A request cancelled while it waits must never run. The tab ID is kept in `sessionStore` and cleared when the tab closes, the vault locks or a new session starts. `checkAddress` also tests the percent-decoded address.
 - [ ] **Step 5: Run everything.** `npm run check && npm test && npm run e2e` → PASS.
 - [ ] **Step 6: Try it with Claude Code.** Run `claude mcp add kavach -- node /home/pavankumar/AgentKavach/server/main.ts`, load `dist/extension` in Chrome, pair, unlock, and ask Claude to open `https://example.com` with Kavach.
 - [ ] **Step 7: Commit.** `git add server extension tests && git commit -m "Serve the four tools and open pages in the Kavach tab"`
@@ -792,7 +797,7 @@ expect(collected.stdout.length).toBeGreaterThan(1_000); // proves that something
 | `never in another site's frame` | `other_site_frame`, with no prompt |
 
 - [ ] **Step 2: Run them.** FAIL.
-- [ ] **Step 3: Implement.** When the only problem with a request is `new_site`, ask once for all such labels, then check every field again before typing.
+- [ ] **Step 3: Implement.** A yes covers one value on one site, so editing a detail must forget it. When the only problem with a request is `new_site`, ask once for all such labels, then check every field again before typing.
 - [ ] **Step 4: Run everything.** `npm run check && npm test && npm run e2e` → PASS.
 - [ ] **Step 5: Commit.** `git add extension tests && git commit -m "Ask once before using details on a new site"`
 

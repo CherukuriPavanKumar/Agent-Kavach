@@ -59,6 +59,11 @@ onSubmit(unlockForm, async (fields) => {
   show(await ask({ do: "unlock", passphrase: String(fields.get("passphrase")) }));
 });
 
+// Chrome says when the saved vault changes, here or in another window's panel. This is what redraws the lists.
+chrome.storage.local.onChanged.addListener((changes) => {
+  if ("vault" in changes && screen === "unlocked") void loadEntries();
+});
+
 document.querySelector("#suggest")!.addEventListener("click", () => {
   suggestion.textContent = suggestPassphrase(words);
 });

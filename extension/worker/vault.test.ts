@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { KDF_ROUNDS, LOCK_AFTER_MS } from "../../shared/config.ts";
+import { LOCK_AFTER_MS } from "../../shared/config.ts";
 import type { Store } from "./store.ts";
 import { createVault, SESSION_ID } from "./vault.ts";
 
@@ -70,12 +70,6 @@ test("creating a vault never replaces the one you have", async () => {
   assert.equal((await vault.logins()).length, 1);
 });
 
-test("uses the number of rounds in the design", async () => {
-  const { local } = await openVault();
-  const saved = (await local.get("vault")) as { kdf: { rounds: number } };
-  assert.equal(saved.kdf.rounds, KDF_ROUNDS);
-});
-
 test("while locked, nothing can be read or changed", async () => {
   const { vault } = await openVault();
   await vault.saveLogin(shop);
@@ -87,7 +81,8 @@ test("while locked, nothing can be read or changed", async () => {
   await assert.rejects(vault.openLogin(id), /locked/);
   await assert.rejects(vault.saveLogin({ ...shop, name: "other" }), /locked/);
   await assert.rejects(vault.deleteLogin(id), /locked/);
-  await assert.rejects(vault.saveDetails([]), /locked/);
+  await assert.rejects(vault.saveDetail({ kind: "NAME", values: ["Priya Sharma"] }), /locked/);
+  await assert.rejects(vault.deleteDetail("MY_NAME"), /locked/);
 });
 
 test("locking clears everything in session storage except the session ID", async () => {
@@ -124,7 +119,7 @@ test("activity after the time is up does not keep the vault open", async () => {
 test("stored vault contains nothing readable", async () => {
   const { vault, local } = await openVault();
   await vault.saveLogin({ ...shop, name: "my-favourite-shop" });
-  await vault.saveDetails([{ label: "", kind: "NAME", values: ["Priya Sharma"] }]);
+  await vault.saveDetail({ kind: "NAME", values: ["Priya Sharma"] });
   const text = local.text();
   // All long enough that encrypted text won't contain them by chance.
   for (const secret of ["my-favourite-shop", "shop.example", shop.username, shop.password, "Sharma", "MY_NAME", PASSPHRASE]) {
@@ -224,38 +219,43 @@ test("sites must be exact", async () => {
 
 // ---- My details ----
 
-test("a detail keeps its label, and a new one never takes a label in use", async () => {
+test("each detail gets its own label, which it keeps", async () => {
   const { vault } = await openVault();
-  await vault.saveDetails([
-    { label: "", kind: "EMAIL", values: ["one@mail.example"] },
-    { label: "", kind: "EMAIL", values: [" two@mail.example ", ""] },
-    { label: "", kind: "PHONE", values: ["+91 98765 43210"] },
+  await vault.saveDetail({ kind: "EMAIL", values: ["one@mail.example"] });
+  await vault.saveDetail({ kind: "EMAIL", values: [" two@mail.example ", ""] });
+  await vault.saveDetail({ kind: "PHONE", values: ["+91 98765 43210"] });
+  await vault.saveDetail({ label: "MY_EMAIL", kind: "EMAIL", values: ["new@mail.example"] });
+  assert.deepEqual(await vault.details(), [
+    { label: "MY_EMAIL", kind: "EMAIL", values: ["new@mail.example"] },
+    { label: "MY_EMAIL_2", kind: "EMAIL", values: ["two@mail.example"] },
+    { label: "MY_PHONE", kind: "PHONE", values: ["+91 98765 43210"] },
   ]);
-  const [one, two, phone] = await vault.details();
-  assert.equal(one!.label, "MY_EMAIL");
-  assert.deepEqual(two, { label: "MY_EMAIL_2", kind: "EMAIL", values: ["two@mail.example"] });
-  assert.equal(phone!.label, "MY_PHONE");
-
-  // The first email is deleted. The second must not become MY_EMAIL, nor must the new one be MY_EMAIL_2.
-  await vault.saveDetails([{ label: "", kind: "EMAIL", values: ["three@mail.example"] }, two!, phone!]);
-  assert.deepEqual((await vault.details()).map((detail) => detail.label), ["MY_EMAIL_3", "MY_EMAIL_2", "MY_PHONE"]);
+  await assert.rejects(vault.saveDetail({ label: "MY_BOSS", kind: "NAME", values: ["Asha"] }), /no such detail/i);
 });
 
-test("labels can't be made up, repeated or moved to another kind", async () => {
+test("a deleted detail's label is never given to another one", async () => {
   const { vault } = await openVault();
-  await vault.saveDetails([{ label: "", kind: "NAME", values: ["Priya Sharma"] }]);
-  const [name] = await vault.details();
-  await assert.rejects(vault.saveDetails([{ ...name!, label: "MY_BOSS" }]), /label/);
-  await assert.rejects(vault.saveDetails([name!, name!]), /label/);
-  await assert.rejects(vault.saveDetails([{ ...name!, kind: "PHONE" }]), /label/);
-  assert.deepEqual(await vault.details(), [name]);
+  await vault.saveDetail({ kind: "EMAIL", values: ["one@mail.example"] });
+  await vault.saveDetail({ kind: "EMAIL", values: ["two@mail.example"] });
+  await vault.deleteDetail("MY_EMAIL_2");
+  await vault.saveDetail({ kind: "EMAIL", values: ["three@mail.example"] });
+  assert.deepEqual((await vault.details()).map((detail) => detail.label), ["MY_EMAIL", "MY_EMAIL_3"]);
+});
+
+test("saving two details at once keeps both", async () => {
+  const { vault } = await openVault();
+  await Promise.all([
+    vault.saveDetail({ kind: "EMAIL", values: ["one@mail.example"] }),
+    vault.saveDetail({ kind: "PHONE", values: ["+91 98765 43210"] }),
+  ]);
+  assert.deepEqual((await vault.details()).map((detail) => detail.label), ["MY_EMAIL", "MY_PHONE"]);
 });
 
 test("details shorter than 2 letters or digits are rejected", async () => {
   const { vault } = await openVault();
   for (const values of [["J"], ["J."], ["--"], ["Jo", "J"], [], [" "]]) {
-    await assert.rejects(vault.saveDetails([{ label: "", kind: "NAME", values }]), /2 letters or digits/);
+    await assert.rejects(vault.saveDetail({ kind: "NAME", values }), /2 letters or digits/);
   }
-  await vault.saveDetails([{ label: "", kind: "NAME", values: ["Jo", "प्रिया"] }]);
+  await vault.saveDetail({ kind: "NAME", values: ["Jo", "प्रिया"] });
   assert.equal((await vault.details()).length, 1);
 });

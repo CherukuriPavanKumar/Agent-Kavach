@@ -19,7 +19,7 @@ export async function buildExtension({ out, port = PORT, approvalMs = APPROVAL_M
     outdir: out,
     bundle: true,
     format: "esm",
-    target: "chrome116",
+    target: "chrome140", // the manifest's minimum: older ones can't close storage.local to content scripts
     define: { KAVACH_PORT: String(port), KAVACH_APPROVAL_MS: String(approvalMs) },
     logLevel: "warning",
   });

@@ -1,6 +1,6 @@
 // What the side panel can ask the worker, and what it gets back.
 import type { LinkStatus } from "./worker/link.ts";
-import type { Detail, LoginInfo, LoginInput, VaultState } from "./worker/vault.ts";
+import type { Detail, DetailInput, LoginInfo, LoginInput, VaultState } from "./worker/vault.ts";
 
 export type PanelRequest =
   | { do: "opened" } // connect now if possible, then answer as for "status"
@@ -13,7 +13,8 @@ export type PanelRequest =
   | { do: "username"; id: string } // of one login, to edit it
   | { do: "save_login"; login: LoginInput }
   | { do: "delete_login"; id: string }
-  | { do: "save_details"; details: Detail[] };
+  | { do: "save_detail"; detail: DetailInput }
+  | { do: "delete_detail"; label: string };
 
 /** What the vault holds, without usernames or passwords. */
 export type Entries = { logins: LoginInfo[]; details: Detail[] };

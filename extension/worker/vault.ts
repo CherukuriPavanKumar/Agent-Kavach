@@ -10,16 +10,19 @@ export type VaultState = "none" | "locked" | "unlocked";
 export type LoginInfo = { id: string; name: string; sites: string[] };
 export type LoginInput = { id?: string; name: string; sites: string[]; username: string; password: string };
 export type Detail = { label: string; kind: DetailKind; values: string[] };
+export type DetailInput = { label?: string; kind: DetailKind; values: string[] };
 export type DetailKind = "NAME" | "EMAIL" | "PHONE" | "ADDRESS" | "OTHER";
 export type Vault = ReturnType<typeof createVault>;
 
 type LoginSecrets = { username: string; password: string };
+/** "last" is the highest number each kind has had, so a deleted detail's label is never used again. */
+type DetailBook = { list: Detail[]; last: Partial<Record<DetailKind, number>> };
 type VaultFile = {
   version: 1;
   kdf: { name: "PBKDF2"; hash: "SHA-256"; rounds: number; salt: string };
   index: Sealed; // LoginInfo[]
   logins: Record<string, Sealed>; // LoginSecrets, by login ID
-  details: Sealed; // Detail[]
+  details: Sealed; // DetailBook
 };
 
 const VAULT = "vault"; // in local storage
@@ -66,7 +69,7 @@ export function createVault({ local, session, now }: { local: Store; session: St
         kdf: { name: "PBKDF2", hash: "SHA-256", rounds: KDF_ROUNDS, salt: toBase64Url(salt) },
         index: await seal(key, "index", []),
         logins: {},
-        details: await seal(key, "details", []),
+        details: await seal(key, "details", { list: [], last: {} } satisfies DetailBook),
       };
       await local.set(VAULT, file);
       await keepKey(key);
@@ -160,15 +163,38 @@ export function createVault({ local, session, now }: { local: Store; session: St
 
   async function details(): Promise<Detail[]> {
     const { file, key } = await unlocked();
-    return (await open(key, "details", file.details)) as Detail[];
+    return ((await open(key, "details", file.details)) as DetailBook).list;
   }
 
-  /** Replaces the whole list. A new detail has an empty label, and gets its real one here. */
-  function saveDetails(list: Detail[]): Promise<void> {
+  /** Adds a detail, or changes the values of the one with this label. A label itself never changes. */
+  function saveDetail(input: DetailInput): Promise<void> {
+    return changeDetails(({ list, last }) => {
+      const values = checkValues(input.values);
+      if (input.label) {
+        const saved = list.find((detail) => detail.label === input.label);
+        if (!saved) throw new Error("There is no such detail.");
+        saved.values = values;
+        return;
+      }
+      const number = (last[input.kind] ?? 0) + 1;
+      last[input.kind] = number;
+      const label = number === 1 ? `MY_${input.kind}` : `MY_${input.kind}_${number}`;
+      list.push({ label, kind: input.kind, values });
+    });
+  }
+
+  function deleteDetail(label: string): Promise<void> {
+    return changeDetails((book) => {
+      book.list = book.list.filter((detail) => detail.label !== label);
+    });
+  }
+
+  function changeDetails(change: (book: DetailBook) => void): Promise<void> {
     return inTurn(async () => {
       const { file, key } = await unlocked();
-      const checked = list.map((detail) => ({ ...detail, values: checkValues(detail.values) }));
-      file.details = await seal(key, "details", addLabels(checked, await details()));
+      const book = (await open(key, "details", file.details)) as DetailBook;
+      change(book);
+      file.details = await seal(key, "details", book);
       await local.set(VAULT, file);
     });
   }
@@ -176,7 +202,7 @@ export function createVault({ local, session, now }: { local: Store; session: St
   return {
     state, create, unlock, lock, touch,
     logins, openLogin, saveLogin, deleteLogin,
-    details, saveDetails,
+    details, saveDetail, deleteDetail,
   };
 }
 
@@ -218,30 +244,4 @@ function checkValues(values: string[]): string[] {
     throw new Error("Each value needs at least 2 letters or digits.");
   }
   return trimmed;
-}
-
-/** Numbers the new details: MY_EMAIL, then MY_EMAIL_2. The ones already saved keep their labels. */
-function addLabels(list: Detail[], saved: Detail[]): Detail[] {
-  const seen = new Set<string>();
-  for (const { label, kind } of list) {
-    if (label === "") continue;
-    const known = saved.some((detail) => detail.label === label && detail.kind === kind);
-    if (!known || seen.has(label)) throw new Error("A saved detail can't change its label.");
-    seen.add(label);
-  }
-
-  const taken = [...saved];
-  return list.map((detail) => {
-    if (detail.label !== "") return detail;
-    const numbers = taken.filter(({ kind }) => kind === detail.kind).map(({ label }) => labelNumber(label));
-    const next = Math.max(0, ...numbers) + 1;
-    const labelled = { ...detail, label: next === 1 ? `MY_${detail.kind}` : `MY_${detail.kind}_${next}` };
-    taken.push(labelled);
-    return labelled;
-  });
-}
-
-/** 1 for MY_EMAIL, 2 for MY_EMAIL_2. */
-function labelNumber(label: string): number {
-  return Number(label.match(/\d+$/)?.[0] ?? 1);
 }
