@@ -818,14 +818,14 @@ expect(collected.stdout.length).toBeGreaterThan(1_000); // proves that something
 **Cut first if version 1 takes too long.** Without it, Kavach keeps refusing with `new_site`, which is safe.
 
 **Files:**
-- Modify: `extension/worker/router.ts`, `extension/approval/approval.ts`, `extension/panel/panel.ts`
+- Modify: `extension/worker/fill.ts`, `extension/worker/approvals.ts`, `extension/approval/question.ts`
 - Test: `tests/e2e/details.spec.ts`
 
 **Interfaces:**
 - Consumes: `askUser` with a `details` question, `checkLabelFill`.
-- Produces: approved pairs in `sessionStore` under `approvedDetails: { label: string; site: string }[]`.
+- Produces: approved pairs in `sessionStore` under `approvedDetails: { label: string; value: string; site: string }[]`. The value is part of it, so an edited detail asks again.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 | Test | Must hold |
 |---|---|
@@ -834,10 +834,10 @@ expect(collected.stdout.length).toBeGreaterThan(1_000); // proves that something
 | `no fills nothing` | `declined`; every field stays empty |
 | `never in another site's frame` | `other_site_frame`, with no prompt |
 
-- [ ] **Step 2: Run them.** FAIL.
-- [ ] **Step 3: Implement.** A yes covers one value on one site, so editing a detail must forget it. When the only problem with a request is `new_site`, ask once for all such labels, then check every field again before typing.
-- [ ] **Step 4: Run everything.** `npm run check && npm test && npm run e2e` → PASS.
-- [ ] **Step 5: Commit.** `git add extension tests && git commit -m "Ask once before using details on a new site"`
+- [x] **Step 2: Run them.** FAIL.
+- [x] **Step 3: Implement.** A yes covers one value on one site, so editing a detail must forget it. When the only problem with a request is `new_site`, ask once for all such labels, then check every field again before typing.
+- [x] **Step 4: Run everything.** `npm run check && npm test && npm run e2e` → PASS.
+- [x] **Step 5: Commit.** `git add extension tests && git commit -m "Ask once before using details on a new site"`
 
 ---
 

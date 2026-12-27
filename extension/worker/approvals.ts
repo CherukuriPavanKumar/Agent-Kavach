@@ -2,7 +2,9 @@
 // Questions are only in memory. If Chrome stops the worker, the question is gone and nothing happens.
 import type { AskReason } from "./click-rules.ts";
 
-export type Question = { kind: "click"; site: string; label: string; why: AskReason };
+export type Question =
+  | { kind: "click"; site: string; label: string; why: AskReason }
+  | { kind: "details"; site: string; values: { label: string; value: string }[] };
 export type OpenQuestion = { id: string; question: Question };
 export type Answer = "yes" | "no" | "no_answer" | "cancelled";
 

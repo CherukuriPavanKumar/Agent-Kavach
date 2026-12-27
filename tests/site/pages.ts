@@ -146,6 +146,7 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
   "/contact": `<title>Contact</title><p>Write to help@shop.example</p>
     <label>Your email <input type="email" id="email"></label><label>Your name <input id="name"></label>
     <label>Your phone <input type="tel" id="phone"></label>`,
+  "/contact-framed": ({ otherSite }) => `<title>Framed</title><iframe src="${otherSite}/contact" width="400" height="200"></iframe>`,
 
   // About 200,000 characters, with a button after every paragraph.
   "/long": `<title>Long</title>${Array.from({ length: 200 }, (_, i) => `<p>${i}: ${words.repeat(22)}</p><button>Button ${i}</button>`).join("")}`,

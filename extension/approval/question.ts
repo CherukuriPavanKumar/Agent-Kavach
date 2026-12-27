@@ -23,6 +23,14 @@ export function showQuestion(open: OpenQuestion | undefined): void {
 }
 
 function describe(question: Question): HTMLElement[] {
+  if (question.kind === "details") {
+    return [
+      element("h2", "Let the agent type these here?"),
+      ...question.values.map(({ label, value }) => element("p", `[${label}]: ${value}`)),
+      element("p", `On ${question.site}`),
+      element("p", "This site hasn't had them from Kavach before. The agent sees only the names in brackets."),
+    ];
+  }
   // The label comes from the page, so it is shown as a quote and can't pass as Kavach's own words.
   return [
     element("h2", "Let the agent click this?"),
