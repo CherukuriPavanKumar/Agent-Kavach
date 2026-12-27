@@ -14,6 +14,13 @@ test("a short page is one part", () => {
   assert.deepEqual(splitPage(page([])), [page([])]);
 });
 
+test("long tab addresses are shortened, in every part", () => {
+  const tabs = [{ id: 1, address: `https://shop.example/${"a".repeat(5000)}`, current: true }];
+  const parts = splitPage(page([{ type: "text", text: "word ".repeat(20_000) }], { tabs }));
+  assert.ok(parts.length > 1);
+  for (const part of parts) assert.ok(part.tabs![0]!.address.length < 1100);
+});
+
 test("a long page keeps every item, in order, in parts that fit", () => {
   const items: PageItem[] = Array.from({ length: 3000 }, (_, id) => ({ type: "button", id, label: `Button ${id} "quoted"` }));
   const parts = splitPage(page(items));

@@ -4,6 +4,7 @@ import { answerQuestion, dropQuestion, openQuestion } from "./approvals.ts";
 import { exportVault, importVault } from "./backup.ts";
 import type { startLink } from "./link.ts";
 import type { ActivityRecord } from "./record.ts";
+import { heldTabs, releaseTab } from "./tabs.ts";
 import type { Vault } from "./vault.ts";
 
 const importProblems = {
@@ -45,6 +46,9 @@ export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLi
       case "answer":
         answerQuestion(request.id, request.yes);
         return {};
+      case "release_tab":
+        await releaseTab(request.id, request.forAgent);
+        return {};
       case "entries":
         return { entries: { logins: await vault.logins(), details: await vault.details() } };
       case "record":
@@ -70,6 +74,7 @@ export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLi
     const result = await perform(request).catch((error: Error) => ({
       problem: error.message || "Something went wrong inside Kavach.",
     }));
-    return { status: link.status(), vault: await vault.state(), question: openQuestion(), ...result };
+    const held = (await heldTabs()).map(({ id, tab }) => ({ id, site: tab.url ? new URL(tab.url).origin : null }));
+    return { status: link.status(), vault: await vault.state(), question: openQuestion(), held, ...result };
   };
 }

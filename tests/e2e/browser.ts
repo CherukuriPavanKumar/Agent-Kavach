@@ -5,6 +5,9 @@ const installed = { chrome: { channel: "chrome" }, brave: { executablePath: "/us
   process.env.KAVACH_BROWSER ?? ""
 ];
 
+// Playwright turns this blocker off. With it on, pop-ups behave as they do for a person.
+const popupBlocker = "--disable-popup-blocking";
+
 /** Starts a browser that has only the given unpacked extension loaded. Without a profile, it is a fresh one. */
 export async function launchWithExtension(dir: string, profile = "") {
   const context = installed ? await launchInstalled(dir, profile) : await launchChromium(dir, profile);
@@ -22,6 +25,7 @@ export async function launchWithExtension(dir: string, profile = "") {
 function launchChromium(dir: string, profile: string): Promise<BrowserContext> {
   return chromium.launchPersistentContext(profile, {
     channel: "chromium",
+    ignoreDefaultArgs: [popupBlocker],
     args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
   });
 }
@@ -30,7 +34,7 @@ function launchChromium(dir: string, profile: string): Promise<BrowserContext> {
 async function launchInstalled(dir: string, profile: string): Promise<BrowserContext> {
   const context = await chromium.launchPersistentContext(profile, {
     ...installed,
-    ignoreDefaultArgs: ["--disable-extensions"],
+    ignoreDefaultArgs: ["--disable-extensions", popupBlocker],
     args: ["--enable-unsafe-extension-debugging"],
   });
   const devtools = await context.browser()!.newBrowserCDPSession();

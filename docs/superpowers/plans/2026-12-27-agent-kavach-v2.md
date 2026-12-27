@@ -15,7 +15,7 @@
 - **One stage per session,** on branch `v2`. One agent does the work. A fresh reviewer checks after Stages 3, 4 and 8.
 - **Every task:** write the tests, see them fail, build, then run `npm run check && npm test && npm run build && npm run e2e` and see it pass. Commit with this file's boxes ticked. Never push or merge.
 - **Commit messages** have no co-author or "generated with" line. A changed version 1 test is explained in the message.
-- The five version 1 tests listed in spec section 12 are the only ones that may change. No password check gets weaker.
+- The six version 1 tests listed in spec section 12 are the only ones that may change. No password check gets weaker.
 - If a feature conflicts with a promise in `docs/threat-model.md`, stop and ask the user.
 - Version 1's rules for code still hold: one job per file, no mocks of product behaviour, `.ts` imports, `import type`, no enums, namespaces or parameter properties. Rules that decide something are pure functions in their own file, with logic tests beside them.
 - Nothing from a page, and no address, label or value, goes into logs or refusal texts.
@@ -173,7 +173,7 @@ whileClicking<T>(work: () => Promise<T>): Promise<T>        // tabs opened meanw
 // panel-messages.ts: { do: "release_tab"; id: number; forAgent: boolean }, PanelAnswer.held?: { id: number; site: string }[]
 ```
 
-- [ ] **Step 1: Write the failing tests.** Start this file's browser without Playwright's `--disable-popup-blocking`, so that Chrome behaves as it does for a person.
+- [x] **Step 1: Write the failing tests.** Start this file's browser without Playwright's `--disable-popup-blocking`, so that Chrome behaves as it does for a person.
 
 | Test | Must hold |
 |---|---|
@@ -186,11 +186,19 @@ whileClicking<T>(work: () => Promise<T>): Promise<T>        // tabs opened meanw
 | `a new agent session and a lock forget all tabs` | As version 1, for every tab |
 | `a form for a new tab stays in this one` | As version 1 |
 
-- [ ] **Step 2: Run them.** FAIL.
-- [ ] **Step 3: Implement.** Use only the event's `sourceTabId`: in our check, `openerTabId` named the wrong tab for a window that opened late. Links lose version 1's `_self` change; forms keep it. Mask tab addresses in `prepare`.
-- [ ] **Step 4: Change the version 1 test** `a link for a new tab stays in the Kavach tab`: it now expects one more tab, showing "Orders". The commit says why.
-- [ ] **Step 5: Run everything,** then the tabs file again with `KAVACH_BROWSER=chrome`. PASS.
-- [ ] **Step 6: Commit.** `Follow tabs that a Kavach tab opens, and hold windows for the user`
+- [x] **Step 2: Run them.** FAIL.
+- [x] **Step 3: Implement.** Use only the event's `sourceTabId`: in our check, `openerTabId` named the wrong tab for a window that opened late. Links lose version 1's `_self` change; forms keep it. Mask tab addresses in `prepare`.
+- [x] **Step 4: Change the version 1 test** `a link for a new tab stays in the Kavach tab`: it now expects one more tab, showing "Orders". The commit says why.
+- [x] **Step 5: Run everything,** then the tabs file again with `KAVACH_BROWSER=chrome`. PASS.
+- [x] **Step 6: Commit.** `Follow tabs that a Kavach tab opens, and hold windows for the user`
+
+**Decided while building Stage 2**
+- **Enter** has its own file in the page's script too (`content/enter.ts`). The form is checked again after the page has heard the key, because the page can change it at that moment. In a large text box Enter sends no form, so Kavach asks.
+- **Danger signs** are found in `content/around.ts`. Words on other buttons and links nearby don't count, or every cart with a "Remove" link would ask. "Phone" counts only as "phone number", because shops sell phones.
+- **A small separate window is always held,** also when the agent's click opened it. Chrome allows that for a few seconds after your own click, and on sites where you allow pop-ups. A test showed that the agent could read such a window.
+- A click that opens a tab returns `newTab: { id, from }`, so the agent can go back even if the new tab shows no readable page.
+- A link that names its window always opens a new tab. Otherwise the page could open in a tab that isn't the current one.
+- All browser tests now run with Chrome's pop-up blocker on, as it is for a person.
 
 ---
 
@@ -646,5 +654,5 @@ type Row = { task: string; tool: "Kavach" | "Playwright MCP"; worked: boolean; l
 | Outline sends less, and the task still completes | 11, 15 |
 | The receipt matches the record | 14 |
 | Version 1 vault and backup open | 1, 13 |
-| Version 1 tests pass | every task; the five changes are in 2, 4, 10 and 11 |
+| Version 1 tests pass | every task; the changes are in 2, 4, 10 and 11, and a count of refusals in every task that adds one |
 | KavachBench runs with one command | 15 |

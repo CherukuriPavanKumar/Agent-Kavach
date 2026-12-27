@@ -209,6 +209,16 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
     <input aria-label="Chat" onkeydown="if (event.key === 'Enter') fetch('/clicked', { method: 'POST' })">
     <a href="/orders">Orders</a>`,
 
+  // Links, forms and scripts that open a new tab or window.
+  "/tabs": `<title>Tabs</title>
+    <a href="/orders?token=abc123" target="_blank">Orders in a new tab</a>
+    <a href="/orders" target="results">Orders by name</a>
+    <a href="/file.pdf" target="_blank">A document</a>
+    <form action="/orders" target="_blank" role="search"><input name="q" aria-label="Find"><button>Search</button></form>
+    <button type="button" onclick="window.open('/sign-in-window', '', 'width=400,height=400')">Sign in with Other</button>`,
+  "/sign-in-window": `<title>Window</title><p>Words in the window</p><a href="/orders" target="_blank">Help</a>
+    <button type="button" onclick="window.close()">Finish</button>`,
+
   // About 200,000 characters, with a button after every paragraph.
   "/long": `<title>Long</title>${Array.from({ length: 200 }, (_, i) => `<p>${i}: ${words.repeat(22)}</p><button>Button ${i}</button>`).join("")}`,
   "/one-long-text": `<title>One</title><p>${words.repeat(3000)}</p>

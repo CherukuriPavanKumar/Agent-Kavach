@@ -35,14 +35,14 @@ export function clickItem(localId: number, expected: ClickTarget, answer: (willC
   if (!now || !isSame(now, expected)) return answer(false);
   answer(true);
   const element = elementOf(localId)!;
-  inThisTab(element, () => {
+  inRightTab(element, () => {
     if (element instanceof HTMLElement) element.click();
     else element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true })); // in a drawing
   });
 }
 
-/** Runs the click so that a link or form for a new tab opens in this one. */
-export function inThisTab(element: Element, click: () => void): void {
+/** Runs the click so that a form for a new tab opens in this one, and a link for a named window in a new tab. */
+export function inRightTab(element: Element, click: () => void): void {
   const submitter = submitterOf(element);
   const opener = submitter ?? element.closest("a, area");
   const attribute = submitter ? "formtarget" : "target";
@@ -51,7 +51,8 @@ export function inThisTab(element: Element, click: () => void): void {
   const target = before ?? formTarget ?? document.querySelector("base[target]")?.getAttribute("target") ?? "";
   if (!opener || target === "" || /^_(self|top|parent)$/i.test(target) || hasFrame(target)) return click();
 
-  opener.setAttribute(attribute, "_self");
+  // A named window could be one that is open already, and then nobody could see where the page went.
+  opener.setAttribute(attribute, submitter ? "_self" : "_blank");
   click();
   if (before === null) opener.removeAttribute(attribute);
   else opener.setAttribute(attribute, before);

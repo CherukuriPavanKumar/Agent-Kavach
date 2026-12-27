@@ -7,7 +7,8 @@ import { lastFill } from "./fill.ts";
 import { isKavachLogin } from "./fill-rules.ts";
 import { findItem, type ItemRef } from "./items.ts";
 import type { Done } from "./record.ts";
-import { askContent, ifGone, kavachSite, kavachTab, lookAtPage, waitUntilSettled } from "./tab.ts";
+import { askContent, ifGone, kavachSite, lookAtPage, waitUntilSettled } from "./tab.ts";
+import { kavachTab, whileClicking } from "./tabs.ts";
 import type { Vault } from "./vault.ts";
 
 export async function click(id: number, vault: Vault, signal: AbortSignal): Promise<Done> {
@@ -55,18 +56,21 @@ export async function act(
   if (signal.aborted) return no("cancelled", approval);
   if ((await vault.state()) !== "unlocked") return no("locked", approval);
   // The page's script compares everything once more, right before it acts.
-  const done = await askContent<boolean>(item.documentId, { do: tool, localId: item.localId, expected: target })
-    .catch(ifGone(false));
+  const { result: done, newTab } = await whileClicking(async () => {
+    const message = { do: tool, localId: item.localId, expected: target };
+    const done = await askContent<boolean>(item.documentId, message).catch(ifGone(false));
+    if (done) await waitUntilSettled(item.documentId);
+    return done;
+  });
   if (!done) return no("stale_id", approval);
 
-  await waitUntilSettled(item.documentId);
   const stillLoading = (await kavachTab())?.status === "loading";
   // A page that doesn't answer now shows a message box, most likely because of this click.
   const changed = stillLoading || (await lookAtPage().catch(() => "stuck")) !== before;
   // The browser shows its reason in a small bubble, which isn't part of the page, so the agent can't read it.
   if (!changed && target.invalidForm) return no("invalid_form", approval);
   const approved = approval === "yes" || undefined;
-  return { result: { ok: true, tool, changed, approved }, site, approval };
+  return { result: { ok: true, tool, changed, approved, newTab }, site, approval };
 }
 
 /** Null if the page it was on has been left. */

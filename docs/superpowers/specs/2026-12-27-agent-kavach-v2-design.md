@@ -96,7 +96,7 @@ Version 1's rules decide first. If they don't ask, Kavach asks only for a button
 |---|---|---|---|
 | Paying | pay, payment, buy, purchase, order, donate, subscribe, transfer | pay, payment, transfer, card number, cvv, cvc | card number, card code |
 | Deleting | delete, remove, deactivate, erase, close account | the same, and "can't be undone", "permanently" | |
-| Security | change, update, new or reset, near password, email, phone or security | the same, and two-factor, 2FA, passkey, recovery | any password field, unless it is a login Kavach filled |
+| Security | change, update, new or reset, near password, email, phone number or security | the same, and two-factor, 2FA, passkey, recovery | any password field, unless it is a login Kavach filled |
 
 **A message** is a click whose words include send, post, publish, reply, share or invite, or a form with a large text box **[call]**. It needs the "Send messages" choice.
 
@@ -150,7 +150,7 @@ Every form and message sent without asking is written in the record, and later l
 
 **Tabs.** A tab becomes a Kavach tab if Chrome says a page in a Kavach tab opened it (`webNavigation`). A tab you open yourself never does.
 - After the agent's own click, the new tab is used at once. `switch_tab` goes back.
-- Any other new window, such as a sign-in pop-up you opened, is **yours**: the agent isn't told what is in it and can't use it until you press "Done" in the panel. "Keep it private" leaves it out for good. After "Done", the normal rules for its site apply.
+- Any small separate window, and any other tab, such as a sign-in pop-up you opened, is **yours**: the agent isn't told what is in it and can't use it until you press "Done" in the panel. "Keep it private" leaves it out for good. After "Done", the normal rules for its site apply.
 - `read_page` lists the open Kavach tabs only when there is more than one.
 - A form that would open a new tab still opens in the same one, as in version 1 **[call]**.
 
@@ -201,11 +201,12 @@ When a pass ends, the panel shows a short summary: the goal, marked as the agent
 
 - **Permission:** `webNavigation`. In our check it added no new warning.
 - **Vault:** a login may also hold a code key. A version 1 vault and backup open as they are. A version 2 backup with codes won't open in version 1.
-- **Tests:** five change, each explained in its commit. No password check gets weaker.
+- **Tests:** six change, each explained in its commit. No password check gets weaker.
 
 | Test | Why it changes |
 |---|---|
 | offers exactly four tools | There are more tools |
+| every refusal is a valid result with its fixed text | It counts the refusals, and there are new ones. Found while building Stage 2, so it wasn't in the list you approved. |
 | a link for a new tab stays in the Kavach tab | It now opens a second Kavach tab |
 | long pages come in parts; one very long text still fits | The first read is an outline. The parts themselves stay the same. |
 | the password is nowhere to be found | It needs one extra "yes" to open the other site after a login. Every check stays. |

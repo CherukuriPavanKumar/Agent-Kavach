@@ -7,7 +7,7 @@ import { createPanelAnswers } from "./panel-answers.ts";
 import { createRecord } from "./record.ts";
 import { createRouter } from "./router.ts";
 import { localStore, sessionStore } from "./store.ts";
-import { forgetTab } from "./tab.ts";
+import { forgetTabs, noteOpened } from "./tabs.ts";
 import { createVault } from "./vault.ts";
 
 const CONNECT_ALARM = "connect";
@@ -19,9 +19,9 @@ const router = createRouter(vault, record);
 const link = startLink(router.handleRequest, () => router.startSession(forgetSession));
 const answer = createPanelAnswers(vault, link, record);
 
-/** No tab, no item numbers and no labels. */
+/** No tabs, no item numbers and no labels. */
 async function forgetSession(): Promise<void> {
-  await forgetTab();
+  await forgetTabs();
   await forgetItems();
   await forgetLabels();
 }
@@ -33,6 +33,9 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 void createAlarm(CONNECT_ALARM, 0.5);
 void createAlarm(LOCK_ALARM, 1);
+
+// Chrome only says this when a page opened the tab, not when you open an empty one.
+chrome.webNavigation.onCreatedNavigationTarget.addListener(({ sourceTabId, tabId }) => void noteOpened(sourceTabId, tabId));
 
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 

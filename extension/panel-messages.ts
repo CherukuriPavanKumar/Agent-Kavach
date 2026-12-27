@@ -15,6 +15,7 @@ export type PanelRequest =
   | { do: "export_vault" }
   | { do: "import_vault"; file: string; passphrase: string; replace: boolean } // whether you agreed to lose the current one
   | { do: "answer"; id: string; yes: boolean } // to the open question
+  | { do: "release_tab"; id: number; forAgent: boolean } // you are done with a window: may the agent use it?
   | { do: "entries" } // list the logins and details
   | { do: "record" } // what the agent has asked for and got
   | { do: "username"; id: string } // of one login, to edit it
@@ -30,6 +31,7 @@ export type PanelAnswer = {
   status: LinkStatus;
   vault: VaultState;
   question?: OpenQuestion; // what Kavach is asking you now
+  held?: { id: number; site: string | null }[]; // windows that are yours until you release them
   code?: string;
   entries?: Entries;
   record?: RecordEntry[]; // oldest first

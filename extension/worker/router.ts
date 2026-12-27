@@ -9,7 +9,8 @@ import { createQueue } from "./in-turn.ts";
 import { prepare } from "./outgoing.ts";
 import { readPage } from "./read-page.ts";
 import type { ActivityRecord, Done, RecordEntry } from "./record.ts";
-import { kavachTab, NotAnswering, openInKavachTab } from "./tab.ts";
+import { NotAnswering, openInKavachTab } from "./tab.ts";
+import { kavachTab, useTab } from "./tabs.ts";
 import type { Vault } from "./vault.ts";
 
 export function createRouter(vault: Vault, record: ActivityRecord) {
@@ -69,6 +70,12 @@ async function run(request: ToolRequest, vault: Vault, signal: AbortSignal): Pro
     }
     case "click":
       return click(request.id, vault, signal);
+    case "switch_tab": {
+      const tab = await useTab(request.id);
+      if (!tab) return { result: refuse("no_such_tab"), site: null };
+      const address = tab.url ?? ""; // Chrome only tells it for web pages
+      return { result: { ok: true, tool: "switch_tab", address }, site: address ? new URL(address).origin : null };
+    }
     case "press_enter":
       return pressEnter(request.id, vault, signal);
     case "fill":

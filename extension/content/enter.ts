@@ -2,7 +2,7 @@
 // So the page hears it first, and then Kavach sends the form itself, as the browser would for a person.
 import type { ClickTarget, EnterAnswer } from "../content-messages.ts";
 import { dangersNear } from "./around.ts";
-import { inThisTab, wordsOn } from "./click.ts";
+import { inRightTab, wordsOn } from "./click.ts";
 import { describe, elementOf, isSame, labelOf } from "./describe.ts";
 import { isInSearch, isSearchField, NO_FORM, sendingFacts, type Submitter } from "./forms.ts";
 import { own } from "./own.ts";
@@ -58,7 +58,7 @@ function sendKey(element: Element, type: string): boolean {
 }
 
 function send({ form, button }: Sending): void {
-  if (button) return inThisTab(button, () => button.click());
+  if (button) return inRightTab(button, () => button.click());
   own(form, "requestSubmit").call(form);
 }
 

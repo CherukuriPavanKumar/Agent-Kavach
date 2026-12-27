@@ -18,6 +18,7 @@ export const refusalTexts = {
   // Pages and items
   bad_address: "Kavach only opens http and https addresses, with no labels or vault references in them.",
   no_page: "There is no readable page in the Kavach tab. Use open_page first.",
+  no_such_tab: "There is no such Kavach tab. Use read_page to see the open ones.",
   stale_id: "That item is no longer on the page as you saw it. Use read_page again.",
   wrong_kind: "That item can't be used that way.",
   not_answering: "The page isn't answering. It may be showing a message box. Ask the user to look at the Kavach tab.",

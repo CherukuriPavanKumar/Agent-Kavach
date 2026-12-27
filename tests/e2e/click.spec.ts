@@ -44,12 +44,12 @@ test("says when nothing happened, and doesn't try again", async () => {
   expect(shared.site.posts("/clicked")).toBe(1);
 });
 
-test("a link for a new tab stays in the Kavach tab", async () => {
+test("a link for a new tab opens a second Kavach tab", async () => {
   await open("/click");
   const before = shared.kavach.context.pages().length;
-  expect(await click("Orders in a new tab")).toEqual(clicked(true));
+  expect(await click("Orders in a new tab")).toEqual({ ...clicked(true), newTab: { id: 2, from: 1 } });
   expect((await read()).title).toBe("Orders");
-  expect(shared.kavach.context.pages().length).toBe(before);
+  expect(shared.kavach.context.pages().length).toBe(before + 1);
 });
 
 test("refuses what can't be clicked", async () => {

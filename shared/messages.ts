@@ -18,6 +18,7 @@ export const toolInputs = {
   read_page: z.strictObject({ part: z.int().positive().optional() }),
   click: z.strictObject({ id: itemId }),
   press_enter: z.strictObject({ id: itemId }),
+  switch_tab: z.strictObject({ id: z.int().positive() }),
   fill: z.strictObject({
     fields: z
       .array(z.strictObject({ id: itemId, value: z.union([z.string(), z.boolean()]) }))
@@ -32,6 +33,7 @@ export const toolRequestSchema = z.discriminatedUnion("tool", [
   toolInputs.click.extend({ tool: z.literal("click") }),
   toolInputs.fill.extend({ tool: z.literal("fill") }),
   toolInputs.press_enter.extend({ tool: z.literal("press_enter") }),
+  toolInputs.switch_tab.extend({ tool: z.literal("switch_tab") }),
 ]);
 export type ToolRequest = z.infer<typeof toolRequestSchema>;
 
@@ -79,6 +81,8 @@ export const pageSchema = z.strictObject({
   vault: z.array(z.string()), // names of logins allowed on this site
   part: z.int().positive(),
   parts: z.int().positive(),
+  // Only there if the agent has more than one tab.
+  tabs: z.array(z.strictObject({ id: z.int(), address: z.string(), current: z.boolean() })).optional(),
   items: z.array(pageItemSchema),
 });
 export type Page = z.infer<typeof pageSchema>;
@@ -88,10 +92,13 @@ export type Page = z.infer<typeof pageSchema>;
 // Only there if Kavach asked the user, who said yes. So the agent doesn't have to guess.
 const approved = z.literal(true).optional();
 
+// Only there if a click opened a tab. The agent is in it now, and can go back to the one it came from.
+const newTab = z.strictObject({ id: z.int(), from: z.int() }).optional();
+
 const successSchema = z.discriminatedUnion("tool", [
-  z.strictObject({ ok: z.literal(true), tool: z.literal("open_page"), address: z.string() }),
+  z.strictObject({ ok: z.literal(true), tool: z.enum(["open_page", "switch_tab"]), address: z.string() }),
   z.strictObject({ ok: z.literal(true), tool: z.literal("read_page"), page: pageSchema }),
-  z.strictObject({ ok: z.literal(true), tool: z.enum(["click", "press_enter"]), changed: z.boolean(), approved }),
+  z.strictObject({ ok: z.literal(true), tool: z.enum(["click", "press_enter"]), changed: z.boolean(), approved, newTab }),
   z.strictObject({ ok: z.literal(true), tool: z.literal("fill"), filled: z.int().positive(), approved }),
 ]);
 

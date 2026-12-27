@@ -58,7 +58,7 @@ Each change counts from the moment its feature is built. Until then, version 1's
 
 ### Promises that change
 
-- **Promise 4.** The agent can't see or touch tabs that Kavach didn't open, **or that a page in a Kavach tab didn't open**. A window that opened without the agent's own click, such as a sign-in pop-up, stays yours until you press "Done".
+- **Promise 4.** The agent can't see or touch tabs that Kavach didn't open, **or that a page in a Kavach tab didn't open**. A small separate window, such as a sign-in pop-up, and any tab that opened without the agent's own click, stay yours until you press "Done". A sign-in page that opens as an ordinary tab after the agent's own click doesn't.
 - **Promise 5 is weaker inside a pass.** This is the price of fewer questions, and the user accepted it on 2026-12-27.
   - Version 1 asks before every form it can't judge. Inside a pass, Kavach doesn't ask if the user turned on "Send forms without asking" for that pass.
   - The choice is separate, off at first, and covers only the sites approved with that pass.

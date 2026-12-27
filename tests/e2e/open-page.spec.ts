@@ -12,7 +12,7 @@ async function expectTabs(...addresses: string[]) {
 
 test("offers exactly these tools", async () => {
   const { tools } = await shared.agent.client.listTools();
-  expect(tools.map((tool) => tool.name)).toEqual(["open_page", "read_page", "click", "fill", "press_enter"]);
+  expect(tools.map((tool) => tool.name)).toEqual(["open_page", "read_page", "click", "fill", "press_enter", "switch_tab"]);
   const instructions = shared.agent.client.getInstructions()!;
   expect(instructions).toContain("{{vault:name.password}}");
   expect(instructions.split(/\s+/).length).toBeLessThan(120);

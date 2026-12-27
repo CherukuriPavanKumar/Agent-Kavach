@@ -49,6 +49,7 @@ export function maskTexts(texts: string[], site: string, { passwords, details, b
 
 /** Keeps an address's shape, but hides every value in it. */
 export function maskAddress(address: string, input: MaskInput): string {
+  if (address === "") return ""; // not a web page
   const url = new URL(address);
   const segments = url.pathname.split("/").map((segment) => segment.split(";")); // a;session=1 has a value too
   const query = url.search.slice(1).split("&").filter((part) => part !== "").map((part) => part.split("="));
@@ -87,6 +88,7 @@ export function maskPage(page: Page, input: MaskInput): Page {
     ...page,
     address: maskAddress(page.address, input),
     title: next(pageSite),
+    ...(page.tabs && { tabs: page.tabs.map((tab) => ({ ...tab, address: maskAddress(tab.address, input) })) }),
     items: page.items
       .map((item) => {
         const changed = replaceStrings(item, () => next(siteOf(item)));

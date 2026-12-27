@@ -1,24 +1,12 @@
-// The Kavach tab: the only tab the agent can use. Opens pages in it, and talks to the script inside them.
+// Opens pages in the tab the agent uses, and talks to the script inside them. See tabs.ts for which tab that is.
 import { SETTLE_MS } from "../../shared/config.ts";
 import type { ContentMessage, DocumentRead, Timed } from "../content-messages.ts";
-import { sessionStore } from "./store.ts";
+import { addOwnTab, kavachTab } from "./tabs.ts";
 
-const TAB = "kavachTab"; // in sessionStore, so locking the vault forgets it too
 const LOAD_WAIT_MS = 15_000;
 const PAGE_WAIT_MS = 10_000; // for a very long or very busy page
 const ANSWER_WAIT_MS = 5000;
 const FRAME_WAIT_MS = 3000; // a frame that doesn't answer mustn't hold up the page
-
-/** The Kavach tab, or null if there isn't one or it has been closed. */
-export async function kavachTab(): Promise<chrome.tabs.Tab | null> {
-  const id = (await sessionStore.get(TAB)) as number | undefined;
-  if (id === undefined) return null;
-  return chrome.tabs.get(id).catch(() => null); // it fails once the tab is closed
-}
-
-export function forgetTab(): Promise<void> {
-  return sessionStore.remove(TAB);
-}
 
 /** Opens the address in the Kavach tab, or in a new one. Waits until it has loaded, or 15 seconds. */
 export async function openInKavachTab(address: string): Promise<void> {
@@ -32,7 +20,7 @@ export async function openInKavachTab(address: string): Promise<void> {
   try {
     if (tabId === undefined) {
       tabId = (await chrome.tabs.create({ url: address })).id!;
-      await sessionStore.set(TAB, tabId);
+      await addOwnTab(tabId);
     } else {
       await chrome.tabs.update(tabId, { url: address });
     }

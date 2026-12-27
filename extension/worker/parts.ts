@@ -20,7 +20,8 @@ export function splitPage(page: Page): Page[] {
   }
   const address = shorten(page.address);
   const title = shorten(page.title);
-  return parts.map((items, i) => ({ ...page, address, title, part: i + 1, parts: parts.length, items }));
+  const tabs = page.tabs && { tabs: page.tabs.map((tab) => ({ ...tab, address: shorten(tab.address) })) };
+  return parts.map((items, i) => ({ ...page, ...tabs, address, title, part: i + 1, parts: parts.length, items }));
 }
 
 /** Makes sure that no item is too long for a part. */

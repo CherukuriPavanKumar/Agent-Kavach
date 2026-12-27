@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { toolInputs, type ToolRequest, type ToolResult } from "../shared/messages.ts";
 import type { ExtensionLink } from "./link.ts";
 
-const instructions = `Kavach lets you use one tab in the user's own Chrome. It hides their personal data and types passwords for them.
+const instructions = `Kavach lets you use its own tabs in the user's Chrome. It hides their personal data and types passwords for them.
 - Read the page before you act, and use IDs from your latest read.
 - [LABEL] stands for a hidden value. To type that value, give the label with its brackets as a field's whole value.
 - For a saved login, give {{vault:name.username}} or {{vault:name.password}} as a field's whole value.
@@ -40,7 +40,9 @@ export function createServer(link: ExtensionLink): McpServer {
   server.registerTool(
     "click",
     {
-      description: "Clicks one item on the page. Kavach may ask the user first. \"approved\" means that the user was asked and said yes.",
+      description: "Clicks one item on the page. Kavach may ask the user first. \"approved\" means that the user was asked and said yes. " +
+        "\"newTab\" means that you are now in a new tab. If a button for signing in changes nothing, the browser may have blocked " +
+        "its window: ask the user to click it, and to press Done in Kavach's panel when they are finished.",
       inputSchema: toolInputs.click,
     },
     (input, ctx) => pass({ tool: "click", ...input }, ctx.mcpReq.signal),
@@ -64,6 +66,14 @@ export function createServer(link: ExtensionLink): McpServer {
       inputSchema: toolInputs.press_enter,
     },
     (input, ctx) => pass({ tool: "press_enter", ...input }, ctx.mcpReq.signal),
+  );
+  server.registerTool(
+    "switch_tab",
+    {
+      description: "Goes to another of the Kavach tabs that read_page lists. Read the page again after it.",
+      inputSchema: toolInputs.switch_tab,
+    },
+    (input, ctx) => pass({ tool: "switch_tab", ...input }, ctx.mcpReq.signal),
   );
   return server;
 }

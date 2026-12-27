@@ -12,11 +12,11 @@ const FILLED_LOGINS = "filledLogins"; // in sessionStore: the logins typed since
 
 /** Masks a result. A page is also split, and only the part that was asked for is kept. */
 export async function prepare(result: ToolResult, vault: Vault, part = 1): Promise<ToolResult> {
-  if (!result.ok || (result.tool !== "open_page" && result.tool !== "read_page")) return result;
+  if (!result.ok || (result.tool !== "open_page" && result.tool !== "switch_tab" && result.tool !== "read_page")) return result;
 
   const input = await maskInput(vault);
   let masked: ToolResult;
-  if (result.tool === "open_page") {
+  if (result.tool !== "read_page") {
     masked = { ...result, address: maskAddress(result.address, input) };
   } else {
     const parts = splitPage(maskPage(result.page, input));
