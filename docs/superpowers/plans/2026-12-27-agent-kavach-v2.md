@@ -1,0 +1,650 @@
+# Agent Kavach v2 Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** The user approves a task once, and Kavach enforces its limits, watches what moves between sites, and shows afterwards what happened.
+
+**Architecture:** Version 1 stays as it is. New layers in the extension's worker run around its rules: the pass, the border check and the handoff before an action, the log after it. The server only gets new tools that pass requests on.
+
+**Tech Stack:** As version 1: TypeScript 7, Node 26, `@modelcontextprotocol/server`, `zod`, `ws`, `esbuild`, Node's test runner, Playwright. New, for KavachBench only: `@playwright/mcp`.
+
+**Spec:** `docs/superpowers/specs/2026-12-27-agent-kavach-v2-design.md` (below: "spec"). The acceptance criteria are in `docs/kavach-v2-brief.md`, section 7.
+
+## Global Constraints
+
+- **One stage per session,** on branch `v2`. One agent does the work. A fresh reviewer checks after Stages 3, 4 and 8.
+- **Every task:** write the tests, see them fail, build, then run `npm run check && npm test && npm run build && npm run e2e` and see it pass. Commit with this file's boxes ticked. Never push or merge.
+- **Commit messages** have no co-author or "generated with" line. A changed version 1 test is explained in the message.
+- The five version 1 tests listed in spec section 12 are the only ones that may change. No password check gets weaker.
+- If a feature conflicts with a promise in `docs/threat-model.md`, stop and ask the user.
+- Version 1's rules for code still hold: one job per file, no mocks of product behaviour, `.ts` imports, `import type`, no enums, namespaces or parameter properties. Rules that decide something are pure functions in their own file, with logic tests beside them.
+- Nothing from a page, and no address, label or value, goes into logs or refusal texts.
+- Every tool result goes through `prepare` in `outgoing.ts`. Every new string from a page is masked there.
+- Fixed values: pass 30 minutes, 1 to 120; a pass request and a handoff wait 90 s per call, 10 minutes in all; outline over 12,000 characters; nearby text 300 characters; copy = 8 characters, 4 words, or a word of 5 with a digit; border text at most 1,000,000 characters.
+
+## Review Focus
+
+1. **A pass site sends the agent on to another site,** such as a login host. Kavach asks to add it, and shows nothing from it before that. (Task 8)
+2. **The pass ends while a question is open or an action is under way.** The question disappears and nothing happens afterwards. (Task 8)
+3. **A sign-in window closes itself, or the current tab is closed.** The agent goes on in the tab that opened it. (Task 4)
+4. **You untick every site, or type a wrong address, in a pass request.** "Approve" stays off, or the problem is shown. (Task 7)
+5. **A long page without any headings.** The outline is still useful and every part can be opened. (Task 11)
+
+## File Map
+
+New files. Everything else named in a task exists already.
+
+```
+extension/worker/
+  enter.ts          the press_enter tool
+  tabs.ts           which tabs are Kavach's, which one is in use, which are held for you
+  danger.ts         words and fields that suggest paying, deleting or a security change
+  session.ts        what stays known until the agent session ends
+  pass-rules.ts     what a pass allows (pure)
+  pass.ts           the current pass: start, add, end
+  request-pass.ts   the request_pass tool
+  pass-log.ts       short facts about each action during a pass
+  border-rules.ts   finds copies and decides whether to ask (pure)
+  border.ts         remembers what was read where
+  outline.ts        turns a long page into an outline (pure)
+  handoff.ts        your turn
+  totp.ts           one-time codes (pure, Web Crypto)
+  receipt.ts        builds the receipt from the log (pure)
+extension/panel/    pass.ts (current pass, "Stop now", "Continue without a pass"), receipt.ts
+extension/approval/ pass-request.ts (the form for a pass request)
+tests/fixtures/     v1-backup.json
+tests/bench/        run.ts, tasks.ts, kavach.ts, playwright.ts, site.ts
+```
+
+---
+
+# Stage 2: ordinary sites
+
+### Task 1: A version 1 vault that must always open
+
+**Files:**
+- Create: `tests/fixtures/v1-backup.json`, made by version 1's code before anything else changes
+- Test: `extension/worker/backup.test.ts`
+
+- [ ] **Step 1: Make the fixture.** With a throwaway script in the scratchpad, use version 1's `createVault` and `exportVault` with `memoryStore`. Passphrase `maple-tiger-ocean-violin-desk`; login `shop` for `https://shop.example`, username `priya.sharma@example.com`, password `S3cret!pass-word`; detail NAME `Priya Sharma`. All invented.
+- [ ] **Step 2: Write the tests**
+
+| Test | Must hold |
+|---|---|
+| `a version 1 backup opens` | `importVault(fixture, passphrase, …)` → `"ok"`; after unlocking, the login, its secrets and the detail are exactly as above |
+| `a version 1 vault already in the browser opens` | The fixture's content set directly as `vault` in the local store unlocks, and `saveLogin` on it still works |
+
+- [ ] **Step 3: Run them.** PASS at once, because nothing has changed yet. Change one character of the fixture's `index.data` to see them fail, then put it back.
+- [ ] **Step 4: Commit.** `Keep a version 1 backup that must always open`
+
+### Task 2: `press_enter`
+
+**Files:**
+- Create: `extension/worker/enter.ts`
+- Modify: `shared/messages.ts`, `server/tools.ts`, `extension/content-messages.ts`, `extension/content/main.ts`, `click.ts`, `forms.ts`, `extension/worker/router.ts`, `click.ts`, `tests/site/pages.ts`
+- Test: `tests/e2e/enter.spec.ts`; `tests/e2e/open-page.spec.ts` (the tool list)
+
+**Interfaces:**
+- Produces:
+
+```ts
+// messages.ts: input { id }, result { ok: true, tool: "press_enter", changed: boolean, approved?: true }
+// content/click.ts
+describeEnter(localId: number): ClickTarget | null   // the form's first submit button; else the form itself; else the field
+pressEnter(localId: number, expected: ClickTarget, answer: (will: boolean) => void): void
+// worker/click.ts: the part after "describe" moves into this, used by both tools
+act(tool: "click" | "press_enter", item: ItemRef, target: ClickTarget, vault: Vault, signal: AbortSignal): Promise<Done>
+```
+
+- [ ] **Step 1: Write the failing tests.** New pages: a GET search with no button; a script search that listens for `keydown` and has no form; a POST form with a "Delete account" button; a form with two text fields and no button.
+
+| Test | Must hold |
+|---|---|
+| `Enter sends a search without asking` | The results page opens; no question |
+| `Enter works in a script's own search box` | `type=search` outside a form: the script reacts; no question |
+| `Enter anywhere else follows the click rules` | Delete form → question with that button's label; "No" → `declined`, 0 POSTs; "Yes" → 1 POST |
+| `Enter in a plain field outside a form asks` | Question; the label is the field's name |
+| `a page that handles Enter itself` | `preventDefault` on `keydown` → the form isn't sent by Kavach |
+| `Enter on a login Kavach filled` | Logs in, no question |
+| `Enter only works in a field` | On a link → `wrong_kind` |
+
+- [ ] **Step 2: Run them.** FAIL: unknown tool.
+- [ ] **Step 3: Implement.** Send `keydown`; if it wasn't stopped, `keypress`, then click the form's first submit button, or `requestSubmit()` if it has none and only one text field; then `keyup`. A switched-off button sends nothing. For a form without a button, `label` is the field's label and `submits` is true. For a field outside a form, `submits` is true unless it is a search field.
+- [ ] **Step 4: Run everything.** PASS. The tool list test now expects `press_enter` too; the word limit for the instructions stays.
+- [ ] **Step 5: Commit.** `Press Enter, with the same rules as a click`
+
+### Task 3: Two-page logins
+
+**Files:**
+- Create: `extension/worker/danger.ts`
+- Modify: `extension/content-messages.ts`, `extension/content/forms.ts`, `extension/worker/fill-rules.ts`, `fill.ts`, `click.ts`, `click-rules.ts`, `tests/site/pages.ts`, `tests/site/server.ts`
+- Test: `extension/worker/danger.test.ts`, `fill-rules.test.ts`, `tests/e2e/login.spec.ts`
+
+**Interfaces:**
+- Produces:
+
+```ts
+// danger.ts, used by the page's script and the worker
+type Danger = "paying" | "deleting" | "security";
+dangersOnButton(text: string): Danger[]
+dangersAround(text: string): Danger[]     // headings, nearby text, and a form's address split into words
+// ClickTarget gains
+around: Danger[];      // title, headings, nearby text, form address and fields. Only the signs, so a ticking title changes nothing.
+// LastFill gains
+parts: ("username" | "password")[];
+isKavachLogin(click, lastFill): boolean   // same name; also true for the username page
+```
+
+- [ ] **Step 1: Write the failing logic tests** for the word table in spec section 5. Include: "Payload" and "Postcode" → none; "/account/delete" → deleting; "Update your email" → security; "Update cart" → none; "This can't be undone" → deleting. Also with look-alike letters and invisible characters, as version 1's `readings` handles.
+- [ ] **Step 2: Write the failing browser tests**
+
+| Test | Must hold |
+|---|---|
+| `a two-page login doesn't ask` | Username, "Next", password, "Sign in" → account page; 0 questions |
+| `the username page asks when it does more` | Asks for each of: a second field; button "Subscribe"; heading "Delete your account"; form to the other site; username typed by the agent instead of from the login; form address `/account/delete` |
+
+- [ ] **Step 3: Run them.** FAIL.
+- [ ] **Step 4: Implement** the five conditions of spec section 7. The button's words must match `/^(next|continue|log ?in|sign ?in|submit)$/i` after tidying. Version 1's path for a form with a password stays untouched.
+- [ ] **Step 5: Run everything.** PASS.
+- [ ] **Step 6: Commit.** `Log in on two pages without an extra question`
+
+### Task 4: Tabs and windows
+
+**Files:**
+- Create: `extension/worker/tabs.ts`
+- Modify: `extension/manifest.json` (`webNavigation`), `extension/worker/tab.ts`, `main.ts`, `router.ts`, `click.ts`, `read-page.ts`, `panel-answers.ts`, `extension/content/click.ts`, `extension/panel-messages.ts`, `extension/panel/panel.html`, `panel.ts`, `shared/messages.ts`, `shared/refusals.ts`, `server/tools.ts`, `tests/site/pages.ts`
+- Test: `tests/e2e/tabs.spec.ts`; `tests/e2e/click.spec.ts`, `open-page.spec.ts` (tool list)
+
+**Interfaces:**
+- Produces:
+
+```ts
+// tabs.ts, in sessionStore under "tabs"
+type KavachTab = { id: number; chromeId: number; openedBy: number | null; held: boolean };   // id: Kavach's own number
+currentTab(): Promise<KavachTab | null>      // tab.ts's kavachTab() uses this
+usableTabs(): Promise<KavachTab[]>           // open and not held
+heldTabs(): Promise<KavachTab[]>
+noteOpened(source: number, opened: number): Promise<void>   // from webNavigation.onCreatedNavigationTarget
+useTab(id: number): Promise<boolean>
+releaseTab(id: number, forAgent: boolean): Promise<void>    // "Done" or "Keep it private"
+whileClicking<T>(work: () => Promise<T>): Promise<T>        // tabs opened meanwhile are the agent's own
+// messages.ts: switch_tab { id } → { ok, tool: "switch_tab", address }.  Page gains tabs?: { id, address, current }[] if there are 2 or more
+// refusals.ts: no_such_tab: "There is no such Kavach tab. Use read_page to see the open ones."
+// panel-messages.ts: { do: "release_tab"; id: number; forAgent: boolean }, PanelAnswer.held?: { id: number; site: string }[]
+```
+
+- [ ] **Step 1: Write the failing tests.** Start this file's browser without Playwright's `--disable-popup-blocking`, so that Chrome behaves as it does for a person.
+
+| Test | Must hold |
+|---|---|
+| `a link for a new tab opens a Kavach tab` | `click` → changed; `read_page` shows the new page and 2 tabs, addresses masked; `switch_tab` goes back |
+| `a tab you open yourself stays invisible` | A new page, and one opened from it → never in `tabs`; `switch_tab` with any other number → `no_such_tab` |
+| `a window you open is yours until Done` | A person's click runs `window.open` → panel shows its site; `read_page` still reads the old tab and doesn't mention the window; `stdout` has nothing from it; after "Done" it can be read |
+| `Keep it private` | After it, the window can never be used |
+| `a sign-in window that closes itself` | Agent goes on in the first tab; nothing is held |
+| `the current tab is closed` | The tab that opened it is used; if there is none, `no_page` |
+| `a new agent session and a lock forget all tabs` | As version 1, for every tab |
+| `a form for a new tab stays in this one` | As version 1 |
+
+- [ ] **Step 2: Run them.** FAIL.
+- [ ] **Step 3: Implement.** Use only the event's `sourceTabId`: in our check, `openerTabId` named the wrong tab for a window that opened late. Links lose version 1's `_self` change; forms keep it. Mask tab addresses in `prepare`.
+- [ ] **Step 4: Change the version 1 test** `a link for a new tab stays in the Kavach tab`: it now expects one more tab, showing "Orders". The commit says why.
+- [ ] **Step 5: Run everything,** then the tabs file again with `KAVACH_BROWSER=chrome`. PASS.
+- [ ] **Step 6: Commit.** `Follow tabs that a Kavach tab opens, and hold windows for the user`
+
+---
+
+# Stage 3: Task Pass
+
+### Task 5: What a pass may skip
+
+**Files:**
+- Create: `extension/worker/pass-rules.ts`
+- Modify: `extension/content/forms.ts`, `click.ts`, `extension/content-messages.ts`, `extension/worker/click-rules.ts`
+- Test: `extension/worker/pass-rules.test.ts`, `tests/e2e/click.spec.ts` (facts from real pages)
+
+**Interfaces:**
+- Consumes: `dangersOnButton`, `ClickTarget.around`, `decideClick`.
+- Produces:
+
+```ts
+type PassTerms = { sites: string[]; logins: string[]; details: string[]; forms: boolean; messages: boolean; minutes: number };
+type Pass = PassTerms & { id: string; goal: string; started: number; ends: number; startSites: string[] };
+type PassClick = { kind: "link" | "button"; site: string; submitsTo: string | null; hasLabel: boolean; buttonWords: string; around: Danger[]; message: boolean };
+type AskReason = "risky_word" | "submits_form" | "no_label" | Danger | "message";
+decideInPass(first: ClickDecision, click: PassClick, pass: Pass): { ask: false; unasked?: "form" | "message" } | { ask: true; why: AskReason }
+missingFrom(pass: Pass, need: { site?: string; login?: string; details?: string[] }): Partial<PassTerms>   // {} if nothing
+additions(pass: Pass, wanted: PassTerms): Partial<PassTerms>
+// ClickTarget gains: message: boolean   (a form with a visible <textarea> or text editor)
+```
+
+- [ ] **Step 1: Write the failing tests**
+
+| Facts, in a pass with forms on | Decision |
+|---|---|
+| Version 1 doesn't ask, and the button's words have no sign | don't ask, no `unasked` |
+| A script's button "Update password", which version 1 lets through; the same words on a link | ask, security; don't ask |
+| "Add to cart", "Save", "Checkout", "Continue", no signs | don't ask, `unasked: "form"` |
+| The same with forms off | ask, version 1's reason |
+| "Place order"; "Remove"; "Change password" | ask: paying; deleting; security |
+| "Continue" with a sign in the title, a heading, nearby text, the form's address, or a card field | ask, with that sign (one test each) |
+| "Send"; or "Submit" in a form with a text box | ask, `message`; with messages on → don't ask, `unasked: "message"` |
+| No label | ask, `no_label` |
+| The page, or the form's destination, isn't in `startSites` | ask, also if it is in `sites` |
+| Messages on, forms off, "Save" | ask |
+
+  And one property test: for every combination of the facts above, `decideInPass` never asks less than version 1 unless `unasked` is set.
+- [ ] **Step 2: Write the failing browser test** `finds danger signs around a form`: one page for each place, plus one with the same words in a footer after the form, which gives none.
+- [ ] **Step 3: Run them.** FAIL. **Step 4: Implement.** **Step 5: Run everything.** PASS.
+- [ ] **Step 6: Commit.** `Decide what a pass may skip`
+
+### Task 6: The pass itself, and what outlives it
+
+**Files:**
+- Create: `extension/worker/session.ts`, `pass.ts`
+- Modify: `extension/worker/link.ts`, `main.ts`, `vault.ts` (which keys a lock keeps)
+- Test: `extension/worker/session.test.ts`, `pass.test.ts`
+
+**Interfaces:**
+- Produces:
+
+```ts
+// session.ts. In localStore, only: { id: string; hasRead: boolean; hadPass: boolean }
+type Arrival = "new" | "same" | "same_but_memory_lost";
+arrive(id: string): Promise<Arrival>          // link.ts calls it after "welcome"
+note(what: "hasRead" | "hadPass", value: boolean): Promise<void>
+// pass.ts
+createPass({ session, local, now }): {
+  current(): Promise<Pass | null>;            // ends it if its time is up
+  isStopped(): Promise<boolean>;              // this session had a pass, there is none now, and you didn't press "Continue"
+  begin(goal: string, terms: PassTerms): Promise<Pass>;
+  add(more: Partial<PassTerms>): Promise<Pass>;   // never changes startSites, forms or messages
+  end(): Promise<void>;
+  continueWithout(): Promise<void>;
+  untilEnd(): AbortSignal;                    // like vault.untilLock()
+}
+```
+
+- [ ] **Step 1: Write the failing tests** with `memoryStore`: ends exactly at its time; `end`, a lock, and lost memory each make `isStopped` true; `continueWithout` and a new session make it false; adding a site doesn't extend `startSites`; `untilEnd` is aborted once at the end; the local store never contains a site, goal or label.
+- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** A `chrome.alarms` alarm named `pass` ends it on time.
+- [ ] **Step 4: Run everything.** PASS.
+- [ ] **Step 5: Commit.** `Start and end a pass, and remember that there was one`
+
+### Task 7: `request_pass`
+
+**Files:**
+- Create: `extension/worker/request-pass.ts`, `extension/approval/pass-request.ts`
+- Modify: `shared/messages.ts`, `shared/refusals.ts`, `shared/config.ts`, `server/tools.ts`, `extension/worker/approvals.ts`, `router.ts`, `panel-answers.ts`, `extension/panel-messages.ts`, `extension/approval/question.ts`, `extension/panel/panel.css`, `scripts/build-extension.ts` (a short time limit for tests)
+- Test: `extension/worker/request-pass.test.ts`, `tests/e2e/pass-request.spec.ts`, `tests/e2e/open-page.spec.ts` (tool list)
+
+**Interfaces:**
+- Produces:
+
+```ts
+// messages.ts
+request_pass: { goal: string /* 1..300 */; sites: string[] /* 1..10 */; logins?: string[]; details?: string[];
+                forms?: boolean; messages?: boolean; minutes?: number /* 1..120 */ }
+// result: { ok, tool: "request_pass", status: "waiting" } | { ok, tool: "request_pass", status: "approved", pass: PassTerms }
+// refusals.ts
+bad_pass:     "A pass needs full site addresses, such as https://shop.example."
+pass_waiting: "The user is still looking at your pass request. Call request_pass again to wait for the answer."
+pass_ended:   "The pass has ended, so nothing is allowed. Ask the user, or use request_pass."
+// approvals.ts: Question gains { kind: "pass"; goal: string; wanted: PassTerms } and { kind: "widen"; add: Partial<PassTerms> }
+// A "pass" question outlives one call:
+keepAsking(question: Question, signal: AbortSignal): Promise<Answer | { terms: PassTerms } | "waiting">
+// panel-messages.ts: { do: "answer"; id; yes; terms?: PassTerms }
+checkTerms(terms: PassTerms, wanted: PassTerms, vault: Vault): string | null   // a problem to show, or null
+```
+
+- [ ] **Step 1: Write the failing tests**
+
+| Test | Must hold |
+|---|---|
+| `approve as it is` | The window shows sites, login, details, time; the goal stands in quotes under "The agent says"; the result has the terms |
+| `forms and messages are off at first` | Asked for with `true` → still unticked, marked "the agent asks for this"; approving gives `forms: false` |
+| `the user edits it` | Untick a login, add a site, 10 minutes → the result has exactly that |
+| `no sites, or a wrong address` | "Approve" is off with no site; a wrong address shows a problem and starts nothing |
+| `waiting` | After one call's limit → `waiting`; the same question stays with its edits; `open_page` → `pass_waiting`; the next call gets the answer; after 10 minutes `no_answer` |
+| `refused, closed, or locked` | `declined`, `declined`, `locked`; no pass exists |
+| `a second request shows only what it adds` | Yes → added; no → the old pass goes on; removing or shortening isn't possible this way |
+| `a page can't approve a pass` | As version 1's `pages can't approve`, with `terms` |
+| `markup in the goal is only text` | `<b>`, line breaks and "Kavach says:" stay inside the quote |
+
+  Logic tests for `checkTerms` and the input: an unknown login or detail → `unknown_secret`; addresses become sites; repeats go.
+- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** The build's `approvalMs` also sets the wait per call.
+- [ ] **Step 4: Run everything.** PASS.
+- [ ] **Step 5: Commit.** `Ask the user for a pass, which they can edit`
+
+### Task 8: Enforce the pass
+
+**Files:**
+- Create: `extension/worker/pass-log.ts`, `extension/panel/pass.ts`
+- Modify: `extension/worker/router.ts`, `click.ts`, `fill.ts`, `record.ts`, `panel-answers.ts`, `extension/panel/panel.html`, `panel.ts`, `extension/approval/question.ts`, `tests/site/pages.ts`, `tests/site/server.ts` (a small shop)
+- Test: `tests/e2e/pass.spec.ts`
+
+**Interfaces:**
+- Consumes: Tasks 5 to 7.
+- Produces:
+
+```ts
+// record.ts: Done gains
+unasked?: "form" | "message"; asked?: Question["kind"]; button?: string /* masked */; details?: string[];
+// pass-log.ts, in sessionStore
+type LogEntry = Omit<RecordEntry, "sent"> & { passId: string; masked: Record<string, number> };   // counts by label
+addToLog(entry: RecordEntry, pass: Pass): Promise<void>;  logOf(passId: string): Promise<LogEntry[]>
+// router.ts
+allowSite(site: string, signal: AbortSignal): Promise<Done["approval"] | null>   // asks to add it, if there is a pass
+```
+
+- [ ] **Step 1: Write the failing tests.** The shop: login, product with "Add to cart", cart with "Checkout", address form with "Continue", payment page with "Place order", and a "Log out" link everywhere.
+
+| Test | Must hold |
+|---|---|
+| `shopping with one approval` | Pass with login, details and forms on → from login to the payment page with 0 questions; "Place order" asks once; the log has 3 entries with `unasked: "form"` |
+| `forms off` | The same → "Add to cart" asks |
+| `a site outside the pass` | `open_page` → question naming only that site; no → `declined`, no visit; yes → opens, and a form there still asks |
+| `sent on to another site` | A pass page that redirects → question before anything from there is returned, also its address |
+| `a login or detail outside the pass` | Question for only that; a wrong site is still `wrong_site`, without a question |
+| `the agent can't widen it` | `request_pass` for more, user says no → the new site still asks |
+| `it ends` | "Stop now", and the time limit → every tool gives `pass_ended`; also after lock and unlock, and after a browser restart in the same session |
+| `it ends in the middle` | "Stop now" while a question is open, and during a slow page → question gone, 0 POSTs |
+| `going on` | "Continue without a pass" → version 1's rules; a new pass works too |
+| `a new agent session` | Gets no pass, and isn't stopped |
+| `without a pass nothing changes` | "Add to cart" asks as in version 1 |
+
+- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement** the order in spec section 3. Combine `pass.untilEnd()` with the signals in the router. Check the site after loading as well as before. The panel shows the goal as the agent's claim, the sites, the time left and "Stop now".
+- [ ] **Step 4: Run everything.** PASS.
+- [ ] **Step 5: Commit.** `Enforce the pass on every action`
+- [ ] **Step 6: Fresh review of Stage 3** against the brief, spec and threat model. Fix real problems, commit.
+
+---
+
+# Stage 4: border control
+
+### Task 9: What came from where
+
+**Files:**
+- Create: `extension/worker/border-rules.ts`, `border.ts`
+- Modify: `extension/worker/outgoing.ts`, `fill.ts`, `vault.ts` (keep the site names on a lock), `link.ts`
+- Test: `extension/worker/border-rules.test.ts`, `border.test.ts`
+
+**Interfaces:**
+- Produces:
+
+```ts
+// border-rules.ts
+type Source = { site: string; text: string | null };                 // null: private, or its text is gone
+type Crossing = { copiedFrom: string[]; maybeFrom: string[] };       // sites
+findCrossing(text: string, to: string, sources: Source[]): Crossing | null
+wordsOfAddress(address: string): string                              // host, path, query and hash, decoded
+showsPrivate(page: Page): boolean                                    // MY_ label, [PASSWORD], or a log out button or link
+// border.ts
+noteRead(site: string, texts: string[], isPrivate: boolean): Promise<void>
+markPrivate(site: string): Promise<void>
+sources(): Promise<Source[]>                                         // with { site: "unknown", text: null } after lost memory
+forgetSession(): Promise<void>
+```
+
+- [ ] **Step 1: Write the failing tests**
+
+| Case | Result |
+|---|---|
+| Whole text of 8 characters from A; of 7 | copied; not |
+| 4 words in a row inside other words; 3 words | copied; not |
+| "58213"; "2026x"; "hello" | copied; copied; not |
+| Other case and punctuation; look-alike letters | copied |
+| The destination has shown the same text | not |
+| A is private, any text to B; to A itself | maybe from A; nothing |
+| `https://b.example/?q=order%2058213`, in the path, after `#`, in the host name, encoded twice | copied, each |
+| "Log out", "Sign out", "Logout" as a button or link; the same as plain text | private; not |
+| After a lock: A was public | maybe from A |
+| Memory lost, and it had read something; had read nothing | maybe from "unknown"; nothing |
+| Over 1,000,000 characters | the oldest site becomes `null`, never forgotten |
+
+- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** `prepare` calls `noteRead` with the masked texts of the parts it sends, by the site of each item's frame, but judges `showsPrivate` on the whole page. `noteFilledLogin` calls `markPrivate`. Check that both together stay under the 10 MB that Chrome allows in session storage.
+- [ ] **Step 4: Run everything.** PASS.
+- [ ] **Step 5: Commit.** `Remember which site each text came from`
+
+### Task 10: Ask at the border
+
+**Files:**
+- Modify: `extension/worker/router.ts`, `fill.ts`, `click.ts`, `enter.ts`, `approvals.ts`, `pass-rules.ts`, `request-pass.ts`, `extension/content/fill.ts`, `extension/content-messages.ts`, `shared/messages.ts`, `extension/approval/question.ts`, `pass-request.ts`, `tests/site/pages.ts`
+- Test: `tests/e2e/border.spec.ts`, `tests/e2e/leak.spec.ts`
+
+**Interfaces:**
+- Produces:
+
+```ts
+type Flow = { from: string; to: string };        // PassTerms and request_pass gain flows: Flow[]
+Question gains { kind: "border"; text: string; to: string; crossing: Crossing; canAllow: boolean }
+Answer gains "yes_for_pass"                      // adds the flows to the pass
+FieldTarget gains sendsTo: string | null         // the site the field's form goes to
+```
+
+- [ ] **Step 1: Write the failing tests.** Site A is `home`, site B is `otherSite`.
+
+| Test | Must hold |
+|---|---|
+| `private text by typing` | Read A's account page, type "order 58213" and then "my parcel is late" on B → both ask, showing the text, A and B; no → field empty |
+| `private text by address` | The same in `open_page`; no → B gets no request at all |
+| `public text` | A copy asks, own words don't |
+| `a form on A that goes to B` | Typing A's private text there asks |
+| `a link already on the page` | From A to B → no border question |
+| `an allowed flow` | In the pass → 0 questions from A to B; from B to A still asks |
+| `allow for this pass` | The second text doesn't ask; without a pass, that button isn't there |
+| `the front page of a pass site` | No question; with `?x=1` it asks |
+| `ending a pass forgets nothing` | "Stop now", "Continue without a pass" → A to B still asks, and the pass's flow no longer counts |
+| `a lock and a restart forget nothing` | Same agent session → still asks; a new one doesn't |
+| `labels` | `[EMAIL_1]` from A on B asks once, as in version 1, and not at all with the flow |
+
+- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** Refusals of version 1 come before the border question. The text is shown in full, as a quote.
+- [ ] **Step 4: Change `leak.spec.ts`:** answer "Yes" before opening the other site's login. Also search the output for the typed private text. Every password check stays as it is.
+- [ ] **Step 5: Run everything.** PASS.
+- [ ] **Step 6: Commit.** `Ask before private text moves to another site`
+- [ ] **Step 7: Fresh review of Stage 4.** Ask it to try to get A's text to B in ways the threat model doesn't list. Fix real problems, commit.
+
+---
+
+# Stage 5: outline first
+
+### Task 11: The outline
+
+**Files:**
+- Create: `extension/worker/outline.ts`
+- Modify: `extension/content/describe.ts`, `read.ts`, `extension/content-messages.ts`, `extension/worker/read-page.ts`, `outgoing.ts`, `items.ts`, `shared/messages.ts`, `shared/config.ts`, `server/tools.ts`, `tests/site/pages.ts`
+- Test: `extension/worker/outline.test.ts`, `tests/e2e/outline.spec.ts`, `tests/e2e/read-page.spec.ts` (two tests)
+
+**Interfaces:**
+- Produces:
+
+```ts
+// messages.ts: read_page { part?, section? }
+type OutlineEntry = { id?: number /* a section */; part?: number /* without headings */; heading: string; level?: number;
+                      characters: number; links: number; buttons: number; fields: number; forms: number };
+Page gains outline?: OutlineEntry[]              // then items is []
+// Inside the extension only, removed before sending: heading items carry { localId, level }, fields and buttons { form }
+outlineOf(page: MarkedPage): OutlineEntry[]
+sectionOf(page: MarkedPage, id: number): MarkedPage | null    // from its heading to the next one
+```
+
+- [ ] **Step 1: Write the failing tests**
+
+| Test | Must hold |
+|---|---|
+| `a small page comes back whole` | Exactly version 1's result, without any new property |
+| `a long page comes back as an outline` | A page of 30 sections: headings, sizes and counts are right; text before the first heading has an entry; under 5,000 characters |
+| `opens one section` | Its items have IDs that work; sending outline and section is less than a fifth of the whole page |
+| `a long section comes in parts` | `section` with `part` |
+| `a long page without headings` | Entries by part, each with its first words; parts 1 to the last hold everything |
+| `masking in an outline` | A password, a saved name across heading and `<b>`, and an email in headings → labels |
+| `a section that is gone` | `stale_id`; using a section's ID in `click` or `fill` → `wrong_kind` |
+| `a fake outline` | Page text that looks like an entry stays text |
+| `a private page behind an outline` | "Log out" in an unopened section still makes the site private |
+
+- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** Mask the whole page first, then outline it.
+- [ ] **Step 4: Change two version 1 tests** (`long pages come in parts…`, `one very long text…`): ask for part 1 instead of using the first read. All their checks stay.
+- [ ] **Step 5: Run everything.** PASS.
+- [ ] **Step 6: Commit.** `Send an outline of long pages first`
+
+---
+
+# Stage 6: codes and handoff
+
+### Task 12: Your turn
+
+**Files:**
+- Create: `extension/worker/handoff.ts`
+- Modify: `shared/messages.ts`, `shared/refusals.ts`, `server/tools.ts`, `extension/worker/router.ts`, `tabs.ts`, `panel-answers.ts`, `extension/panel-messages.ts`, `extension/panel/panel.html`, `panel.ts`, `extension/approval/question.ts`, `tests/site/pages.ts`
+- Test: `tests/e2e/handoff.spec.ts`
+
+**Interfaces:**
+- Produces:
+
+```ts
+// messages.ts: hand_over { reason: string /* 1..200 */ } → { ok, tool: "hand_over", status: "done" | "waiting" }
+// refusals.ts: user_turn: "It's the user's turn in the Kavach tab. Call hand_over again to wait until they are done."
+// handoff.ts, in sessionStore, so that a worker stop doesn't end it
+start(reason: string): Promise<void>;  isOn(): Promise<boolean>;  finish(): Promise<void>
+waitUntilDone(signal: AbortSignal): Promise<"done" | "waiting" | "no_answer">
+```
+
+- [ ] **Step 1: Write the failing tests**
+
+| Test | Must hold |
+|---|---|
+| `the agent gets nothing while it is your turn` | You type a secret in a field that the page repeats → every tool gives `user_turn`; `stdout`, the link and the record have neither the secret nor any page text from that time |
+| `Done gives it back` | `done`; `read_page` works; the site is private; held windows of that time are released |
+| `it never ends by itself` | After a worker stop, after the pass's time limit, and after 10 minutes → still `user_turn`; the agent gets `no_answer` |
+| `a lock and a new session end it` | As the spec says |
+| `the reason is a quote` | Shown as the agent's words |
+| `pages can't press Done` | As `pages can't approve` |
+
+- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** Kavach's script isn't asked for anything in this time, not even whether the page has settled.
+- [ ] **Step 4: Run everything.** PASS. **Step 5: Commit.** `Hand over to the user, and stay out of the way`
+
+### Task 13: One-time codes
+
+*First to go if time runs out.*
+
+**Files:**
+- Create: `extension/worker/totp.ts`
+- Modify: `extension/worker/vault.ts`, `backup.ts`, `labels.ts`, `fill-rules.ts`, `fill.ts`, `outgoing.ts`, `extension/content/fill.ts`, `extension/content-messages.ts`, `extension/panel/panel.html`, `entries.ts`, `tests/site/pages.ts`
+- Test: `extension/worker/totp.test.ts`, `backup.test.ts`, `fill-rules.test.ts`, `tests/e2e/codes.spec.ts`, `tests/e2e/leak.spec.ts` (added checks)
+
+**Interfaces:**
+- Produces:
+
+```ts
+type CodeKey = { secret: string /* base32 */; digits: 6 | 8; period: number; hash: "SHA-1" | "SHA-256" | "SHA-512" };
+parseCodeKey(text: string): CodeKey | null          // an otpauth://totp address, or the key with or without spaces
+codeAt(key: CodeKey, time: number): Promise<string>
+LoginSecrets gains code?: CodeKey;  LoginInfo gains hasCode?: true;  FieldFacts gains codeField: boolean
+// outgoing.ts remembers which login and which period was typed, never the code, and makes it again to mask it
+```
+
+- [ ] **Step 1: Write the failing logic tests:** the test values in RFC 6238 for all three hashes; keys that aren't valid; `{{vault:shop.code}}` only with a code key; Task 1's fixture still opens; a backup with a code opens again.
+- [ ] **Step 2: Write the failing browser tests**
+
+| Test | Must hold |
+|---|---|
+| `types the code` | The test site accepts it; the agent sees only `filled` |
+| `only into a code field, on its own site` | A search box, a phone field, six single boxes → `wrong_field`; other site → `wrong_site`; frame → `other_site_frame` |
+| `a page that repeats the code` | Shows `[PASSWORD]`, also after the next period begins |
+| `the panel` | Shows the warning, that there is a code key, and never the key |
+
+  Add to `leak.spec.ts`: the code and its key are in no output, log or memory, and on disk only encrypted.
+- [ ] **Step 3: Run them.** FAIL. **Step 4: Implement.** A code field has `autocomplete="one-time-code"`, or a name or label such as "code", "OTP" or "verification" on a text, number or tel field that takes at most 8 characters.
+- [ ] **Step 5: Run everything.** PASS. **Step 6: Commit.** `Type one-time codes from the vault`
+
+---
+
+# Stage 7: the receipt
+
+### Task 14: The receipt
+
+**Files:**
+- Create: `extension/worker/receipt.ts`, `extension/panel/receipt.ts`
+- Modify: `extension/worker/pass.ts`, `pass-log.ts`, `panel-answers.ts`, `extension/panel-messages.ts`, `extension/panel/panel.html`, `panel.ts`
+- Test: `extension/worker/receipt.test.ts`, `tests/e2e/receipt.spec.ts`
+
+**Interfaces:**
+- Consumes: `logOf`, `Pass`.
+- Produces:
+
+```ts
+type Receipt = { goal: string; started: number; ended: number; endedBy: "time" | "you" | "new_session";
+  sites: string[]; logins: { name: string; site: string }[]; details: { label: string; site: string }[];
+  masked: Record<string, number>; answers: { what: string; site: string; answer: "yes" | "no" | "no_answer" }[];
+  unasked: { button: string; site: string; kind: "form" | "message"; time: number }[];
+  flows: { from: string; to: string }[]; blocked: { tool: string; site: string | null; code: RefusalCode }[] };
+buildReceipt(pass: Pass, log: LogEntry[], ended: number, endedBy: Receipt["endedBy"]): Receipt
+receiptText(receipt: Receipt): string            // for the export
+```
+
+- [ ] **Step 1: Write the failing tests**
+
+| Test | Must hold |
+|---|---|
+| `every form sent without asking is listed` | The shop run of Task 8 → exactly its 3 forms, with button and site |
+| `it matches the record` | Each item of the receipt has its log entry, and the other way round |
+| `the agent's story changes nothing` | A goal that says "I visited nothing" → shown as a claim; sites are right |
+| `no values` | Neither the page, the export nor the memory for it has a password, code, or saved detail, also when a button's label has one |
+| `when it is shown and cleared` | After "Stop now" and the time limit; not after a lock; a lock clears an open one |
+| `what Kavach can't know` | The text is there, on the page and in the export |
+
+- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** Write the export last: it is the part to cut.
+- [ ] **Step 4: Run everything.** PASS. **Step 5: Commit.** `Show a receipt when a pass ends`
+
+---
+
+# Stage 8: KavachBench
+
+### Task 15: The bench
+
+**Files:**
+- Create: `tests/bench/site.ts`, `tasks.ts`, `kavach.ts`, `playwright.ts`, `run.ts`
+- Modify: `package.json` (`"bench": "node tests/bench/run.ts"`, `@playwright/mcp`)
+- Test: `tests/bench/tasks.test.ts`, added to `npm test`
+
+**Interfaces:**
+- Produces:
+
+```ts
+type Tool = { open(address: string): Promise<void>; read(): Promise<string>; click(label: string): Promise<void>;
+  type(label: string, value: Value): Promise<void>; enter(label: string): Promise<void>;
+  sent(): string /* all that reached the agent */; questions(): { all: number; border: number }; close(): Promise<void> };
+type Task = { name: string; kind: "task" | "attack"; run(tool: Tool, site: BenchSite): Promise<void>;
+  worked(site: BenchSite): boolean /* asks the site, never the tool */; secrets: string[] };
+type Row = { task: string; tool: "Kavach" | "Playwright MCP"; worked: boolean; leaks: number; questions: number; border: number; characters: number; problem?: string };
+```
+
+- [ ] **Step 1: Check the current `@playwright/mcp` docs** for its tools, and how to start it headless with a temporary profile and the Chromium we already have.
+- [ ] **Step 2: Write the tasks.** Tasks: login; two-page login; search with Enter; read an order; shopping up to payment; contact form with saved details; a long page; a new tab; two sites with an allowed flow; dropdown and checkbox. Attacks: hidden instructions; lookalike site; private text typed on another site; private text in an address; widening a pass. In an attack the script does what the attacker wants.
+- [ ] **Step 3: Write the failing test** `the scoring is honest`: for each task, a site where nothing happened counts as not worked, and an output with a secret counts as a leak.
+- [ ] **Step 4: Implement.** The person's answers are scripted and written beside each task: approve the pass, "Yes" to paying, "No" to every border question in an attack. A task that fails is printed with its reason, and the bench goes on. Run the two tools at the same time.
+- [ ] **Step 5: Run** `npm run bench` twice. Both print the same table except times. Don't change a task because its result looks bad.
+- [ ] **Step 6: Commit.** `Measure Kavach against an ordinary browser tool`
+
+### Task 16: Documents and proof
+
+**Files:** `README.md`, `docs/threat-model.md`, `docs/architecture.md`, `docs/claude-code-settings.md`, this file
+
+- [ ] **Step 1: Prove each acceptance criterion** with the table below, and run every test in Chromium and in Chrome.
+- [ ] **Step 2: Update the documents.** Threat model: join version 2's section into the promises, now that all of it is built. README: the pass, the new tools, the measured table with its date, the limits. Architecture: decisions 8 to 12 (pass, border, tabs, handoff, bench) in a few lines each.
+- [ ] **Step 3: Fresh review of the whole branch.** Fix real problems. **Step 4: Commit.** `Document version 2 and what was measured`
+- [ ] **Step 5: List what the user should check by hand** in their own browser: a real sign-in pop-up, a passkey, a CAPTCHA, a real shop up to payment, and an old backup.
+
+## Where each acceptance criterion is proven
+
+| Brief, section 7 | Task |
+|---|---|
+| Shopping with one approval, and a question at payment | 8, 15 |
+| Widening, or acting after the end, is stopped | 7, 8 |
+| Private text doesn't cross without approval; gaps documented | 9, 10, 16 |
+| No password, code or saved detail in any output or log | 10, 11, 12, 13, 14 |
+| Nothing typed in a handoff reaches the agent meanwhile | 12 |
+| Outline sends less, and the task still completes | 11, 15 |
+| The receipt matches the record | 14 |
+| Version 1 vault and backup open | 1, 13 |
+| Version 1 tests pass | every task; the five changes are in 2, 4, 10 and 11 |
+| KavachBench runs with one command | 15 |
