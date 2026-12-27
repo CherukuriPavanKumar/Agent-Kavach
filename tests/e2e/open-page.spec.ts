@@ -20,9 +20,10 @@ test.afterEach(async () => {
   await site?.close();
 });
 
-/** The tabs that show the test site, by address. */
-function siteTabs() {
-  return kavach.context.pages().map((page) => page.url()).filter((url) => url.startsWith("http://"));
+/** Checks which tabs show the test site. Playwright hears about a new tab a moment after Chrome opens it. */
+async function expectTabs(...addresses: string[]) {
+  const open = () => kavach.context.pages().map((page) => page.url()).filter((url) => url.startsWith("http://"));
+  await expect.poll(open).toEqual(addresses);
 }
 
 test("offers exactly four tools", async () => {
@@ -36,24 +37,25 @@ test("offers exactly four tools", async () => {
 test("opens one tab and keeps using it", async () => {
   const orders = `${site.home}/orders`;
   expect(await agent.call("open_page", { address: site.home })).toEqual({ ok: true, tool: "open_page", address: `${site.home}/` });
-  expect(siteTabs()).toEqual([`${site.home}/`]);
+  await expectTabs(`${site.home}/`);
   expect(await agent.call("open_page", { address: orders })).toEqual({ ok: true, tool: "open_page", address: orders });
-  expect(siteTabs()).toEqual([orders]);
+  await expectTabs(orders);
 
   // The same page, at another place on it. Nothing loads, and it must not wait 15 seconds for that.
   const started = Date.now();
   expect(await agent.call("open_page", { address: `${orders}#last` })).toMatchObject({ ok: true });
   expect(Date.now() - started).toBeLessThan(5000);
-  expect(siteTabs()).toEqual([`${orders}#last`]);
+  await expectTabs(`${orders}#last`);
 
   await kavach.context.pages().find((page) => page.url().startsWith(orders))!.close();
   expect(await agent.call("open_page", { address: site.home })).toMatchObject({ ok: true });
-  expect(siteTabs()).toEqual([`${site.home}/`]);
+  await expectTabs(`${site.home}/`);
 });
 
 test("waits until the page has loaded", async () => {
   await agent.call("open_page", { address: site.home });
   await agent.call("open_page", { address: `${site.home}/slow` });
+  await expectTabs(`${site.home}/slow`);
   const page = kavach.context.pages().find((page) => page.url().endsWith("/slow"))!;
   expect(await page.title()).toBe("Slow");
 });
@@ -90,7 +92,7 @@ test("a new agent session doesn't get the old one's tab, and neither does a new 
 
   agent = await kavach.startAgent();
   await agent.call("open_page", { address: `${site.home}/orders` });
-  expect(siteTabs()).toEqual([`${site.home}/`, `${site.home}/orders`]);
+  await expectTabs(`${site.home}/`, `${site.home}/orders`);
 
   const panel = await kavach.openPanel();
   await panel.getByRole("button", { name: "Lock now" }).click();
@@ -98,7 +100,7 @@ test("a new agent session doesn't get the old one's tab, and neither does a new 
   expect(await agent.call("open_page", { address: site.home })).toEqual(refuse("locked"));
   await kavach.unlock();
   await agent.call("open_page", { address: `${site.home}/slow` });
-  expect(siteTabs()).toEqual([`${site.home}/`, `${site.home}/orders`, `${site.home}/slow`]);
+  await expectTabs(`${site.home}/`, `${site.home}/orders`, `${site.home}/slow`);
 });
 
 test("the output is only MCP messages, and the log says nothing about pages", async () => {

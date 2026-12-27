@@ -1,11 +1,11 @@
 import { chromium, type BrowserContext } from "@playwright/test";
 
+// Run with KAVACH_BROWSER=chrome to use the Google Chrome installed here, always with a temporary profile.
+const useChrome = process.env.KAVACH_BROWSER === "chrome";
+
 /** Starts a browser that has only the given unpacked extension loaded. Without a profile, it is a fresh one. */
 export async function launchWithExtension(dir: string, profile = "") {
-  const context = await chromium.launchPersistentContext(profile, {
-    channel: "chromium",
-    args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
-  });
+  const context = useChrome ? await launchChrome(dir, profile) : await launchChromium(dir, profile);
   try {
     const worker =
       context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker", { timeout: 10_000 }));
@@ -15,6 +15,26 @@ export async function launchWithExtension(dir: string, profile = "") {
     await context.close(); // don't leave a browser running when the extension fails to load
     throw error;
   }
+}
+
+function launchChromium(dir: string, profile: string): Promise<BrowserContext> {
+  return chromium.launchPersistentContext(profile, {
+    channel: "chromium",
+    args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
+  });
+}
+
+/** Google Chrome ignores --load-extension, so the extension is loaded through its developer tools. */
+async function launchChrome(dir: string, profile: string): Promise<BrowserContext> {
+  const context = await chromium.launchPersistentContext(profile, {
+    channel: "chrome",
+    ignoreDefaultArgs: ["--disable-extensions"],
+    args: ["--enable-unsafe-extension-debugging"],
+  });
+  const devtools = await context.browser()!.newBrowserCDPSession();
+  // Playwright's types don't list this command yet.
+  await devtools.send("Extensions.loadUnpacked" as "Browser.getVersion", { path: dir } as never);
+  return context;
 }
 
 /** Stops the extension's background worker, as Chrome does when it has been idle. */
