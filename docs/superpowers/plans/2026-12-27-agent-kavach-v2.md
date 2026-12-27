@@ -226,7 +226,7 @@ additions(pass: Pass, wanted: PassTerms): Partial<PassTerms>
 // ClickTarget gains: message: boolean   (a form with a visible <textarea> or text editor)
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 | Facts, in a pass with forms on | Decision |
 |---|---|
@@ -242,9 +242,9 @@ additions(pass: Pass, wanted: PassTerms): Partial<PassTerms>
 | Messages on, forms off, "Save" | ask |
 
   And one property test: for every combination of the facts above, `decideInPass` never asks less than version 1 unless `unasked` is set.
-- [ ] **Step 2: Write the failing browser test** `finds danger signs around a form`: one page for each place, plus one with the same words in a footer after the form, which gives none.
-- [ ] **Step 3: Run them.** FAIL. **Step 4: Implement.** **Step 5: Run everything.** PASS.
-- [ ] **Step 6: Commit.** `Decide what a pass may skip`
+- [x] **Step 2: Write the failing browser test** `finds danger signs around a form`: one page for each place, plus one with the same words in a footer after the form, which gives none.
+- [x] **Step 3: Run them.** FAIL. **Step 4: Implement.** **Step 5: Run everything.** PASS.
+- [x] **Step 6: Commit.** `Decide what a pass may skip`
 
 ### Task 6: The pass itself, and what outlives it
 

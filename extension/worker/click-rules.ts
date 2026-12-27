@@ -1,6 +1,6 @@
 // Decides whether you must say yes before a click. The rules are in section 10 of the design.
 
-import { readings } from "./danger.ts";
+import { readings, type Danger } from "./danger.ts";
 
 export type ClickFacts = {
   kind: "link" | "button";
@@ -13,7 +13,7 @@ export type ClickFacts = {
   plainSearch: boolean;
   kavachLogin: boolean; // it submits a login that Kavach has just filled
 };
-export type AskReason = "risky_word" | "submits_form" | "no_label";
+export type AskReason = "risky_word" | "submits_form" | "no_label" | "message" | Danger; // the last ones only inside a pass
 export type ClickDecision = { ask: false } | { ask: true; why: AskReason };
 
 const RISKY =
@@ -38,15 +38,18 @@ export function decideClick(facts: ClickFacts): ClickDecision {
     const others = [...texts, ...formTexts].flatMap(riskyWords).filter((word) => word !== "submit");
     return others.length > 0 || readings(facts.pageWords).some((text) => riskyPage.test(text)) ? { ask: true, why: "risky_word" } : { ask: false };
   }
-  // A link that leads nowhere runs a script when it is clicked, so it gets the rules for a button.
-  const isLink = facts.kind === "link" && facts.goesTo !== null && !/^\s*(#?\s*$|javascript:)/i.test(facts.goesTo);
-  const risky = isLink
+  const risky = leadsToPage(facts)
     ? texts.some((text) => startsRisky.test(text))
     : [...texts, ...formTexts].some((text) => riskyWords(text).length > 0);
   if (risky) return { ask: true, why: "risky_word" };
   if (facts.submits && !facts.plainSearch) return { ask: true, why: "submits_form" };
   if (facts.kind === "button" && !texts.some((text) => /[\p{L}\p{N}]/u.test(text))) return { ask: true, why: "no_label" };
   return { ask: false };
+}
+
+/** A link that leads nowhere runs a script when it is clicked, so it gets the rules for a button. */
+export function leadsToPage({ kind, goesTo }: Pick<ClickFacts, "kind" | "goesTo">): boolean {
+  return kind === "link" && goesTo !== null && !/^\s*(#?\s*$|javascript:)/i.test(goesTo);
 }
 
 function riskyWords(text: string): string[] {

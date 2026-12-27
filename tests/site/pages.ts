@@ -15,7 +15,14 @@ const userPage = (more = "") => `<title>Log in</title>
       <button>Next</button>
     </form>`;
 
+/** A page of the small shop. Every one has a "Log out" link, as pages do once you are logged in. */
+const shopPage = (title: string, rest: string) => `<title>${title}</title><a href="/shop/login">Log out</a><h1>${title}</h1>${rest}`;
+
 const words = "The quick brown fox jumps over the lazy dog. ";
+
+/** An ordinary form, with something in one place. */
+const signs = ({ title = "Step", attributes = 'action="/continue"', before = "", inside = "", after = "" }) =>
+  `<title>${title}</title>${before}<form method="post" ${attributes}>${inside}<label>City <input name="city"></label><button>Continue</button></form>${after}`;
 
 export const readingPages: Record<string, string | ((sites: Sites) => string)> = {
   // The two pages from section 11 of the design.
@@ -218,6 +225,34 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
     <button type="button" onclick="window.open('/sign-in-window', '', 'width=400,height=400')">Sign in with Other</button>`,
   "/sign-in-window": `<title>Window</title><p>Words in the window</p><a href="/orders" target="_blank">Help</a>
     <button type="button" onclick="window.close()">Finish</button>`,
+
+  // Forms that look harmless, except for one sign each. The last ones have none.
+  "/signs-title": signs({ title: "Payment" }),
+  "/signs-heading": signs({ before: "<h2>Delete your account</h2>" }),
+  "/signs-legend": signs({ inside: "<fieldset><legend>Two-factor sign-in</legend></fieldset>" }),
+  "/signs-name": signs({ attributes: 'aria-label="Delete your account"' }),
+  "/signs-before": signs({ before: "<p>This can't be undone.</p>" }),
+  "/signs-inside": signs({ inside: "<p>You will change your password.</p>" }),
+  "/signs-address": signs({ attributes: 'action="/account/delete"' }),
+  "/signs-card": signs({ inside: '<input autocomplete="cc-number" aria-label="Number">' }),
+  "/signs-password": signs({ inside: '<input type="password" aria-label="Secret">' }),
+  "/signs-text-box": signs({ inside: '<textarea aria-label="Your words"></textarea>' }),
+  "/signs-editor": signs({ inside: '<div contenteditable aria-label="Your words">Hi</div>' }),
+  "/signs-script": signs({ inside: '<input name="cvc"><textarea></textarea>' }).replace("<button>", '<button type="button">'),
+  "/signs-far-before": signs({ before: `<p>This can't be undone.</p><p>${words.repeat(8)}</p>` }),
+  "/signs-after": signs({ after: "<footer>Payment by card number. Delete your account. This can't be undone.</footer>" }),
+  "/signs-hidden-box": signs({ inside: '<textarea style="display:none"></textarea>' }),
+  "/signs-link": signs({ before: '<p><a href="/delete">Remove</a></p>' }),
+
+  // A small shop, from logging in to paying. See "nextPage" in server.ts for what each form leads to.
+  "/shop/login": loginWith("").replace('action="/login"', 'action="/shop/login"'),
+  "/shop/kettle": shopPage("Blue kettle", `<p>It holds 1.5 litres.</p>
+    <form method="post" action="/shop/cart-add"><label>Quantity <input name="quantity" value="1"></label><button>Add to cart</button></form>`),
+  "/shop/cart": shopPage("Your cart", `<p>1 blue kettle</p><form method="post" action="/shop/checkout"><button>Checkout</button></form>`),
+  "/shop/address": shopPage("Delivery address", `<form method="post" action="/shop/address">
+    <label>Full name <input id="name" name="name"></label><button>Continue</button></form>`),
+  "/shop/payment": shopPage("Payment", `<form method="post" action="/shop/order"><button>Place order</button></form>`),
+  "/shop/done": shopPage("Thank you", "<p>Your kettle is on its way.</p>"),
 
   // About 200,000 characters, with a button after every paragraph.
   "/long": `<title>Long</title>${Array.from({ length: 200 }, (_, i) => `<p>${i}: ${words.repeat(22)}</p><button>Button ${i}</button>`).join("")}`,

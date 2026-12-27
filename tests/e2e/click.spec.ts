@@ -114,3 +114,28 @@ test("a page's script doesn't act on a message that comes too late", async () =>
   expect(await shared.valueOf("#quantity")).toBe("2"); // so it was only the time
   await panel.close();
 });
+
+test("finds danger signs around a form", async () => {
+  const panel = await shared.kavach.openPanel();
+  /** What Kavach's script in the page says about its "Continue" button. */
+  const facts = () => panel.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: "http://localhost/*" });
+    for (let localId = 1; localId < 10; localId++) {
+      const message = { do: "describe_click", localId, until: Date.now() + 5000 };
+      const target = await chrome.tabs.sendMessage(tab!.id!, message).catch(() => null);
+      if (target?.label === "Continue") return { around: target.around, message: target.message, passwords: target.passwordFields };
+    }
+    throw new Error("There is no such button");
+  });
+  const none = { around: [] as string[], message: false, passwords: 0 };
+  for (const [page, expected] of [
+    ["title", { around: ["paying"] }], ["heading", { around: ["deleting"] }], ["legend", { around: ["security"] }],
+    ["name", { around: ["deleting"] }], ["before", { around: ["deleting"] }], ["inside", { around: ["security"] }],
+    ["address", { around: ["deleting"] }], ["card", { around: ["paying"] }], ["password", { around: ["security"], passwords: 1 }],
+    ["text-box", { message: true }], ["editor", { message: true }], ["script", { around: ["paying"], message: true }],
+    ["far-before", {}], ["after", {}], ["hidden-box", {}], ["link", {}],
+  ] as const) {
+    await open(`/signs-${page}`);
+    expect(await facts(), page).toEqual({ ...none, ...expected });
+  }
+});

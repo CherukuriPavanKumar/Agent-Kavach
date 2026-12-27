@@ -1,24 +1,39 @@
 // Looks around a button for signs that it does something serious: in the title, headings, nearby text, and its form.
 import { dangersAround, dangersInAddress, type Danger } from "../worker/danger.ts";
 import { isField } from "./describe.ts";
-import { headingsAbove } from "./forms.ts";
+import { headingsAbove, submitterOf } from "./forms.ts";
 import { isLike, own } from "./own.ts";
-import { isTextVisible } from "./visible.ts";
+import { isTextVisible, isVisible } from "./visible.ts";
 
 const NEARBY_CHARS = 300;
+const TEXT_BOX = "textarea, [contenteditable], [role=textbox]:not(input)";
 const CARD_FIELD = /\bcc-(?:number|csc|exp)|card.?(?:number|no\b)|cardnumber|ccnum|\bcv[vc]\b/i;
 
 /** Only the kinds of danger, not the words. So a title that keeps changing doesn't make every click out of date. */
 export function dangersNear(element: Element, form: HTMLFormElement | null, goesTo: string | null): Danger[] {
   const place = form ?? element;
+  const fields = form ? Array.from(own(form, "elements")) : [];
   const found = [
     ...dangersAround(headingsAbove(place)),
-    ...dangersAround(form ? textIn(form) : ""),
+    ...dangersAround(form ? `${own(form, "getAttribute").call(form, "aria-label") ?? ""} · ${textIn(form)}` : ""),
     ...dangersAround(textBefore(place)),
     ...dangersInAddress(goesTo ?? ""),
-    ...(form && Array.from(own(form, "elements")).some(isCardField) ? ["paying" as const] : []),
+    ...(fields.some(isCardField) ? ["paying" as const] : []),
+    ...(fields.some((field) => field.matches("input[type=password]")) ? ["security" as const] : []),
   ];
   return [...new Set(found)].sort();
+}
+
+/** Whether a form has a visible text box for more than one line. Outside a form, whether the element is one itself. */
+export function hasTextBox(element: Element, form: HTMLFormElement | null): boolean {
+  if (!form) return element.matches(TEXT_BOX);
+  const boxes = [...Array.from(own(form, "elements")), ...Array.from(own(form, "querySelectorAll").call(form, TEXT_BOX))];
+  return boxes.some((box) => box.matches(TEXT_BOX) && isVisible(box));
+}
+
+/** The form around something to click, also if only the page's script knows that they belong together. */
+export function formAround(element: Element): HTMLFormElement | null {
+  return submitterOf(element)?.form ?? element.closest("form");
 }
 
 function isCardField(field: Element): boolean {

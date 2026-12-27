@@ -1,7 +1,7 @@
 // Presses Enter in a field. A browser ignores a script's Enter key, except that the page's own scripts hear it.
 // So the page hears it first, and then Kavach sends the form itself, as the browser would for a person.
 import type { ClickTarget, EnterAnswer } from "../content-messages.ts";
-import { dangersNear } from "./around.ts";
+import { dangersNear, hasTextBox } from "./around.ts";
 import { inRightTab, wordsOn } from "./click.ts";
 import { describe, elementOf, isSame, labelOf } from "./describe.ts";
 import { isInSearch, isSearchField, NO_FORM, sendingFacts, type Submitter } from "./forms.ts";
@@ -29,6 +29,7 @@ export function describeEnter(localId: number): EnterAnswer | null {
       disabled: element.matches(":disabled, [aria-disabled=true]"),
       ...facts,
       around: dangersNear(element, sending?.form ?? null, facts.goesTo),
+      message: hasTextBox(element, sending?.form ?? null),
     },
   };
 }

@@ -22,6 +22,8 @@ type Shared = {
   click(label: string, signal?: AbortSignal): Promise<ToolResult>;
   /** Presses Enter in the field with this label. */
   enter(label: string): Promise<ToolResult>;
+  /** Asks for a pass as the agent does, and approves it as you do. "change" edits it first, in Kavach's window. */
+  givePass(wanted: object, change?: (window: BrowserPage) => Promise<unknown>): Promise<ToolResult>;
 };
 
 /** Call this once in a test file. The parts are filled in when each test starts. */
@@ -48,6 +50,13 @@ export function shareKavach(): Shared {
     },
     click: (label, signal) => shared.agent.call("click", { id: idOf(latest, label) }, signal),
     enter: (label) => shared.agent.call("press_enter", { id: idOf(latest, label) }),
+    async givePass(wanted, change = async () => {}) {
+      const result = shared.agent.call("request_pass", { goal: "Buy the blue kettle", sites: [shared.site.home], ...wanted });
+      const window = await approvalWindow(shared.kavach);
+      await change(window);
+      await press(window, "Approve");
+      return result;
+    },
   } as Shared;
 
   test.beforeAll(async () => {
@@ -85,7 +94,7 @@ export async function approvalWindow(kavach: Kavach): Promise<BrowserPage> {
 }
 
 /** Presses a button in that window. It closes at once, sometimes before the click is reported as done. */
-export async function press(window: BrowserPage, name: "Yes" | "No"): Promise<void> {
+export async function press(window: BrowserPage, name: "Yes" | "No" | "Approve" | "Refuse"): Promise<void> {
   await window.getByRole("button", { name }).click().catch((error) => {
     if (!window.isClosed()) throw error;
   });

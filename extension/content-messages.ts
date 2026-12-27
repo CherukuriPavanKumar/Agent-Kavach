@@ -49,6 +49,7 @@ export type ClickTarget = Omit<ClickFacts, "kavachLogin"> & {
   choices: number[]; // the fields in the form that a person could fill in
   newPassword: boolean; // a field for choosing a password, as on a sign-up form
   around: Danger[]; // signs in the title, headings, nearby text, form fields and form address
+  message: boolean; // its form has a large text box, so it probably sends a message
 };
 
 /** What Enter would do in a field, said as a click, because it mostly presses the form's button. */

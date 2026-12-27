@@ -19,6 +19,15 @@ const pages: Record<string, string | ((sites: Sites) => string)> = {
   ...readingPages,
 };
 
+/** Where the shop's forms lead. */
+const nextPage: Record<string, string> = {
+  "/shop/login": "/shop/kettle",
+  "/shop/cart-add": "/shop/cart",
+  "/shop/checkout": "/shop/address",
+  "/shop/address": "/shop/payment",
+  "/shop/order": "/shop/done",
+};
+
 /** Port 0 means any free one. */
 export async function startSite(port = 0) {
   const requests: string[] = []; // such as "GET /orders"
@@ -34,6 +43,15 @@ export async function startSite(port = 0) {
     if (path === "/login" && request.method === "POST") {
       logins.push(Object.fromEntries(new URLSearchParams(await text(request))));
       response.writeHead(303, { location: "/account?session=abc123" }).end();
+      return;
+    }
+    if (nextPage[path] && request.method === "POST") {
+      if (path === "/shop/login") logins.push(Object.fromEntries(new URLSearchParams(await text(request))));
+      response.writeHead(303, { location: nextPage[path] }).end();
+      return;
+    }
+    if (path === "/sent-on") {
+      response.writeHead(302, { location: `${sites.otherSite}/orders?token=abc123` }).end();
       return;
     }
     if (path === "/login-user" && request.method === "POST") {
@@ -75,5 +93,5 @@ export async function startSite(port = 0) {
 // Run directly: npm run site. Always the same port, so that a saved login keeps working.
 if (import.meta.main) {
   const { home } = await startSite(47900);
-  console.log(`The practice site is at ${home}/login\nPress Ctrl+C to stop it.`);
+  console.log(`The practice site is at ${home}/login\nThe practice shop is at ${home}/shop/login\nPress Ctrl+C to stop it.`);
 }

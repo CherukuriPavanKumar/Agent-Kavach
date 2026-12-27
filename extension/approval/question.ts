@@ -10,6 +10,10 @@ const reasons: Record<AskReason, string> = {
   risky_word: "This may send, change or delete something.",
   submits_form: "This sends a form.",
   no_label: "Kavach can't read what this button is for.",
+  message: "This may send a message.",
+  paying: "This looks like paying.",
+  deleting: "This looks like deleting something.",
+  security: "This looks like changing something about security, such as a password.",
 };
 
 const box = document.querySelector<HTMLElement>("#question")!;
