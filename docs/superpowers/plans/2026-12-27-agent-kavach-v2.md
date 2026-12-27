@@ -66,16 +66,16 @@ tests/bench/        run.ts, tasks.ts, kavach.ts, playwright.ts, site.ts
 - Create: `tests/fixtures/v1-backup.json`, made by version 1's code before anything else changes
 - Test: `extension/worker/backup.test.ts`
 
-- [ ] **Step 1: Make the fixture.** With a throwaway script in the scratchpad, use version 1's `createVault` and `exportVault` with `memoryStore`. Passphrase `maple-tiger-ocean-violin-desk`; login `shop` for `https://shop.example`, username `priya.sharma@example.com`, password `S3cret!pass-word`; detail NAME `Priya Sharma`. All invented.
-- [ ] **Step 2: Write the tests**
+- [x] **Step 1: Make the fixture.** With a throwaway script in the scratchpad, use version 1's `createVault` and `exportVault` with `memoryStore`. Passphrase `maple-tiger-ocean-violin-desk`; login `shop` for `https://shop.example`, username `priya.sharma@example.com`, password `S3cret!pass-word`; detail NAME `Priya Sharma`. All invented.
+- [x] **Step 2: Write the tests**
 
 | Test | Must hold |
 |---|---|
 | `a version 1 backup opens` | `importVault(fixture, passphrase, …)` → `"ok"`; after unlocking, the login, its secrets and the detail are exactly as above |
 | `a version 1 vault already in the browser opens` | The fixture's content set directly as `vault` in the local store unlocks, and `saveLogin` on it still works |
 
-- [ ] **Step 3: Run them.** PASS at once, because nothing has changed yet. Change one character of the fixture's `index.data` to see them fail, then put it back.
-- [ ] **Step 4: Commit.** `Keep a version 1 backup that must always open`
+- [x] **Step 3: Run them.** PASS at once, because nothing has changed yet. Change one character of the fixture's `index.data` to see them fail, then put it back.
+- [x] **Step 4: Commit.** `Keep a version 1 backup that must always open`
 
 ### Task 2: `press_enter`
 

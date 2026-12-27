@@ -1,6 +1,6 @@
 # Agent Kavach: design, version 2
 
-Status: waiting for approval.
+Status: approved on 2026-12-27.
 
 This builds on the [version 1 design](2026-12-26-agent-kavach-design.md). Anything not mentioned here stays as it is in version 1. The [version 2 brief](../../kavach-v2-brief.md) says what to build and why. Where this document differs from the brief, the user agreed on 2026-12-27.
 

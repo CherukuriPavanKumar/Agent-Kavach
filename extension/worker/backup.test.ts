@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { exportVault, importVault } from "./backup.ts";
 import { memoryStore } from "./memory-store.ts";
 import { deriveKey, seal } from "./vault-crypto.ts";
@@ -134,4 +135,30 @@ test("unlocking the old vault during an import doesn't open the new one", async 
   await local.set("vault", JSON.parse(file)); // the import finishes first
   assert.equal(await slow, false);
   assert.equal(await vault.state(), "locked");
+});
+
+// This file was made by version 1 itself, before version 2 changed anything. Never make it again.
+const version1 = await readFile(new URL("../../tests/fixtures/v1-backup.json", import.meta.url), "utf8");
+
+async function checkVersion1(vault: ReturnType<typeof emptyVault>["vault"]) {
+  assert.equal(await vault.unlock(PASSPHRASE), true);
+  const [login, ...others] = await vault.logins();
+  assert.deepEqual(others, []);
+  assert.deepEqual(login, { id: login!.id, name: "shop", sites: ["https://shop.example"] });
+  assert.deepEqual(await vault.openLogin(login!.id), { username: "priya.sharma@example.com", password: "S3cret!pass-word" });
+  assert.deepEqual(await vault.details(), [{ label: "MY_NAME", kind: "NAME", values: ["Priya Sharma"] }]);
+}
+
+test("a version 1 backup opens", async () => {
+  const { vault } = emptyVault();
+  assert.equal(await importVault(version1, PASSPHRASE, vault, false), "ok");
+  await checkVersion1(vault);
+});
+
+test("a version 1 vault already in the browser opens, and can be changed", async () => {
+  const { vault, local } = emptyVault();
+  await local.set("vault", JSON.parse(version1));
+  await checkVersion1(vault);
+  await vault.saveLogin({ ...shop, name: "bank" });
+  assert.deepEqual((await vault.logins()).map(({ name }) => name), ["shop", "bank"]);
 });
