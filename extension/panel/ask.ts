@@ -8,9 +8,14 @@ export async function ask(request: PanelRequest): Promise<PanelAnswer> {
   return answer;
 }
 
+/** Where a form shows what went wrong. */
+export function problemOf(form: HTMLFormElement): HTMLElement {
+  return form.querySelector<HTMLElement>(".problem")!;
+}
+
 /** Runs the work when the form is submitted, and shows any problem inside the form. */
 export function onSubmit(form: HTMLFormElement, work: (fields: FormData) => Promise<void>): void {
-  const problem = form.querySelector<HTMLElement>(".problem")!;
+  const problem = problemOf(form);
   const button = form.querySelector<HTMLButtonElement>("button:not([type])")!;
   form.addEventListener("submit", async (event) => {
     event.preventDefault(); // the browser would otherwise reload the panel

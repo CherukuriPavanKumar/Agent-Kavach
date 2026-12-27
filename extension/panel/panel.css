@@ -61,7 +61,8 @@ select {
   font: inherit;
 }
 
-ul {
+ul,
+ol {
   padding: 0;
   list-style: none;
 }
@@ -79,6 +80,14 @@ li button {
 #suggestion:not(:empty) {
   font: 15px/1.5 monospace;
   user-select: all;
+}
+
+#record pre {
+  max-height: 300px;
+  overflow: auto;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .problem {

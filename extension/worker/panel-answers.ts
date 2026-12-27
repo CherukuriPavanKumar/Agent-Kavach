@@ -1,9 +1,10 @@
 // Does what the side panel asks, and answers it. No answer ever contains a password.
 import type { PanelAnswer, PanelRequest } from "../panel-messages.ts";
 import type { startLink } from "./link.ts";
+import type { ActivityRecord } from "./record.ts";
 import type { Vault } from "./vault.ts";
 
-export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLink>) {
+export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLink>, record: ActivityRecord) {
   async function perform(request: PanelRequest): Promise<Partial<PanelAnswer>> {
     switch (request.do) {
       case "opened":
@@ -23,6 +24,8 @@ export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLi
         return {};
       case "entries":
         return { entries: { logins: await vault.logins(), details: await vault.details() } };
+      case "record":
+        return { record: await record.entries() };
       case "username":
         return { username: (await vault.openLogin(request.id)).username };
       case "save_login":

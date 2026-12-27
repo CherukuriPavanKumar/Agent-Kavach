@@ -1,7 +1,7 @@
 // The unlocked screen: the lists of logins and details, and the forms to add or change them.
 import type { Entries } from "../panel-messages.ts";
 import type { Detail, DetailInput, DetailKind, LoginInfo } from "../worker/vault.ts";
-import { ask, onSubmit } from "./ask.ts";
+import { ask, onSubmit, problemOf } from "./ask.ts";
 
 const loginList = document.querySelector<HTMLElement>("#logins")!;
 const loginForm = document.querySelector<HTMLFormElement>("#login")!;
@@ -47,7 +47,7 @@ function loginRow(login: LoginInfo): HTMLElement {
     await ask({ do: "delete_login", id: login.id });
     if (editedLogin === login.id) loginForm.reset();
   };
-  return row(login.name, [...login.sites, "Password: ••••••••"], edit, remove);
+  return row(loginForm, login.name, [...login.sites, "Password: ••••••••"], edit, remove);
 }
 
 onSubmit(loginForm, async (fields) => {
@@ -84,7 +84,7 @@ function detailRow(detail: Detail): HTMLElement {
     await ask({ do: "delete_detail", label: detail.label });
     if (editedDetail === detail.label) detailForm.reset();
   };
-  return row(`[${detail.label}]`, detail.values, edit, remove);
+  return row(detailForm, `[${detail.label}]`, detail.values, edit, remove);
 }
 
 onSubmit(detailForm, async (fields) => {
@@ -102,8 +102,11 @@ detailForm.addEventListener("reset", () => {
 
 // ---- Small helpers ----
 
-/** One saved entry with its Edit and Delete buttons. */
-function row(title: string, about: string[], edit: () => Promise<void>, remove: () => Promise<void>): HTMLElement {
+type Work = () => Promise<void>;
+
+/** One saved entry with its Edit and Delete buttons. A problem with either is shown in the form below the list. */
+function row(form: HTMLFormElement, title: string, about: string[], edit: Work, remove: Work): HTMLElement {
+  const showProblem = (error: Error) => (problemOf(form).textContent = error.message);
   const item = document.createElement("li");
   const name = document.createElement("strong");
   name.textContent = title;
@@ -113,16 +116,16 @@ function row(title: string, about: string[], edit: () => Promise<void>, remove: 
     return fact;
   });
 
-  const editButton = button("Edit", edit);
+  const editButton = button("Edit", () => edit().catch(showProblem));
   const deleteButton = button("Delete", async () => {
     if (deleteButton.textContent === "Delete") deleteButton.textContent = "Really delete?";
-    else await remove();
+    else await remove().catch(showProblem);
   });
   item.append(name, ...facts, editButton, deleteButton);
   return item;
 }
 
-function button(label: string, work: () => Promise<void>): HTMLButtonElement {
+function button(label: string, work: () => Promise<unknown>): HTMLButtonElement {
   const made = document.createElement("button");
   made.type = "button";
   made.textContent = label;

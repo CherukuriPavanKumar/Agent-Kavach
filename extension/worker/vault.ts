@@ -66,8 +66,8 @@ export function createVault({ local, session, now }: { local: Store; session: St
         logins: {},
         details: await seal(key, "details", { list: [], last: {} } satisfies DetailBook),
       };
+      await keepKey(key); // first, so that the new vault never looks locked
       await local.set(VAULT, file);
-      await keepKey(key);
     });
   }
 

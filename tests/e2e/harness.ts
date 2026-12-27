@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { PanelAnswer, PanelRequest } from "../../extension/panel-messages.ts";
 import { buildExtension } from "../../scripts/build-extension.ts";
 import { startServer } from "./agent.ts";
 import { launchWithExtension, stopWorker } from "./browser.ts";
@@ -71,6 +72,29 @@ export async function startKavach() {
     await panel.close();
   }
 
+  /** Closes all tabs and forgets everything except the pairing. */
+  async function startOver() {
+    const panel = await openPanel();
+    for (const page of browser.context.pages()) if (page !== panel) await page.close();
+    await panel.evaluate(async () => {
+      const pairing = await chrome.storage.local.get("pairingKey");
+      await chrome.storage.session.clear();
+      await chrome.storage.local.clear();
+      await chrome.storage.local.set(pairing);
+    });
+    await browser.context.newPage(); // the browser would close with its last tab
+    await panel.close();
+  }
+
+  /** Asks the worker for something, as the panel does. For setting up a test quickly. */
+  async function ask(request: PanelRequest): Promise<PanelAnswer> {
+    const panel = await openPanel();
+    const answer = await panel.evaluate((request): Promise<PanelAnswer> => chrome.runtime.sendMessage(request), request);
+    await panel.close();
+    if (answer.problem) throw new Error(answer.problem);
+    return answer;
+  }
+
   /** Starts a new agent session, and waits until the extension has connected to it. */
   async function startAgent() {
     const agent = await startServer({ KAVACH_HOME: home, KAVACH_PORT: String(port) });
@@ -99,6 +123,8 @@ export async function startKavach() {
     runPairCommand,
     pair,
     unlock,
+    startOver,
+    ask,
     startAgent,
     restartBrowser,
     stopWorker: () => stopWorker(browser.context, extensionId),

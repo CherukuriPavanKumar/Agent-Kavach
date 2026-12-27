@@ -1,24 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LOCK_AFTER_MS } from "../../shared/config.ts";
-import type { Store } from "./store.ts";
+import { memoryStore } from "./memory-store.ts";
 import { createVault, SESSION_ID } from "./vault.ts";
 
 const PASSPHRASE = "maple-tiger-ocean-violin-desk";
 const MINUTE = 60_000;
 const shop = { name: "shop", sites: ["https://shop.example"], username: "priya.s", password: "S3cret!pass" };
-
-/** A Store in memory. Like Chrome's, it keeps copies, so changing a value later changes nothing saved. */
-function memoryStore() {
-  const saved = new Map<string, string>();
-  const store: Store = {
-    get: async (key) => (saved.has(key) ? JSON.parse(saved.get(key)!) : undefined),
-    set: async (key, value) => void saved.set(key, JSON.stringify(value)),
-    remove: async (key) => void saved.delete(key),
-    keys: async () => [...saved.keys()],
-  };
-  return { ...store, text: () => JSON.stringify([...saved]) };
-}
 
 /** A vault with stores in memory and a clock the test controls. */
 function emptyVault() {
@@ -61,6 +49,21 @@ test("a weak passphrase can't create a vault", async () => {
   const { vault } = emptyVault();
   await assert.rejects(vault.create("too short"), /16 characters/);
   assert.equal(await vault.state(), "none");
+});
+
+test("a vault never looks locked while it is being created", async () => {
+  const { local, session, clock } = emptyVault();
+  const seen: string[] = [];
+  const watched = {
+    ...local,
+    set: async (key: string, value: unknown) => {
+      await local.set(key, value);
+      seen.push(await vault.state()); // the panel asks every second, so it can ask right now
+    },
+  };
+  const vault = createVault({ local: watched, session, now: () => clock.time });
+  await vault.create(PASSPHRASE);
+  assert.deepEqual(seen, ["unlocked"]);
 });
 
 test("creating a vault never replaces the one you have", async () => {

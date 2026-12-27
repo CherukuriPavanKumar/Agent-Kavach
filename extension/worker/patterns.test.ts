@@ -9,7 +9,7 @@ function found(text: string): string[] {
 
 test("finds emails, phone numbers, cards and codes", () => {
   assert.deepEqual(found("Write to help@shop.example."), ["EMAIL help@shop.example"]);
-  for (const phone of ["+91 98765 43210", "98765 43210", "(040) 2345 6789", "+1 (555) 010-9999", "555.010.9999", "+4712345678", "040 - 23456789"]) {
+  for (const phone of ["+91 98765 43210", "98765 43210", "(040) 2345 6789", "+1 (555) 010-9999", "555.010.9999", "+4712345678", "+33 6 12 34 56 78", "040 - 23456789"]) {
     assert.deepEqual(found(`Call ${phone}, please`), [`PHONE ${phone}`]);
   }
   for (const card of ["4242 4242 4242 4242", "4242-4242-4242-4242", "378282246310005"]) {
@@ -22,6 +22,7 @@ test("leaves ordinary numbers and words alone", () => {
   const ordinary = [
     "#58213", "2026-12-26", "₹1,499", "12:30", "4242", "internationalization", "Order OD9876543210",
     "2026-12-26 12:30", "26-12-2026 10:15", "12.26.2026 10:15", "Room 12, floor 3", "@handle",
+    "1 2 3 4 5 6 7 8 9 10", "0 1 1 2 3 5 8 13 21 34",
   ];
   for (const text of ordinary) assert.deepEqual(found(text), [], text);
 });

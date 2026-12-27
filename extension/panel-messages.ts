@@ -1,5 +1,6 @@
 // What the side panel can ask the worker, and what it gets back.
 import type { LinkStatus } from "./worker/link.ts";
+import type { RecordEntry } from "./worker/record.ts";
 import type { Detail, DetailInput, LoginInfo, LoginInput, VaultState } from "./worker/vault.ts";
 
 export type PanelRequest =
@@ -10,6 +11,7 @@ export type PanelRequest =
   | { do: "unlock"; passphrase: string }
   | { do: "lock" }
   | { do: "entries" } // list the logins and details
+  | { do: "record" } // what the agent has asked for and got
   | { do: "username"; id: string } // of one login, to edit it
   | { do: "save_login"; login: LoginInput }
   | { do: "delete_login"; id: string }
@@ -24,6 +26,7 @@ export type PanelAnswer = {
   vault: VaultState;
   code?: string;
   entries?: Entries;
+  record?: RecordEntry[]; // oldest first
   username?: string;
   problem?: string; // why it couldn't be done, in words for the user
 };

@@ -152,3 +152,49 @@ test("two open panels don't undo each other's changes", async () => {
     await expect(panel.locator("#details li")).toContainText(["one@mail.example", "+91 98765 43210"]);
   }
 });
+
+test("a problem with Edit or Delete is shown", async () => {
+  const panel = await kavach.openPanel();
+  await createVault(panel);
+  await addLogin(panel);
+  const { entries } = await kavach.ask({ do: "entries" });
+  // Another program or a damaged disk could do this. The list still shows the login, but it can't be opened.
+  await panel.evaluate(async (id) => {
+    const { vault } = await chrome.storage.local.get<{ vault: { logins: Record<string, unknown> } }>("vault");
+    delete vault.logins[id];
+    await chrome.storage.local.set({ vault });
+  }, entries!.logins[0]!.id);
+  await panel.locator("#logins").getByRole("button", { name: "Edit" }).click();
+  await expect(panel.getByRole("form", { name: "Login" }).getByRole("alert")).toHaveText("There is no such login.");
+});
+
+test("says why a half-filled form is gone when the vault locks by itself", async () => {
+  const panel = await kavach.openPanel();
+  await createVault(panel);
+  await panel.getByRole("form", { name: "Login" }).getByLabel("Name", { exact: true }).fill("half-finished");
+  await panel.evaluate(() => chrome.storage.session.set({ lastActive: Date.now() - 31 * 60_000 }));
+  const unlock = panel.locator("#unlock");
+  await expect(unlock.getByRole("alert")).toContainText("Anything you hadn't saved was cleared");
+
+  await panel.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
+  await unlock.getByRole("button", { name: "Unlock" }).click();
+  await panel.getByRole("button", { name: "Lock now" }).click();
+  await expect(unlock).toBeVisible();
+  await expect(unlock.getByRole("alert")).toBeEmpty(); // you locked it, so there is nothing to explain
+});
+
+test("the panel recovers when the worker can't answer at first", async () => {
+  const panel = await kavach.context.newPage();
+  await panel.addInitScript(() => {
+    const real = chrome.runtime.sendMessage.bind(chrome.runtime);
+    let first = true;
+    chrome.runtime.sendMessage = ((request: unknown) => {
+      if (!first) return real(request);
+      first = false;
+      return Promise.resolve({ problem: "Something went wrong inside Kavach." });
+    }) as typeof chrome.runtime.sendMessage;
+  });
+  await panel.goto(`chrome-extension://${kavach.extensionId}/panel/panel.html`);
+  await expect(panel.getByRole("button", { name: "Create vault" })).toBeVisible();
+  await expect(panel.locator("#status")).toHaveText("Not paired");
+});

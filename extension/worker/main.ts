@@ -1,7 +1,10 @@
 // Starts the worker, and connects its parts to Chrome's events.
 import type { PanelRequest } from "../panel-messages.ts";
+import { forgetItems } from "./items.ts";
 import { startLink } from "./link.ts";
+import { forgetLabels } from "./outgoing.ts";
 import { createPanelAnswers } from "./panel-answers.ts";
+import { createRecord } from "./record.ts";
 import { createRouter } from "./router.ts";
 import { localStore, sessionStore } from "./store.ts";
 import { forgetTab } from "./tab.ts";
@@ -11,8 +14,16 @@ const CONNECT_ALARM = "connect";
 const LOCK_ALARM = "lock";
 
 const vault = createVault({ local: localStore, session: sessionStore, now: Date.now });
-const link = startLink(createRouter(vault), forgetTab); // a new agent session starts without a tab
-const answer = createPanelAnswers(vault, link);
+const record = createRecord(sessionStore);
+const link = startLink(createRouter(vault, record), startSession);
+const answer = createPanelAnswers(vault, link, record);
+
+/** A new agent session gets nothing from the last one: no tab, no item numbers and no labels. */
+async function startSession(): Promise<void> {
+  await forgetTab();
+  await forgetItems();
+  await forgetLabels();
+}
 
 // An alarm wakes the worker even after Chrome has stopped it.
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -27,7 +38,7 @@ void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 chrome.runtime.onMessage.addListener((request: PanelRequest, sender, sendResponse) => {
   // Only Kavach's own pages may ask. A script inside a web page has that page's origin instead.
   if (sender.origin !== location.origin) return;
-  void answer(request).then(sendResponse);
+  void answer(request).then(sendResponse, () => sendResponse({ problem: "Something went wrong inside Kavach." }));
   return true; // keeps the channel open for the answer
 });
 

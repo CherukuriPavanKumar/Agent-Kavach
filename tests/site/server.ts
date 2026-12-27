@@ -4,13 +4,18 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
+import { pdf, readingPages } from "./pages.ts";
 
 const SLOW_MS = 1500;
 
-const pages: Record<string, string> = {
+type Sites = { home: string; otherSite: string };
+
+/** Every page, by path. A page that needs the site's own addresses is made when asked for. */
+const pages: Record<string, string | ((sites: Sites) => string)> = {
   "/": "<title>Home</title><h1>Welcome</h1>",
   "/orders": "<title>Orders</title><h1>Your orders</h1>",
   "/slow": "<title>Slow</title><h1>This page took a while</h1>",
+  ...readingPages,
 };
 
 export async function startSite() {
@@ -19,19 +24,28 @@ export async function startSite() {
     const path = new URL(request.url!, "http://localhost").pathname;
     requests.push(`${request.method} ${path}`);
     if (path === "/slow") await sleep(SLOW_MS);
+    if (path === "/file.pdf") {
+      response.writeHead(200, { "content-type": "application/pdf" }).end(pdf);
+      return;
+    }
+    if (path === "/moved") {
+      response.writeHead(302, { location: "/orders?token=abc123" }).end();
+      return;
+    }
     const page = pages[path];
     response.writeHead(page ? 200 : 404, { "content-type": "text/html; charset=utf-8" });
-    response.end(`<!doctype html>${page ?? "Not found"}`);
+    response.end(`<!doctype html>${typeof page === "function" ? page(sites) : (page ?? "Not found")}`);
   }).listen(0, "127.0.0.1");
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;
+  const sites: Sites = { home: `http://localhost:${port}`, otherSite: `http://127.0.0.1:${port}` };
   const count = (method: string, path: string) => requests.filter((seen) => seen === `${method} ${path}`).length;
 
   return {
-    home: `http://localhost:${port}`,
-    otherSite: `http://127.0.0.1:${port}`,
+    ...sites,
     visits: (path: string) => count("GET", path),
     posts: (path: string) => count("POST", path),
+    forgetVisits: () => void (requests.length = 0),
     async close() {
       server.closeAllConnections();
       server.close();

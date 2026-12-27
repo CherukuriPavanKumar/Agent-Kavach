@@ -12,6 +12,10 @@ const NUMBER = /\+?\(?\d(?:[ \u00a0\u2009\u202f().-]{0,3}\d)*/g;
 // 2026-12-26, 26.12.2026 and 12-26-2026. Next to a time, one would look like a phone number.
 const DATE = /(?<!\d)(?:(?:19|20)\d\d([-.])[0-3]?\d\1[0-3]?\d|[0-3]?\d([-.])[0-3]?\d\2(?:19|20)\d\d)(?!\d)/g;
 
+// Written numbers have few groups: "4242 4242 4242 4242 123", "+33 6 12 34 56 78". A list of numbers has many.
+const CARD_GROUPS = 5;
+const PHONE_GROUPS = 7;
+
 /** Everything found, in order, without overlaps. */
 export function findPatterns(text: string): Pattern[] {
   const found: Pattern[] = [];
@@ -43,7 +47,7 @@ function findCards(text: string): Span[] {
     for (let first = 0; first < groups.length; first++) {
       let digits = "";
       let last = -1;
-      for (let i = first; i < groups.length && digits.length + groups[i]!.digits.length <= 19; i++) {
+      for (let i = first; i < groups.length && i < first + CARD_GROUPS && digits.length + groups[i]!.digits.length <= 19; i++) {
         digits += groups[i]!.digits;
         if (digits.length >= 13 && hasCheckDigit(digits)) last = i;
       }
@@ -72,7 +76,7 @@ function findPhones(text: string): Span[] {
         while (count(groups, first, last) < needed) last++;
       }
       const digits = count(groups, first, last);
-      if (digits >= needed && digits <= 15) {
+      if (digits >= needed && digits <= 15 && last - first < PHONE_GROUPS) {
         phones.push({ start: first === 0 ? start : groups[first]!.start, end: groups[last]!.end });
       }
       first = last + 1;
