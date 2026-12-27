@@ -16,11 +16,13 @@ export async function startKavach() {
   process.env.KAVACH_HOME = home; // for an ExtensionLink made inside a test
 
   await buildExtension({ out: extensionDir, port, approvalMs: 3000 });
-  const { context, extensionId, close } = await launchWithExtension(extensionDir);
+  const profile = path.join(base, "profile"); // Chrome's own folder, where the vault is saved
+  let browser = await launchWithExtension(extensionDir, profile);
+  const { extensionId } = browser;
 
   /** Opens the side panel's page in a tab, because Playwright can't click Chrome's own toolbar. */
   async function openPanel() {
-    const page = await context.newPage();
+    const page = await browser.context.newPage();
     await page.goto(`chrome-extension://${extensionId}/panel/panel.html`);
     return page;
   }
@@ -48,17 +50,26 @@ export async function startKavach() {
     await panel.close();
   }
 
+  /** Closes the browser and starts it again with the same profile, as a person would. */
+  async function restartBrowser() {
+    await browser.close();
+    browser = await launchWithExtension(extensionDir, profile);
+  }
+
   return {
-    context,
+    get context() {
+      return browser.context; // a new one after each restart
+    },
     extensionId,
     home,
     port,
     openPanel,
     runPairCommand,
     pair,
-    stopWorker: () => stopWorker(context, extensionId),
+    restartBrowser,
+    stopWorker: () => stopWorker(browser.context, extensionId),
     async close() {
-      await close();
+      await browser.close();
       await rm(base, { recursive: true, force: true });
     },
   };

@@ -5,13 +5,13 @@ import { checkProof, keyFromCode, newCode, newNonce, prove } from "../../shared/
 import { parseLinkMessage, type LinkMessage, type ToolRequest, type ToolResult } from "../../shared/messages.ts";
 import { refuse } from "../../shared/refusals.ts";
 import { localStore, sessionStore } from "./store.ts";
+import { SESSION_ID } from "./vault.ts";
 
 export type LinkStatus = "not_paired" | "pairing" | "waiting" | "connected";
 
 const PAIR_RETRY_MS = 2000;
 const HANDSHAKE_WAIT_MS = 10_000;
 const KEY = "pairingKey"; // in localStore
-const LAST_SESSION = "lastSession"; // in sessionStore
 
 export function startLink(
   onRequest: (request: ToolRequest, signal: AbortSignal) => Promise<ToolResult>,
@@ -69,9 +69,9 @@ export function startLink(
       return;
     }
 
-    if (welcome.sessionId !== (await sessionStore.get(LAST_SESSION))) {
+    if (welcome.sessionId !== (await sessionStore.get(SESSION_ID))) {
       await onNewSession();
-      await sessionStore.set(LAST_SESSION, welcome.sessionId);
+      await sessionStore.set(SESSION_ID, welcome.sessionId);
     }
     if (socket !== current) return;
     connected = true;

@@ -8,6 +8,70 @@
   </head>
   <body>
     <h1>Kavach</h1>
+
+    <form id="create" autocomplete="off" hidden>
+      <h2>Create your vault</h2>
+      <p>
+        The passphrase opens your vault. <strong>A forgotten passphrase can't be recovered</strong>, not even by
+        Kavach, so keep a copy somewhere safe.
+      </p>
+      <button id="suggest" type="button">Suggest one</button>
+      <output id="suggestion"></output>
+      <label>New passphrase <input name="passphrase" type="password" autocomplete="off" required /></label>
+      <label>Type it again <input name="again" type="password" autocomplete="off" required /></label>
+      <button>Create vault</button>
+      <p class="problem" role="alert"></p>
+    </form>
+
+    <form id="unlock" autocomplete="off" hidden>
+      <h2>Your vault is locked</h2>
+      <label>Passphrase <input name="passphrase" type="password" autocomplete="off" required /></label>
+      <button>Unlock</button>
+      <p class="problem" role="alert"></p>
+    </form>
+
+    <main id="unlocked" hidden>
+      <button id="lock" type="button">Lock now</button>
+
+      <h2>Logins</h2>
+      <ul id="logins"></ul>
+      <form id="login" aria-label="Login" autocomplete="off">
+        <h3>Add a login</h3>
+        <label>Name <input name="name" placeholder="shop" required /></label>
+        <label>Sites, one per line <textarea name="sites" rows="2" placeholder="https://shop.example" required></textarea></label>
+        <label>Username <input name="username" autocomplete="off" /></label>
+        <label>Password <input name="password" type="password" autocomplete="off" /></label>
+        <button>Save</button>
+        <button type="reset">Clear</button>
+        <p class="problem" role="alert"></p>
+      </form>
+
+      <h2>My details</h2>
+      <p>Kavach hides these from the agent. It sees only the label, such as [MY_EMAIL].</p>
+      <ul id="details"></ul>
+      <form id="detail" aria-label="Detail" autocomplete="off">
+        <h3>Add a detail</h3>
+        <label>
+          Kind
+          <select name="kind">
+            <option value="NAME">Name</option>
+            <option value="EMAIL">Email</option>
+            <option value="PHONE">Phone</option>
+            <option value="ADDRESS">Address</option>
+            <option value="OTHER">Other</option>
+          </select>
+        </label>
+        <label>
+          Values: one per line, for different ways of writing the same thing
+          <textarea name="values" rows="2" required></textarea>
+        </label>
+        <button>Save</button>
+        <button type="reset">Clear</button>
+        <p class="problem" role="alert"></p>
+      </form>
+    </main>
+
+    <h2>Connection</h2>
     <p id="status" role="status">Checking…</p>
     <button id="pair" type="button">Pair</button>
     <section id="pairing" hidden>

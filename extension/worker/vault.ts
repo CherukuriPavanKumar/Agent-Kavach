@@ -1,0 +1,247 @@
+// The vault: your logins and details, encrypted on disk.
+// While it is unlocked, only its key is in memory. Each login is decrypted when needed and never kept.
+import { KDF_ROUNDS, LOCK_AFTER_MS } from "../../shared/config.ts";
+import { fromBase64Url, toBase64Url } from "../../shared/bytes.ts";
+import { isStrongEnough } from "./passphrase.ts";
+import type { Store } from "./store.ts";
+import { deriveKey, exportKey, importKey, open, seal, type Sealed } from "./vault-crypto.ts";
+
+export type VaultState = "none" | "locked" | "unlocked";
+export type LoginInfo = { id: string; name: string; sites: string[] };
+export type LoginInput = { id?: string; name: string; sites: string[]; username: string; password: string };
+export type Detail = { label: string; kind: DetailKind; values: string[] };
+export type DetailKind = "NAME" | "EMAIL" | "PHONE" | "ADDRESS" | "OTHER";
+export type Vault = ReturnType<typeof createVault>;
+
+type LoginSecrets = { username: string; password: string };
+type VaultFile = {
+  version: 1;
+  kdf: { name: "PBKDF2"; hash: "SHA-256"; rounds: number; salt: string };
+  index: Sealed; // LoginInfo[]
+  logins: Record<string, Sealed>; // LoginSecrets, by login ID
+  details: Sealed; // Detail[]
+};
+
+const VAULT = "vault"; // in local storage
+const KEY = "vaultKey"; // in session storage, only while unlocked
+const LAST_ACTIVE = "lastActive"; // in session storage
+/** In session storage: which agent session we last spoke to. The only thing that locking keeps. */
+export const SESSION_ID = "lastSession";
+
+const loginSlot = (id: string) => `login:${id}`;
+
+export function createVault({ local, session, now }: { local: Store; session: Store; now: () => number }) {
+  // Changes run one after another. Two at the same time would each overwrite the other's work.
+  let lastChange: Promise<unknown> = Promise.resolve();
+  function inTurn<T>(change: () => Promise<T>): Promise<T> {
+    const result = lastChange.then(change);
+    lastChange = result.catch(() => {});
+    return result;
+  }
+
+  async function readFile(): Promise<VaultFile | undefined> {
+    return (await local.get(VAULT)) as VaultFile | undefined;
+  }
+
+  /** Also locks the vault if its time is up. */
+  async function state(): Promise<VaultState> {
+    if (!(await readFile())) return "none";
+    if (!(await session.get(KEY))) return "locked";
+    const lastActive = (await session.get(LAST_ACTIVE)) as number;
+    if (now() - lastActive < LOCK_AFTER_MS) return "unlocked";
+    await lock();
+    return "locked";
+  }
+
+  async function create(passphrase: string): Promise<void> {
+    if (!isStrongEnough(passphrase)) {
+      throw new Error("Use at least 16 characters, with at least 5 different ones.");
+    }
+    return inTurn(async () => {
+      if (await readFile()) throw new Error("There is already a vault.");
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const key = await deriveKey(passphrase, salt, KDF_ROUNDS);
+      const file: VaultFile = {
+        version: 1,
+        kdf: { name: "PBKDF2", hash: "SHA-256", rounds: KDF_ROUNDS, salt: toBase64Url(salt) },
+        index: await seal(key, "index", []),
+        logins: {},
+        details: await seal(key, "details", []),
+      };
+      await local.set(VAULT, file);
+      await keepKey(key);
+    });
+  }
+
+  /** Gives false if the passphrase is wrong. */
+  async function unlock(passphrase: string): Promise<boolean> {
+    const file = await readFile();
+    const salt = file && fromBase64Url(file.kdf.salt);
+    if (!file || !salt) return false;
+    const key = await deriveKey(passphrase, salt, file.kdf.rounds);
+    try {
+      await open(key, "index", file.index); // only the right key can open it
+    } catch {
+      return false;
+    }
+    await keepKey(key);
+    return true;
+  }
+
+  async function keepKey(key: CryptoKey): Promise<void> {
+    await session.set(LAST_ACTIVE, now());
+    await session.set(KEY, await exportKey(key));
+  }
+
+  async function lock(): Promise<void> {
+    for (const name of await session.keys()) {
+      if (name !== SESSION_ID) await session.remove(name);
+    }
+  }
+
+  /** Call this when the agent does something. It starts the 30 minutes again. */
+  async function touch(): Promise<void> {
+    if ((await state()) === "unlocked") await session.set(LAST_ACTIVE, now());
+  }
+
+  async function unlocked(): Promise<{ file: VaultFile; key: CryptoKey }> {
+    const opened = (await state()) === "unlocked";
+    const file = await readFile();
+    const key = await session.get(KEY);
+    if (!opened || !file || !key) throw new Error("The vault is locked.");
+    return { file, key: await importKey(key as string) };
+  }
+
+  async function logins(): Promise<LoginInfo[]> {
+    const { file, key } = await unlocked();
+    return (await open(key, "index", file.index)) as LoginInfo[];
+  }
+
+  /** Decrypts one login. Use it at once and don't store it. */
+  async function openLogin(id: string): Promise<LoginSecrets> {
+    const { file, key } = await unlocked();
+    const sealed = file.logins[id];
+    if (!sealed) throw new Error("There is no such login.");
+    return (await open(key, loginSlot(id), sealed)) as LoginSecrets;
+  }
+
+  /** Adds a login, or changes the one with this ID. An empty password then keeps the saved one. */
+  function saveLogin(input: LoginInput): Promise<void> {
+    return inTurn(async () => {
+      const { file, key } = await unlocked();
+      const index = await logins();
+      const id = input.id ?? crypto.randomUUID();
+      const login: LoginInfo = { id, name: checkName(input.name), sites: checkSites(input.sites) };
+      if (index.some((other) => other.name === login.name && other.id !== id)) {
+        throw new Error("There is already a login with that name.");
+      }
+      const password = input.password || (input.id ? (await openLogin(input.id)).password : "");
+      if (!password) throw new Error("A login needs a password.");
+
+      const place = index.findIndex((other) => other.id === id);
+      if (place === -1) index.push(login);
+      else index[place] = login;
+      const secrets: LoginSecrets = { username: input.username, password };
+      file.logins[id] = await seal(key, loginSlot(id), secrets);
+      file.index = await seal(key, "index", index);
+      await local.set(VAULT, file);
+    });
+  }
+
+  function deleteLogin(id: string): Promise<void> {
+    return inTurn(async () => {
+      const { file, key } = await unlocked();
+      const index = await logins();
+      delete file.logins[id];
+      file.index = await seal(key, "index", index.filter((login) => login.id !== id));
+      await local.set(VAULT, file);
+    });
+  }
+
+  async function details(): Promise<Detail[]> {
+    const { file, key } = await unlocked();
+    return (await open(key, "details", file.details)) as Detail[];
+  }
+
+  /** Replaces the whole list. A new detail has an empty label, and gets its real one here. */
+  function saveDetails(list: Detail[]): Promise<void> {
+    return inTurn(async () => {
+      const { file, key } = await unlocked();
+      const checked = list.map((detail) => ({ ...detail, values: checkValues(detail.values) }));
+      file.details = await seal(key, "details", addLabels(checked, await details()));
+      await local.set(VAULT, file);
+    });
+  }
+
+  return {
+    state, create, unlock, lock, touch,
+    logins, openLogin, saveLogin, deleteLogin,
+    details, saveDetails,
+  };
+}
+
+function checkName(name: string): string {
+  if (!/^[a-z0-9-]{1,40}$/.test(name)) {
+    throw new Error("A login's name can have only small letters, digits and dashes, up to 40.");
+  }
+  return name;
+}
+
+/** Shortens each address to its site, such as https://shop.example, and removes repeats. */
+function checkSites(addresses: string[]): string[] {
+  const sites = addresses.map((address) => {
+    const url = parseAddress(address);
+    const ownMachine = url?.hostname === "localhost" || url?.hostname === "127.0.0.1";
+    const safe = url?.protocol === "https:" || (url?.protocol === "http:" && ownMachine);
+    // Each site is written out in full. A * would look as if it covered several, but match none.
+    return url && safe && !url.hostname.includes("*") ? url.origin : null;
+  });
+  if (sites.length === 0 || sites.includes(null)) {
+    throw new Error("Write each site in full, starting with https://, such as https://shop.example");
+  }
+  return [...new Set(sites as string[])];
+}
+
+function parseAddress(address: string): URL | null {
+  try {
+    return new URL(address);
+  } catch {
+    return null;
+  }
+}
+
+/** One letter would match all over a page, so a value needs at least two letters or digits. */
+function checkValues(values: string[]): string[] {
+  const trimmed = values.map((value) => value.trim()).filter((value) => value !== "");
+  const tooShort = (value: string) => (value.match(/[\p{L}\p{N}]/gu) ?? []).length < 2;
+  if (trimmed.length === 0 || trimmed.some(tooShort)) {
+    throw new Error("Each value needs at least 2 letters or digits.");
+  }
+  return trimmed;
+}
+
+/** Numbers the new details: MY_EMAIL, then MY_EMAIL_2. The ones already saved keep their labels. */
+function addLabels(list: Detail[], saved: Detail[]): Detail[] {
+  const seen = new Set<string>();
+  for (const { label, kind } of list) {
+    if (label === "") continue;
+    const known = saved.some((detail) => detail.label === label && detail.kind === kind);
+    if (!known || seen.has(label)) throw new Error("A saved detail can't change its label.");
+    seen.add(label);
+  }
+
+  const taken = [...saved];
+  return list.map((detail) => {
+    if (detail.label !== "") return detail;
+    const numbers = taken.filter(({ kind }) => kind === detail.kind).map(({ label }) => labelNumber(label));
+    const next = Math.max(0, ...numbers) + 1;
+    const labelled = { ...detail, label: next === 1 ? `MY_${detail.kind}` : `MY_${detail.kind}_${next}` };
+    taken.push(labelled);
+    return labelled;
+  });
+}
+
+/** 1 for MY_EMAIL, 2 for MY_EMAIL_2. */
+function labelNumber(label: string): number {
+  return Number(label.match(/\d+$/)?.[0] ?? 1);
+}

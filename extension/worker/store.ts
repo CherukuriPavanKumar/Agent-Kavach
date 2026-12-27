@@ -5,6 +5,7 @@ export type Store = {
   get(key: string): Promise<unknown>;
   set(key: string, value: unknown): Promise<void>;
   remove(key: string): Promise<void>;
+  keys(): Promise<string[]>;
 };
 
 export const localStore = chromeStore(chrome.storage.local);
@@ -17,5 +18,6 @@ function chromeStore(area: chrome.storage.StorageArea): Store {
     get: async (key) => (await area.get(key))[key],
     set: (key, value) => area.set({ [key]: value }),
     remove: (key) => area.remove(key),
+    keys: async () => Object.keys(await area.get()),
   };
 }

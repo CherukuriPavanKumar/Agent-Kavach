@@ -1,17 +1,25 @@
 // Starts the worker, and connects its parts to Chrome's events.
-import type { PanelAnswer, PanelRequest } from "../panel-messages.ts";
+import type { PanelRequest } from "../panel-messages.ts";
 import { startLink } from "./link.ts";
-import { handleRequest } from "./router.ts";
+import { createPanelAnswers } from "./panel-answers.ts";
+import { createRouter } from "./router.ts";
+import { localStore, sessionStore } from "./store.ts";
+import { createVault } from "./vault.ts";
 
 const CONNECT_ALARM = "connect";
+const LOCK_ALARM = "lock";
 
-const link = startLink(handleRequest, async () => {}); // nothing is remembered between sessions yet
+const vault = createVault({ local: localStore, session: sessionStore, now: Date.now });
+const link = startLink(createRouter(vault), async () => {}); // nothing is remembered between sessions yet
+const answer = createPanelAnswers(vault, link);
 
 // An alarm wakes the worker even after Chrome has stopped it.
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === CONNECT_ALARM) void link.connect();
+  if (alarm.name === LOCK_ALARM) void vault.state(); // locks the vault if its time is up
 });
-void createConnectAlarm();
+void createAlarm(CONNECT_ALARM, 0.5);
+void createAlarm(LOCK_ALARM, 1);
 
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
@@ -22,17 +30,8 @@ chrome.runtime.onMessage.addListener((request: PanelRequest, sender, sendRespons
   return true; // keeps the channel open for the answer
 });
 
-async function answer(request: PanelRequest): Promise<PanelAnswer> {
-  if (request.do === "pair") {
-    const code = await link.pair();
-    return { status: link.status(), code };
-  }
-  if (request.do === "opened") await link.connect();
-  return { status: link.status() };
-}
-
-async function createConnectAlarm(): Promise<void> {
-  // Creating it again would restart its 30 seconds, so only do it when it's missing.
-  if (await chrome.alarms.get(CONNECT_ALARM)) return;
-  await chrome.alarms.create(CONNECT_ALARM, { periodInMinutes: 0.5 });
+async function createAlarm(name: string, minutes: number): Promise<void> {
+  // Creating it again would restart its time, so only do it when it's missing.
+  if (await chrome.alarms.get(name)) return;
+  await chrome.alarms.create(name, { periodInMinutes: minutes });
 }

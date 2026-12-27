@@ -1,0 +1,27 @@
+// How the panel's forms and buttons ask the worker for things.
+import type { PanelAnswer, PanelRequest } from "../panel-messages.ts";
+
+/** Sends one request to the worker. Fails, with words for the user, if it couldn't be done. */
+export async function ask(request: PanelRequest): Promise<PanelAnswer> {
+  const answer: PanelAnswer = await chrome.runtime.sendMessage(request);
+  if (answer.problem) throw new Error(answer.problem);
+  return answer;
+}
+
+/** Runs the work when the form is submitted, and shows any problem inside the form. */
+export function onSubmit(form: HTMLFormElement, work: (fields: FormData) => Promise<void>): void {
+  const problem = form.querySelector<HTMLElement>(".problem")!;
+  const button = form.querySelector<HTMLButtonElement>("button:not([type])")!;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault(); // the browser would otherwise reload the panel
+    problem.textContent = "";
+    button.disabled = true; // so a double click doesn't submit twice
+    try {
+      await work(new FormData(form));
+    } catch (error) {
+      problem.textContent = (error as Error).message;
+    }
+    button.disabled = false;
+  });
+  form.addEventListener("reset", () => (problem.textContent = ""));
+}

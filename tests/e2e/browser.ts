@@ -1,8 +1,8 @@
 import { chromium, type BrowserContext } from "@playwright/test";
 
-/** Starts a fresh browser that has only the given unpacked extension loaded. */
-export async function launchWithExtension(dir: string) {
-  const context = await chromium.launchPersistentContext("", {
+/** Starts a browser that has only the given unpacked extension loaded. Without a profile, it is a fresh one. */
+export async function launchWithExtension(dir: string, profile = "") {
+  const context = await chromium.launchPersistentContext(profile, {
     channel: "chromium",
     args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
   });

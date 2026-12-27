@@ -25,3 +25,62 @@ pre,
   font: 15px/1.5 monospace;
   user-select: all; /* one click selects all of it */
 }
+
+h2 {
+  margin-top: 28px;
+  font-size: 16px;
+}
+
+h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+form:not([hidden]) {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+form p {
+  margin: 0;
+}
+
+label {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+
+input,
+textarea,
+select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px;
+  font: inherit;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  margin-bottom: 14px;
+  overflow-wrap: anywhere; /* long addresses would otherwise widen the panel */
+}
+
+li button {
+  margin: 4px 8px 0 0;
+  padding: 2px 10px;
+}
+
+#suggestion:not(:empty) {
+  font: 15px/1.5 monospace;
+  user-select: all;
+}
+
+.problem {
+  color: light-dark(#b3261e, #f2b8b5);
+}

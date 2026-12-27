@@ -1,0 +1,261 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { KDF_ROUNDS, LOCK_AFTER_MS } from "../../shared/config.ts";
+import type { Store } from "./store.ts";
+import { createVault, SESSION_ID } from "./vault.ts";
+
+const PASSPHRASE = "maple-tiger-ocean-violin-desk";
+const MINUTE = 60_000;
+const shop = { name: "shop", sites: ["https://shop.example"], username: "priya.s", password: "S3cret!pass" };
+
+/** A Store in memory. Like Chrome's, it keeps copies, so changing a value later changes nothing saved. */
+function memoryStore() {
+  const saved = new Map<string, string>();
+  const store: Store = {
+    get: async (key) => (saved.has(key) ? JSON.parse(saved.get(key)!) : undefined),
+    set: async (key, value) => void saved.set(key, JSON.stringify(value)),
+    remove: async (key) => void saved.delete(key),
+    keys: async () => [...saved.keys()],
+  };
+  return { ...store, text: () => JSON.stringify([...saved]) };
+}
+
+/** A vault with stores in memory and a clock the test controls. */
+function emptyVault() {
+  const local = memoryStore();
+  const session = memoryStore();
+  const clock = { time: 1_000_000 };
+  const vault = createVault({ local, session, now: () => clock.time });
+  return { vault, local, session, clock };
+}
+
+async function openVault() {
+  const parts = emptyVault();
+  await parts.vault.create(PASSPHRASE);
+  return parts;
+}
+
+// ---- Opening and locking ----
+
+test("a new vault opens with its passphrase", async () => {
+  const { vault } = emptyVault();
+  assert.equal(await vault.state(), "none");
+  assert.equal(await vault.unlock(PASSPHRASE), false); // nothing to unlock
+
+  await vault.create(PASSPHRASE);
+  assert.equal(await vault.state(), "unlocked");
+  await vault.lock();
+  assert.equal(await vault.state(), "locked");
+  assert.equal(await vault.unlock(PASSPHRASE), true);
+  assert.equal(await vault.state(), "unlocked");
+});
+
+test("wrong passphrase does not unlock", async () => {
+  const { vault } = await openVault();
+  await vault.lock();
+  assert.equal(await vault.unlock("maple-tiger-ocean-violin-dusk"), false);
+  assert.equal(await vault.state(), "locked");
+});
+
+test("a weak passphrase can't create a vault", async () => {
+  const { vault } = emptyVault();
+  await assert.rejects(vault.create("too short"), /16 characters/);
+  assert.equal(await vault.state(), "none");
+});
+
+test("creating a vault never replaces the one you have", async () => {
+  const { vault } = await openVault();
+  await vault.saveLogin(shop);
+  await assert.rejects(vault.create("another-long-passphrase"), /already/);
+  assert.equal((await vault.logins()).length, 1);
+});
+
+test("uses the number of rounds in the design", async () => {
+  const { local } = await openVault();
+  const saved = (await local.get("vault")) as { kdf: { rounds: number } };
+  assert.equal(saved.kdf.rounds, KDF_ROUNDS);
+});
+
+test("while locked, nothing can be read or changed", async () => {
+  const { vault } = await openVault();
+  await vault.saveLogin(shop);
+  const id = (await vault.logins())[0]!.id;
+  await vault.lock();
+
+  await assert.rejects(vault.logins(), /locked/);
+  await assert.rejects(vault.details(), /locked/);
+  await assert.rejects(vault.openLogin(id), /locked/);
+  await assert.rejects(vault.saveLogin({ ...shop, name: "other" }), /locked/);
+  await assert.rejects(vault.deleteLogin(id), /locked/);
+  await assert.rejects(vault.saveDetails([]), /locked/);
+});
+
+test("locking clears everything in session storage except the session ID", async () => {
+  const { vault, session } = await openVault();
+  await session.set(SESSION_ID, "session-1");
+  await session.set("record", ["something the agent saw"]);
+  await vault.lock();
+  assert.deepEqual(await session.keys(), [SESSION_ID]);
+});
+
+test("locks after 30 minutes without agent activity", async () => {
+  const { vault, session, clock } = await openVault();
+  clock.time += 29 * MINUTE;
+  assert.equal(await vault.state(), "unlocked");
+  await vault.touch();
+  clock.time += 2 * MINUTE; // 31 minutes since opening, 2 since the agent did something
+  assert.equal(await vault.state(), "unlocked");
+
+  clock.time += LOCK_AFTER_MS - 2 * MINUTE;
+  await assert.rejects(vault.logins(), /locked/); // even if nobody asks for the state first
+  assert.equal(await vault.state(), "locked");
+  assert.deepEqual(await session.keys(), []);
+});
+
+test("activity after the time is up does not keep the vault open", async () => {
+  const { vault, clock } = await openVault();
+  clock.time += LOCK_AFTER_MS;
+  await vault.touch();
+  assert.equal(await vault.state(), "locked");
+});
+
+// ---- What is stored ----
+
+test("stored vault contains nothing readable", async () => {
+  const { vault, local } = await openVault();
+  await vault.saveLogin({ ...shop, name: "my-favourite-shop" });
+  await vault.saveDetails([{ label: "", kind: "NAME", values: ["Priya Sharma"] }]);
+  const text = local.text();
+  // All long enough that encrypted text won't contain them by chance.
+  for (const secret of ["my-favourite-shop", "shop.example", shop.username, shop.password, "Sharma", "MY_NAME", PASSPHRASE]) {
+    assert.ok(!text.includes(secret), secret);
+  }
+});
+
+test("session storage never holds a password", async () => {
+  const { vault, session } = await openVault();
+  await vault.saveLogin(shop);
+  const id = (await vault.logins())[0]!.id;
+  assert.equal((await vault.openLogin(id)).password, shop.password);
+  assert.ok(!session.text().includes(shop.password));
+  assert.ok(!session.text().includes(PASSPHRASE));
+});
+
+test("a sealed login can't be moved to another slot", async () => {
+  const { vault, local } = await openVault();
+  await vault.saveLogin(shop);
+  await vault.saveLogin({ ...shop, name: "bank", sites: ["https://bank.example"], password: "other-pass" });
+  const [first, second] = await vault.logins();
+
+  const saved = (await local.get("vault")) as { logins: Record<string, unknown> };
+  const { [first!.id]: a, [second!.id]: b } = saved.logins;
+  saved.logins = { [first!.id]: b, [second!.id]: a };
+  await local.set("vault", saved);
+
+  await assert.rejects(vault.openLogin(first!.id));
+  await assert.rejects(vault.openLogin(second!.id));
+});
+
+// ---- Logins ----
+
+test("a login can be saved, changed and deleted", async () => {
+  const { vault } = await openVault();
+  await vault.saveLogin(shop);
+  const { id } = (await vault.logins())[0]!;
+  assert.deepEqual(await vault.logins(), [{ id, name: "shop", sites: ["https://shop.example"] }]);
+
+  await vault.saveLogin({ ...shop, id, name: "my-shop", password: "new-pass" });
+  assert.deepEqual(await vault.logins(), [{ id, name: "my-shop", sites: ["https://shop.example"] }]);
+  assert.deepEqual(await vault.openLogin(id), { username: "priya.s", password: "new-pass" });
+
+  await vault.deleteLogin(id);
+  assert.deepEqual(await vault.logins(), []);
+  await assert.rejects(vault.openLogin(id), /no such login/i);
+});
+
+test("an empty password keeps the saved one, but a new login needs one", async () => {
+  const { vault } = await openVault();
+  await assert.rejects(vault.saveLogin({ ...shop, password: "" }), /password/);
+  await vault.saveLogin(shop);
+  const { id } = (await vault.logins())[0]!;
+  await vault.saveLogin({ ...shop, id, username: "new-name", password: "" });
+  assert.deepEqual(await vault.openLogin(id), { username: "new-name", password: shop.password });
+});
+
+test("login names are simple and unique", async () => {
+  const { vault } = await openVault();
+  await vault.saveLogin(shop);
+  for (const name of ["", "My Shop", "Shop", "shop.example", "a".repeat(41)]) {
+    await assert.rejects(vault.saveLogin({ ...shop, name }), /name/i, name);
+  }
+  await assert.rejects(vault.saveLogin(shop), /already/);
+  assert.equal((await vault.logins()).length, 1);
+});
+
+test("saving two logins at once keeps both", async () => {
+  const { vault } = await openVault();
+  await Promise.all([vault.saveLogin(shop), vault.saveLogin({ ...shop, name: "bank" })]);
+  assert.deepEqual((await vault.logins()).map((login) => login.name), ["shop", "bank"]);
+});
+
+test("sites must be exact", async () => {
+  const { vault } = await openVault();
+  const sites = [
+    "https://shop.example/login?next=1",
+    "https://SHOP.example",
+    " https://www.shop.example ",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000/",
+  ];
+  await vault.saveLogin({ ...shop, sites });
+  assert.deepEqual((await vault.logins())[0]!.sites, [
+    "https://shop.example", // written twice above, saved once
+    "https://www.shop.example",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+  ]);
+
+  const refused = ["http://shop.example", "shop.example", "ftp://shop.example", "http://localhost.shop.example", "https://*.shop.example", ""];
+  for (const site of refused) {
+    await assert.rejects(vault.saveLogin({ ...shop, name: "other", sites: [site] }), /https/, site);
+  }
+  await assert.rejects(vault.saveLogin({ ...shop, name: "other", sites: [] }), /https/);
+});
+
+// ---- My details ----
+
+test("a detail keeps its label, and a new one never takes a label in use", async () => {
+  const { vault } = await openVault();
+  await vault.saveDetails([
+    { label: "", kind: "EMAIL", values: ["one@mail.example"] },
+    { label: "", kind: "EMAIL", values: [" two@mail.example ", ""] },
+    { label: "", kind: "PHONE", values: ["+91 98765 43210"] },
+  ]);
+  const [one, two, phone] = await vault.details();
+  assert.equal(one!.label, "MY_EMAIL");
+  assert.deepEqual(two, { label: "MY_EMAIL_2", kind: "EMAIL", values: ["two@mail.example"] });
+  assert.equal(phone!.label, "MY_PHONE");
+
+  // The first email is deleted. The second must not become MY_EMAIL, nor must the new one be MY_EMAIL_2.
+  await vault.saveDetails([{ label: "", kind: "EMAIL", values: ["three@mail.example"] }, two!, phone!]);
+  assert.deepEqual((await vault.details()).map((detail) => detail.label), ["MY_EMAIL_3", "MY_EMAIL_2", "MY_PHONE"]);
+});
+
+test("labels can't be made up, repeated or moved to another kind", async () => {
+  const { vault } = await openVault();
+  await vault.saveDetails([{ label: "", kind: "NAME", values: ["Priya Sharma"] }]);
+  const [name] = await vault.details();
+  await assert.rejects(vault.saveDetails([{ ...name!, label: "MY_BOSS" }]), /label/);
+  await assert.rejects(vault.saveDetails([name!, name!]), /label/);
+  await assert.rejects(vault.saveDetails([{ ...name!, kind: "PHONE" }]), /label/);
+  assert.deepEqual(await vault.details(), [name]);
+});
+
+test("details shorter than 2 letters or digits are rejected", async () => {
+  const { vault } = await openVault();
+  for (const values of [["J"], ["J."], ["--"], ["Jo", "J"], [], [" "]]) {
+    await assert.rejects(vault.saveDetails([{ label: "", kind: "NAME", values }]), /2 letters or digits/);
+  }
+  await vault.saveDetails([{ label: "", kind: "NAME", values: ["Jo", "प्रिया"] }]);
+  assert.equal((await vault.details()).length, 1);
+});

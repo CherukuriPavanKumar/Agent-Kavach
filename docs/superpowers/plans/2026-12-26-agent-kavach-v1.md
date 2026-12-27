@@ -39,6 +39,7 @@ shared/     config.ts      fixed values above, port, extension ID
             messages.ts    tool requests, results, page items, link messages (zod)
             refusals.ts    every refusal code and its exact text
             handshake.ts   pairing key and proofs (Web Crypto; runs in Node and Chrome)
+            bytes.ts       bytes to text and back
 server/     main.ts        starts the MCP server
             tools.ts       the four tools
             listen.ts      opens the port and checks who connects
@@ -54,11 +55,14 @@ extension/  manifest.json, globals.d.ts (values set by the build)
             tab.ts         the Kavach tab, script injection, item IDs
             vault.ts       vault contents, unlock and lock
             vault-crypto.ts, passphrase.ts, backup.ts
+            panel-answers.ts  does what the panel asks
             patterns.ts, labels.ts, masking.ts
             click-rules.ts, fill-rules.ts
             approvals.ts, record.ts
   content/  main.ts, read.ts, visible.ts, act.ts
   panel/    panel.html, panel.css, panel.ts, words.ts
+            ask.ts         requests to the worker, and forms
+            entries.ts     lists and forms for logins and details
   approval/ approval.html, approval.ts
 scripts/    build-extension.ts
 tests/      probe/  site/  e2e/
@@ -401,7 +405,7 @@ isStrongEnough(passphrase: string): boolean    // at least 16 characters and at 
 ```
   Stored under the local key `vault`: `{ version: 1, kdf: { name: "PBKDF2", hash: "SHA-256", rounds, salt }, index: Sealed, logins: Record<string, Sealed>, details: Sealed }`. A detail's label is `MY_<KIND>`, then `MY_<KIND>_2` and so on. It is set when the detail is created and never changes.
 
-- [ ] **Step 1: Write the failing tests** (`now` and in-memory stores are passed in)
+- [x] **Step 1: Write the failing tests** (`now` and in-memory stores are passed in)
 
 ```ts
 test("wrong passphrase does not unlock", ...)            // unlock → false, state "locked"
@@ -413,14 +417,14 @@ test("sites must be exact", ...)                          // saves "https://shop
 test("details shorter than 2 letters or digits are rejected", ...)
 ```
 
-- [ ] **Step 2: Run them.** `npm test` → FAIL.
-- [ ] **Step 3: Implement the vault.** The unlock key is kept in `storage.session` as base64, because `CryptoKey` objects can't be stored there. `state()` checks the 30-minute limit every time, and a one-minute alarm also locks. Every unlocked tool request calls `touch()`; keepalives don't.
-- [ ] **Step 4: Add the word list.** Download EFF's large word list (`https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt`, 7,776 words) into `words.ts`, with its source and licence in a comment.
-- [ ] **Step 5: Extend the panel.** Three screens: create a vault (passphrase twice, "Suggest one", and a warning that a forgotten passphrase can't be recovered), unlock, and unlocked. The unlocked screen has Logins, My details, Connection and "Lock now". Saved passwords are shown only as dots.
-- [ ] **Step 6: Update the router.** It returns `locked` when the vault isn't unlocked. Until their tasks are done, tools return `no_page` when it is.
-- [ ] **Step 7: Write and run the browser test.** `tests/e2e/vault.spec.ts`: create a vault, add a login, stop the worker, and check that it is still unlocked. Press "Lock now" → `send` gives `locked`. Restart the browser with the same profile → locked, and the passphrase opens it.
+- [x] **Step 2: Run them.** `npm test` → FAIL.
+- [x] **Step 3: Implement the vault.** The unlock key is kept in `storage.session` as base64, because `CryptoKey` objects can't be stored there. `state()` checks the 30-minute limit every time, and a one-minute alarm also locks. Every unlocked tool request calls `touch()`; keepalives don't.
+- [x] **Step 4: Add the word list.** Download EFF's large word list (`https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt`, 7,776 words) into `words.ts`, with its source and licence in a comment.
+- [x] **Step 5: Extend the panel.** Three screens: create a vault (passphrase twice, "Suggest one", and a warning that a forgotten passphrase can't be recovered), unlock, and unlocked. The unlocked screen has Logins, My details, Connection and "Lock now". Saved passwords are shown only as dots.
+- [x] **Step 6: Update the router.** It returns `locked` when the vault isn't unlocked. Until their tasks are done, tools return `no_page` when it is.
+- [x] **Step 7: Write and run the browser test.** `tests/e2e/vault.spec.ts`: create a vault, add a login, stop the worker, and check that it is still unlocked. Press "Lock now" → `send` gives `locked`. Restart the browser with the same profile → locked, and the passphrase opens it.
   Run: `npm run check && npm test && npm run e2e` → PASS.
-- [ ] **Step 8: Commit.** `git add extension tests docs && git commit -m "Add the encrypted vault and its panel"`
+- [x] **Step 8: Commit.** `git add extension tests docs && git commit -m "Add the encrypted vault and its panel"`
 - [ ] **Step 9: Fresh reviewer** for Tasks 1 to 4.
 
 ---

@@ -7,6 +7,8 @@
 //
 // Uses only Web Crypto, which works the same in Node and in Chrome.
 
+import { fromBase64Url, toBase64Url, utf8 } from "./bytes.ts";
+
 export type Role = "server" | "extension";
 
 const CODE_LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // no I, L, O or U: too easy to misread
@@ -83,25 +85,4 @@ function cleanCode(code: string): string {
     .replace(/[^0-9A-Z]/g, "")
     .replaceAll("O", "0")
     .replace(/[IL]/g, "1");
-}
-
-function utf8(text: string) {
-  return new TextEncoder().encode(text);
-}
-
-// base64url is a way to write bytes as plain letters and digits.
-function toBase64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replaceAll("=", "");
-}
-
-function fromBase64Url(text: string) {
-  try {
-    const binary = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
-    return Uint8Array.from(binary, (letter) => letter.charCodeAt(0));
-  } catch {
-    return null;
-  }
 }
