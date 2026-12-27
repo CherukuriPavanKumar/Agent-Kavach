@@ -2,6 +2,7 @@
 // While it is unlocked, only its key is in memory. Each login is decrypted when needed and never kept.
 import { KDF_ROUNDS, LOCK_AFTER_MS } from "../../shared/config.ts";
 import { fromBase64Url, toBase64Url } from "../../shared/bytes.ts";
+import { createQueue } from "./in-turn.ts";
 import { isStrongEnough } from "./passphrase.ts";
 import type { Store } from "./store.ts";
 import { deriveKey, exportKey, importKey, open, seal, type Sealed } from "./vault-crypto.ts";
@@ -34,13 +35,7 @@ export const SESSION_ID = "lastSession";
 const loginSlot = (id: string) => `login:${id}`;
 
 export function createVault({ local, session, now }: { local: Store; session: Store; now: () => number }) {
-  // Changes run one after another. Two at the same time would each overwrite the other's work.
-  let lastChange: Promise<unknown> = Promise.resolve();
-  function inTurn<T>(change: () => Promise<T>): Promise<T> {
-    const result = lastChange.then(change);
-    lastChange = result.catch(() => {});
-    return result;
-  }
+  const inTurn = createQueue(); // two changes at the same time would each overwrite the other's work
 
   async function readFile(): Promise<VaultFile | undefined> {
     return (await local.get(VAULT)) as VaultFile | undefined;

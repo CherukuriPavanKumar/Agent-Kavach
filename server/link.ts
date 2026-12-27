@@ -1,5 +1,5 @@
 // The server's side of the connection to the extension.
-// Passes on one request at a time and brings back its result, or a plain reason why there is none.
+// Passes on each request and brings back its result, or a plain reason why there is none.
 import { randomUUID } from "node:crypto";
 import { EventEmitter, once } from "node:events";
 import type { AddressInfo } from "node:net";

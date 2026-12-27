@@ -4,13 +4,14 @@ import { startLink } from "./link.ts";
 import { createPanelAnswers } from "./panel-answers.ts";
 import { createRouter } from "./router.ts";
 import { localStore, sessionStore } from "./store.ts";
+import { forgetTab } from "./tab.ts";
 import { createVault } from "./vault.ts";
 
 const CONNECT_ALARM = "connect";
 const LOCK_ALARM = "lock";
 
 const vault = createVault({ local: localStore, session: sessionStore, now: Date.now });
-const link = startLink(createRouter(vault), async () => {}); // nothing is remembered between sessions yet
+const link = startLink(createRouter(vault), forgetTab); // a new agent session starts without a tab
 const answer = createPanelAnswers(vault, link);
 
 // An alarm wakes the worker even after Chrome has stopped it.

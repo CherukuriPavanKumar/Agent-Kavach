@@ -6,7 +6,10 @@ import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { buildExtension } from "../../scripts/build-extension.ts";
+import { startServer } from "./agent.ts";
 import { launchWithExtension, stopWorker } from "./browser.ts";
+
+const PASSPHRASE = "maple-tiger-ocean-violin-desk";
 
 export async function startKavach() {
   const base = await mkdtemp(path.join(tmpdir(), "kavach-e2e-"));
@@ -50,6 +53,35 @@ export async function startKavach() {
     await panel.close();
   }
 
+  /** Creates the vault, or unlocks the one there is. */
+  async function unlock() {
+    const panel = await openPanel();
+    const create = panel.getByLabel("New passphrase");
+    const locked = panel.getByLabel("Passphrase", { exact: true });
+    await create.or(locked).filter({ visible: true }).waitFor();
+    if (await create.isVisible()) {
+      await create.fill(PASSPHRASE);
+      await panel.getByLabel("Type it again").fill(PASSPHRASE);
+      await panel.getByRole("button", { name: "Create vault" }).click();
+    } else {
+      await locked.fill(PASSPHRASE);
+      await panel.getByRole("button", { name: "Unlock" }).click();
+    }
+    await panel.getByRole("button", { name: "Lock now" }).waitFor();
+    await panel.close();
+  }
+
+  /** Starts a new agent session, and waits until the extension has connected to it. */
+  async function startAgent() {
+    const agent = await startServer({ KAVACH_HOME: home, KAVACH_PORT: String(port) });
+    const panel = await openPanel();
+    const connected = panel.locator("#status", { hasText: /^Connected$/ });
+    // Opening the panel makes Kavach try at once, in case the server wasn't ready the first time.
+    while (!(await connected.waitFor({ timeout: 1000 }).then(() => true, () => false))) await panel.reload();
+    await panel.close();
+    return agent;
+  }
+
   /** Closes the browser and starts it again with the same profile, as a person would. */
   async function restartBrowser() {
     await browser.close();
@@ -66,6 +98,8 @@ export async function startKavach() {
     openPanel,
     runPairCommand,
     pair,
+    unlock,
+    startAgent,
     restartBrowser,
     stopWorker: () => stopWorker(browser.context, extensionId),
     async close() {

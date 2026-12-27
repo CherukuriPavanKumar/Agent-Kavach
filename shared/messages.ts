@@ -12,17 +12,24 @@ z.config({ jitless: true });
 
 const itemId = z.int().positive();
 
-export const toolRequestSchema = z.discriminatedUnion("tool", [
-  z.strictObject({ tool: z.literal("open_page"), address: z.string() }),
-  z.strictObject({ tool: z.literal("read_page"), part: z.int().positive().optional() }),
-  z.strictObject({ tool: z.literal("click"), id: itemId }),
-  z.strictObject({
-    tool: z.literal("fill"),
+/** What each tool takes. The server shows these to the agent. */
+export const toolInputs = {
+  open_page: z.strictObject({ address: z.string() }),
+  read_page: z.strictObject({ part: z.int().positive().optional() }),
+  click: z.strictObject({ id: itemId }),
+  fill: z.strictObject({
     fields: z
       .array(z.strictObject({ id: itemId, value: z.union([z.string(), z.boolean()]) }))
       .min(1)
       .max(30),
   }),
+};
+
+export const toolRequestSchema = z.discriminatedUnion("tool", [
+  toolInputs.open_page.extend({ tool: z.literal("open_page") }),
+  toolInputs.read_page.extend({ tool: z.literal("read_page") }),
+  toolInputs.click.extend({ tool: z.literal("click") }),
+  toolInputs.fill.extend({ tool: z.literal("fill") }),
 ]);
 export type ToolRequest = z.infer<typeof toolRequestSchema>;
 
