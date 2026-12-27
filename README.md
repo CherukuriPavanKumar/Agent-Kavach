@@ -76,3 +76,7 @@ To try it without a real account, run `npm run site`. It starts a practice shop 
 
 - [Design](docs/superpowers/specs/2026-12-26-agent-kavach-design.md): how it works, and why
 - [Threat model](docs/threat-model.md) and [decisions](docs/architecture.md)
+
+## Licence
+
+[MIT](LICENSE): anyone may use, change and share this code if they keep the licence notice. It comes with no warranty.
