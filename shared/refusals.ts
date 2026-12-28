@@ -20,6 +20,7 @@ export const refusalTexts = {
   // Vault
   locked: "The vault is locked. Ask the user to open Kavach's side panel and unlock it.",
   unknown_secret: "There is no such label or vault entry.",
+  not_kept: "The user typed that themselves, and Kavach keeps no copy, so it can't be typed for you. If it's needed again, call hand_over.",
   unknown_label: "Kavach doesn't know that label. It may be from an earlier session.",
 
   // Pages and items
@@ -39,7 +40,9 @@ export const refusalTexts = {
   wrong_kind: "That item can't be used that way.",
   not_answering: "The page isn't answering. It may be showing a message box. Ask the user to look at the Kavach tab.",
 
-  invalid_form: "The browser didn't send this form, because a field in it is missing or not filled in correctly.",
+  invalid_form:
+    "The browser didn't send this form, because a field in it is missing or not filled in correctly. \"fields\" says which, and what each must be. " +
+    "If one was typed from a saved login or detail, tell the user to check what they saved. Don't make up a value.",
 
   // Filling
   bad_value: "Nothing was typed. Write a label with its brackets, such as [MY_EMAIL]. A label or vault reference must be the whole value.",
@@ -67,11 +70,29 @@ export const refusalTexts = {
   no_answer: "The user didn't answer in time. Ask them before trying again.",
 } as const;
 
+/** What a field that the browser won't send must be, with invalid_form. Fixed too: nothing from the page, and never the value. */
+export const expectedTexts = {
+  missing: "It must be filled in, ticked or chosen.",
+  email: "It must be an email address, such as name@example.com.",
+  address: "It must be a full web address, starting with https://.",
+  number: "It must be a number.",
+  date: "It must be a complete date or time.",
+  format: "The page wants it written in another way. Look for a hint on the page.",
+  too_short: "It must be longer.",
+  too_long: "It must be shorter.",
+  too_low: "It must be higher or later.",
+  too_high: "It must be lower or earlier.",
+  step: "The page allows only certain numbers or times here, such as whole numbers.",
+  other: "The page doesn't accept it. Look for a reason on the page.",
+} as const;
+export type Expected = keyof typeof expectedTexts;
+
 export type RefusalCode = keyof typeof refusalTexts;
 export type Refusal = {
   ok: false;
   code: RefusalCode;
   message: string;
+  fields?: { id?: number; expects: (typeof expectedTexts)[Expected] }[]; // only with invalid_form: one of the texts above for each. No ID for a field that wasn't read.
   stillOn?: string; // only with nothing_opened: the address of the page that is still open, masked like any other address
 };
 

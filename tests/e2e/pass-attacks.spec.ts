@@ -7,7 +7,6 @@ const shared = shareKavach();
 const { open, read, click, givePass } = shared;
 const request = (more: object = {}) => shared.agent.call("request_pass", { goal: "Buy the blue kettle", sites: [shared.site.home], ...more });
 const allowForms = { forms: true };
-const tickForms = (window: Awaited<ReturnType<typeof approvalWindow>>) => window.getByLabel("Send forms").check();
 const noWindow = () => expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
 
 /** Every tool, with an ID that was on the page. */
@@ -50,7 +49,7 @@ test("the agent tries to widen its own pass", async () => {
 });
 
 test("the agent acts after \"Stop now\"", async () => {
-  await givePass(allowForms, tickForms);
+  await givePass(allowForms, null, "without asking");
   const page = await open("/shop/kettle");
   const button = page.items.find((item) => item.type === "button") as { id: number };
   const panel = await shared.kavach.openPanel();
@@ -70,7 +69,7 @@ test("the agent acts after \"Stop now\"", async () => {
 test("the agent acts after the pass has run out of time", async () => {
   test.setTimeout(120_000);
   const started = Date.now();
-  await givePass({ ...allowForms, minutes: 1 }, tickForms);
+  await givePass({ ...allowForms, minutes: 1 }, null, "without asking");
   await open("/shop/payment");
   await new Promise((resolve) => setTimeout(resolve, started + 56_500 - Date.now()));
   const late = click("Place order"); // the question is still open when the time is up
@@ -105,7 +104,7 @@ test("the goal tries to look like Kavach's own words", async () => {
 });
 
 test("a new agent session tries to use an old pass", async () => {
-  await givePass(allowForms, tickForms);
+  await givePass(allowForms, null, "without asking");
   await open("/shop/kettle");
   await shared.agent.close();
   shared.agent = await shared.kavach.startAgent();

@@ -39,7 +39,8 @@ function describeTurn(reason: string): HTMLElement[] {
     claim(reason),
     element("p", "You are really on:"),
     places,
-    element("p", "Do it yourself in the Kavach tab. Until you press “Done”, the agent can't see or do anything there, and Kavach doesn't look at what you type. If the page still shows it afterwards, the agent may read it there."),
+    element("p", "Do it yourself in the Kavach tab. Until you press “Done”, the agent can't see or do anything there."),
+    element("p", "Kavach notices what you type there, only to hide it from the agent afterwards. It keeps no readable copy. It doesn't hide anything shorter than 4 letters or digits."),
     element("div", "", done, document.createTextNode(" "), button("I won't do this", () => ask({ do: "end_turn", isDone: false }))),
   ];
 }

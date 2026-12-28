@@ -6,7 +6,7 @@ import type { FieldAnswer, FieldTarget } from "../content-messages.ts";
 import { movingText } from "./border-rules.ts";
 import { askAtBorder } from "./cross.ts";
 import { checkLabelFill, checkVaultFill, parseValue, type LastFill, type LoginPart } from "./fill-rules.ts";
-import { findItem, siteOf, type ItemRef } from "./items.ts";
+import { findItem, isStillCalled, siteOf, type ItemRef } from "./items.ts";
 import { knownLabel, maskOptions, noteFilledCode, noteFilledLogin, noteWritten } from "./outgoing.ts";
 import type { Spot } from "./pass-rules.ts";
 import type { Done, Typed } from "./record.ts";
@@ -138,7 +138,7 @@ export async function lastFill(): Promise<LastFill | null> {
 async function planField(item: ItemRef, value: Value, turn: Turn): Promise<Planned | RefusalCode> {
   if (item.type === "link" || item.type === "button" || item.type === "section") return "wrong_kind";
   const answer = await describe(item, typeof value === "string" ? value : "");
-  if (!answer || answer.field.type !== item.type || answer.label !== item.label) return "stale_id";
+  if (!answer || answer.field.type !== item.type || !(await isStillCalled(item, answer.label))) return "stale_id";
   const source = await chooseSource(answer, value, turn);
   return typeof source === "string" ? source : { item, field: answer.field, source };
 }
@@ -172,6 +172,7 @@ async function chooseSource({ field, takesText }: FieldAnswer, value: Value, { v
       return checkVaultFill(wanted.part, login.sites, field, login.codeDigits) ?? { login, part: wanted.part };
     }
     case "label": {
+      if (wanted.label.startsWith("YOU_TYPED_")) return "not_kept"; // there is only a fingerprint of it
       const known = await knownLabel(wanted.label, field.frameOrigin, vault);
       if (!known) return "unknown_secret";
       const { value } = known;

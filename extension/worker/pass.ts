@@ -63,17 +63,28 @@ export function createPassKeeper({ local, session, agent, now, setAlarm }: Parts
 
   /** Only you can allow this. "unticked" is what you took out of it. Gives null if the pass has ended. */
   function add({ sites = [], logins = [], details = [], spots = [], flows = [] }: Extra, unticked: Spot[] = []): Promise<Pass | null> {
-    return inTurn(async () => {
-      const pass = await saved();
-      if (!pass || now() >= pass.ends) return null;
+    return change((pass) => {
       const both = (old: string[], more: string[]) => [...new Set([...old, ...more])];
-      const wider = {
+      return {
         ...pass, sites: both(pass.sites, sites), logins: both(pass.logins, logins), details: both(pass.details, details),
         flows: uniqueFlows([...pass.flows, ...flows]),
         withheld: [...pass.withheld.filter((one) => !spots.some((spot) => isSameSpot(spot, one))), ...unticked],
       };
-      await session.set(PASS, wider);
-      return wider;
+    });
+  }
+
+  /** Only your own button does this, at a question about an ordinary form. The agent can't ask for it. Gives null if the pass has ended. */
+  function allowForms(): Promise<Pass | null> {
+    return change((pass) => ({ ...pass, forms: true }));
+  }
+
+  function change(work: (pass: Pass) => Pass): Promise<Pass | null> {
+    return inTurn(async () => {
+      const pass = await saved();
+      if (!pass || now() >= pass.ends) return null;
+      const changed = work(pass);
+      await session.set(PASS, changed);
+      return changed;
     });
   }
 
@@ -123,5 +134,5 @@ export function createPassKeeper({ local, session, agent, now, setAlarm }: Parts
     return ending.signal;
   }
 
-  return { current, isStopped, begin, add, end, stop, continueWithout, untilEnd, lastEnded, forgetEnded };
+  return { current, isStopped, begin, add, allowForms, end, stop, continueWithout, untilEnd, lastEnded, forgetEnded };
 }

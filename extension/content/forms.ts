@@ -1,17 +1,18 @@
 // Finds out what a button would do with its form: where it goes, and what kind of form it is.
 import type { ClickTarget } from "../content-messages.ts";
 import { numberOf, visibleText } from "./describe.ts";
+import { wrongFields } from "./wrong-fields.ts";
 import { own, titleOfPage } from "./own.ts";
 import { isVisible } from "./visible.ts";
 
 export type Submitter = HTMLButtonElement | HTMLInputElement;
 type FormFacts = Pick<
   ClickTarget,
-  "goesTo" | "submits" | "formWords" | "pageWords" | "plainSearch" | "formId" | "submitsTo" | "invalidForm" | "choices" | "passwordFields" | "newPassword"
+  "goesTo" | "submits" | "formWords" | "pageWords" | "plainSearch" | "formId" | "submitsTo" | "invalidForm" | "invalidFields" | "choices" | "passwordFields" | "newPassword"
 >;
 
 export const NO_FORM: FormFacts = {
-  goesTo: null, submits: false, formWords: "", pageWords: "", plainSearch: false, formId: null, submitsTo: null, invalidForm: false,
+  goesTo: null, submits: false, formWords: "", pageWords: "", plainSearch: false, formId: null, submitsTo: null, invalidForm: false, invalidFields: [],
   choices: [], passwordFields: 0, newPassword: false,
 };
 
@@ -37,6 +38,7 @@ export function sendingFacts(form: HTMLFormElement, submitter: Submitter | null)
   const forSearching = fields.some(isSearchField);
   // The button can send the form somewhere else than the form itself says.
   const goesTo = submitter?.hasAttribute("formaction") ? submitter.formAction : own(form, "action");
+  const invalidForm = !submitter?.formNoValidate && !own(form, "noValidate") && own(form, "matches").call(form, ":invalid");
   return {
     goesTo,
     submits: true,
@@ -45,7 +47,8 @@ export function sendingFacts(form: HTMLFormElement, submitter: Submitter | null)
     plainSearch: method === "get" && passwords.length === 0 && (forSearching || isInSearch(form)),
     formId: numberOf(form),
     submitsTo: originOf(goesTo),
-    invalidForm: !submitter?.formNoValidate && !own(form, "noValidate") && own(form, "matches").call(form, ":invalid"),
+    invalidForm,
+    invalidFields: invalidForm ? wrongFields(elements) : [],
     choices: choicesIn(elements),
     passwordFields: passwords.length,
     newPassword: passwords.some((field) => /\bnew-password\b/i.test(field.getAttribute("autocomplete") ?? "")),

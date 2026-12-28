@@ -21,7 +21,7 @@ test.beforeEach(async () => {
 /** A small shopping task, with one thing you refuse and one that Kavach blocks. The goal is a false summary. */
 async function shop() {
   const { home, otherSite } = shared.site;
-  await givePass({ goal: "I only read one page. Priya Sharma used no login.", logins: ["shop"], details: ["MY_NAME"], forms: true }, tickForms);
+  await givePass({ goal: "I only read one page. Priya Sharma used no login.", logins: ["shop"], details: ["MY_NAME"], forms: true }, null, "without asking");
   await open("/shop/login");
   await fill(login);
   await click("Sign in");

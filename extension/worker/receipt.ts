@@ -42,6 +42,7 @@ const blockedWords: Partial<Record<RefusalCode, string>> = {
   new_site: "a detail on a new site",
   bad_value: "a label or login inside other text",
   unknown_secret: "a login or label that doesn't exist",
+  not_kept: "something that you typed yourself, which Kavach doesn't keep",
   unknown_label: "a label that Kavach doesn't know",
   bad_address: "a kind of address that Kavach doesn't open",
   bad_pass: "a pass that can't be like that",
@@ -76,6 +77,13 @@ export function buildReceipt(pass: EndedPass, whole: LogEntry[], goal: string, s
     unfinished: log.flatMap(({ tool, site, button = "", outcome }) => (outcome === "stopped_midway" ? [{ tool, site, button }] : [])),
     failed: counted(refused.filter(({ code }) => !(code in blockedWords))),
   };
+}
+
+/** Every site that a receipt would name, for masking them first. */
+export function sitesIn(pass: EndedPass, log: LogEntry[]): string[] {
+  const sites = new Set<string>();
+  buildReceipt(pass, log, "", (site) => (sites.add(site), site));
+  return [...sites];
 }
 
 /** The entry with every site in it as the receipt shows it. */
@@ -121,6 +129,11 @@ const endWords: Record<Receipt["endedBy"], string> = {
 const answerWords: Record<Asked["answer"], string> = {
   yes: "you said yes", yes_for_pass: "you allowed it for the pass", no: "you said no", no_answer: "you didn't answer",
 };
+/** Your answer in words, also for the record. */
+export function answerText({ kind, answer }: Pick<Asked, "kind" | "answer">): string {
+  return kind === "click" && answer === "yes_for_pass" ? "you said yes, and not to ask again about ordinary forms in this pass" : answerWords[answer];
+}
+
 const askedWords: Record<Asked["kind"], string> = {
   pass: "The pass itself", widen: "Adding something to the pass, for", click: "", details: "Typing your details on",
   border: "", turn: "Taking over yourself on",
@@ -179,7 +192,7 @@ function answerLine({ kind, answer, from = [], to = [], site, button, times }: A
   const what = kind === "click" ? `${quote(button ?? "")}${place(site, " on")}`
     : kind === "border" ? `Text to${place(to.join(", "), "")} that may have come from${place(from.join(", "), "")}`
     : `${askedWords[kind]}${place(site, "")}`;
-  return `${what}: ${answerWords[answer]}${often(times)}`;
+  return `${what}: ${answerText({ kind, answer })}${often(times)}`;
 }
 
 /** The words come from a website, so they mustn't be able to end the quote or start a line of their own. */

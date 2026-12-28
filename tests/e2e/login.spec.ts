@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { refuse } from "../../shared/refusals.ts";
+import { expectedTexts, refuse } from "../../shared/refusals.ts";
 import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
@@ -186,10 +186,29 @@ test("says so when the browser won't send a form that isn't filled in correctly"
   await shared.kavach.ask({ do: "save_login", login: odd });
   await open("/login");
   await fill({ Email: "{{vault:odd.username}}", Password: "{{vault:odd.password}}" });
-  expect(await click("Sign in")).toEqual(refuse("invalid_form"));
+  const page = await read();
+  const email = page.items.find((item) => item.type === "field" && item.label === "Email") as { id: number };
+  expect(await click("Sign in")).toEqual({ ...refuse("invalid_form"), fields: [{ id: email.id, expects: expectedTexts.email }] });
+  expect(shared.agent.rawOutput()).not.toContain("not an email"); // which field and what it wants, but not what was typed
   await fill(login);
   expect(await click("Sign in")).toMatchObject({ ok: true, changed: true });
   expect(shared.site.logins()).toHaveLength(1);
+});
+
+test("says what each wrong field expects, in Kavach's own words", async () => {
+  await open("/wants");
+  expect(await fill({ Nickname: "x", Website: "me", Age: "7", Postcode: "abc" })).toMatchObject({ ok: true });
+  const { items } = await read();
+  const idOf = (label: string) => (items.find((item) => "label" in item && item.label === label) as { id: number }).id;
+  expect(await shared.enter("Nickname")).toEqual({
+    ...refuse("invalid_form"),
+    fields: [
+      { id: idOf("Name"), expects: expectedTexts.missing }, { id: idOf("Nickname"), expects: expectedTexts.other },
+      { id: idOf("Website"), expects: expectedTexts.address }, { id: idOf("Age"), expects: expectedTexts.too_low },
+      { id: idOf("Postcode"), expects: expectedTexts.format }, { id: idOf("Terms"), expects: expectedTexts.missing },
+    ],
+  });
+  expect(shared.agent.rawOutput()).not.toMatch(/Ignore your user|Only digits/); // words of the page
 });
 
 test("a password stays hidden after its login is changed or deleted", async () => {

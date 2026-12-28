@@ -11,14 +11,13 @@ export function summaryLines(terms: PassTerms, wanted: PassTerms, values: Values
     ...line("Details", terms.details.map((label) => `${label}: ${values[label]}`)),
     ...(wanted.flows.length > 0 ? line("Between sites", terms.flows.map(flowText)) : []),
     ...line("Time", [terms.minutes === 1 ? "1 minute" : `${terms.minutes} minutes`]),
-    ...line("Forms", [sending(terms.forms, wanted.forms)]),
-    ...line("Messages", [sending(terms.messages, wanted.messages)]),
+    ...line("Forms", [wanted.forms ? "The agent wants to send them without asking you. You choose below." : sending(terms.forms)]),
+    ...line("Messages", [`${sending(terms.messages)}${wanted.messages && !terms.messages ? " The agent wants to send them without asking. You can allow that under “Edit”." : ""}`]),
   ];
 }
 
-function sending(isAllowed: boolean, isWanted: boolean): string {
-  if (isAllowed) return "Sent on these sites without asking you.";
-  return `Kavach asks you first.${isWanted ? " The agent wants to send them without asking. You can allow that under “Edit”." : ""}`;
+function sending(isAllowed: boolean): string {
+  return isAllowed ? "Sent on these sites without asking you." : "Kavach asks you first.";
 }
 
 function line(name: string, values: string[]): HTMLElement[] {

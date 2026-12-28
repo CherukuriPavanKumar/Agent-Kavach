@@ -1,5 +1,6 @@
 // What the worker can ask the script inside a page, and what it gets back.
 // These answers are not masked yet, so they must never leave the extension as they are.
+import type { Expected } from "../shared/refusals.ts";
 import type { PageItem } from "../shared/messages.ts";
 import type { ClickFacts } from "./worker/click-rules.ts";
 import type { Danger } from "./worker/danger.ts";
@@ -19,6 +20,9 @@ export type ContentMessage =
   | { do: "fill"; localId: number; value: string | boolean | number; expected: FieldTarget; isPrivate: boolean }
   | { do: "look" } // gives a short code for all that can be seen, to notice a change
   | { do: "settle" }; // gives true once the page is still
+
+/** From the script that runs during your turn: what a field has in it after you typed. Gives false if it isn't your turn. */
+export type TypingMessage = { do: "you_typed"; typed: { field: string; text: string }[] };
 
 /** Until when a message may be acted on, so that a page that was stuck doesn't do it much later. */
 export type Timed = { until: number };
@@ -50,6 +54,7 @@ export type ClickTarget = Omit<ClickFacts, "kavachLogin"> & {
   submitsTo: string | null; // the site that form goes to
   formSite: string | null; // the site that the form around it goes to, also if only the page's script would send it
   invalidForm: boolean; // the browser itself won't send it as it is now
+  invalidFields: { localId: number; expects: Expected }[]; // because of these
   passwordFields: number;
   choices: number[]; // the fields in the form that a person could fill in
   newPassword: boolean; // a field for choosing a password, as on a sign-up form

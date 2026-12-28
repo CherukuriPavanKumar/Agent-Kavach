@@ -1,6 +1,6 @@
 import { test, expect, type Page as BrowserPage } from "@playwright/test";
 import { refuse } from "../../shared/refusals.ts";
-import { approvalPages, approvalWindow, openEdit, press, shareKavach } from "./shared.ts";
+import { APPROVE_BUT_ASK, APPROVE_FORMS, approvalPages, approvalWindow, openEdit, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 const waiting = { ok: true, tool: "request_pass", status: "waiting" };
@@ -52,10 +52,10 @@ test("a short summary comes first, and the changes are behind Edit", async () =>
   await expect(line(window, "Details")).toHaveText("MY_NAME: Priya SharmaMY_EMAIL: priya@example.com");
   await expect(line(window, "Between sites")).toHaveText(`Text from ${home} may go to ${otherSite}`);
   await expect(line(window, "Time")).toHaveText("30 minutes");
-  await expect(line(window, "Forms")).toHaveText("Kavach asks you first. The agent wants to send them without asking. You can allow that under “Edit”.");
+  await expect(line(window, "Forms")).toHaveText("The agent wants to send them without asking you. You choose below.");
   await expect(line(window, "Messages")).toHaveText("Kavach asks you first.");
   await expect(window.getByText("Kavach always asks before anything it recognises as paying")).toBeVisible();
-  for (const box of [window.getByLabel("Minutes"), window.getByLabel("Send forms"), window.getByLabel("Add a site")]) await expect(box).toBeHidden();
+  for (const box of [window.getByLabel("Minutes"), window.getByLabel("Send messages"), window.getByLabel("Add a site")]) await expect(box).toBeHidden();
   await openEdit(window);
   await expect(window.getByLabel("Minutes")).toBeVisible();
   await press(window, "Refuse");
@@ -84,16 +84,16 @@ test("the summary always says what Approve would allow", async () => {
   expect(await result).toEqual(approved(pass));
 });
 
-test("Approve and Refuse stay in view, however long the request is", async () => {
+for (const [names, forms] of [[["Approve", "Refuse"], false], [[APPROVE_FORMS, APPROVE_BUT_ASK, "Refuse"], true]] as const) test(`${names.length} buttons stay in view, however long the request is`, async () => {
   const sites = Array.from({ length: 10 }, (_, i) => `https://shop-${i}.example`);
-  const result = request({ sites });
+  const result = request({ sites, forms });
   const panel = await shared.kavach.openPanel(); // the longest page of the two, with your vault below the request
   await panel.setViewportSize({ width: 360, height: 420 });
-  const buttons = [panel.getByRole("button", { name: "Approve" }), panel.getByRole("button", { name: "Refuse" })];
+  const buttons = names.map((name) => panel.getByRole("button", { name }));
   const expectInView = async () => {
     for (const button of buttons) await expect(button).toBeInViewport({ ratio: 1 });
   };
-  await expect(buttons[1]!).toBeVisible();
+  await expect(buttons.at(-1)!).toBeVisible();
   await expectInView();
   await openEdit(panel);
   await panel.evaluate(() => scrollTo(0, 0));
@@ -108,18 +108,55 @@ test("Approve and Refuse stay in view, however long the request is", async () =>
     return document.elementFromPoint(left + 5, bottom - 5) !== field;
   });
   expect(covered).toBe(false);
-  await buttons[1]!.click();
+  await buttons.at(-1)!.click();
   expect(await result).toEqual(refuse("declined"));
 });
 
-test("forms and messages are off at first, even if the agent asks for them", async () => {
-  const result = request({ forms: true, messages: true });
+test("if the agent asks to send forms, you choose with buttons that are in plain sight", async () => {
+  const names = [APPROVE_FORMS, APPROVE_BUT_ASK, "Refuse"];
+  for (const [name, answer] of [
+    [APPROVE_FORMS, approved({ ...terms(), forms: true })], [APPROVE_BUT_ASK, approved(terms())], ["Refuse", refuse("declined")],
+  ] as const) {
+    const result = request({ forms: true, messages: true });
+    const window = await approvalWindow(shared.kavach);
+    const buttons = question(window).getByRole("button");
+    await expect(buttons).toHaveText(names);
+    await expect(question(window).getByText("Kavach can miss a dangerous form")).toBeVisible();
+    // None is chosen for you: none has the focus, and they all look the same.
+    await expect(buttons.first()).toBeEnabled();
+    const looks = await buttons.evaluateAll((all) => all.map((one) => {
+      const { backgroundColor, color, fontWeight, border } = getComputedStyle(one);
+      return JSON.stringify({ backgroundColor, color, fontWeight, border, focused: one === document.activeElement });
+    }));
+    expect(new Set(looks).size).toBe(1);
+    expect(looks[0]).toContain('"focused":false');
+    await openEdit(window);
+    await expect(window.getByLabel("Send forms")).toHaveCount(0); // it would be a second place for the same choice
+    await expect(window.getByLabel("Send messages")).not.toBeChecked();
+    // Enter in a text box chooses nothing either.
+    await window.getByLabel("Minutes").press("Enter");
+    await expect(buttons.first()).toBeVisible();
+    await press(window, name);
+    expect(await result).toEqual(answer);
+    await noWindow();
+    await shared.kavach.ask({ do: "stop_pass" });
+  }
+});
+
+test("both ways to approve wait until you can have read them, and need a site", async () => {
+  const result = request({ sites: [shared.site.home], forms: true });
   const window = await approvalWindow(shared.kavach);
-  await expect(window.getByLabel("Send forms")).not.toBeChecked();
-  await expect(window.getByLabel("Send messages")).not.toBeChecked();
-  await expect(question(window).getByText("(the agent asks for this)")).toHaveCount(2);
-  await press(window, "Approve");
-  expect(await result).toEqual(approved(terms()));
+  const both = [APPROVE_FORMS, APPROVE_BUT_ASK].map((name) => window.getByRole("button", { name }));
+  for (const one of both) await expect(one).toBeEnabled();
+  await openEdit(window);
+  await window.getByLabel(shared.site.home).uncheck();
+  for (const one of both) await expect(one).toBeDisabled();
+  await window.getByLabel("Add a site").fill("maps.example");
+  await both[0]!.click();
+  await expect(window.locator(".problem")).toContainText("in full");
+  for (const one of both) await expect(one).toBeEnabled(); // so that you can try again
+  await press(window, "Refuse");
+  expect(await result).toEqual(refuse("declined"));
 });
 
 test("you edit it before you approve", async () => {
@@ -133,7 +170,7 @@ test("you edit it before you approve", async () => {
   await panel.getByLabel("Minutes").fill("10");
   await panel.getByLabel("Send messages").check();
   await panel.waitForTimeout(2500); // the panel refreshes every second, and must not undo any of it
-  await panel.getByRole("button", { name: "Approve" }).click();
+  await panel.getByRole("button", { name: APPROVE_BUT_ASK }).click();
   const pass = { sites: [shared.site.home, "https://maps.example"], logins: [], details: ["MY_NAME"], flows: [], forms: false, messages: true, minutes: 10 };
   expect(await result).toEqual(approved(pass));
 });

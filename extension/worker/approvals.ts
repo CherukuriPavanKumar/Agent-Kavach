@@ -16,6 +16,7 @@ export type Question =
       sendsTo: string | null; // another site that its form goes to
       label: string;
       why: AskReason;
+      canAllow: boolean; // whether it is an ordinary form, and you can allow the others for the rest of the pass
     }
   | { kind: "details"; site: string; values: { label: string; value: string }[] }
   | {
@@ -59,7 +60,7 @@ async function ask(question: Question, signal: AbortSignal, ms: number): Promise
   open = mine;
   signal.addEventListener("abort", () => resolve("cancelled"), { signal: done.signal });
   const tooLate = setTimeout(resolve, ms, "no_answer");
-  void showWindow(done.signal, question.kind === "pass" ? 720 : 420, () => resolve("no")).catch(() => {}); // without a window, no answer is a no
+  void showWindow(done.signal, question.kind === "pass" ? 720 : 520, () => resolve("no")).catch(() => {}); // without a window, no answer is a no
   try {
     return await promise;
   } finally {
@@ -84,7 +85,7 @@ export function answerQuestion({ id, yes, terms, spots = [], forPass }: AnswerGi
     open.finish(checked);
   } else if (yes && open.question.kind === "widen") {
     open.finish(spots); // none, if it doesn't say
-  } else if (yes && open.question.kind === "border" && open.question.canAllow && forPass) {
+  } else if (yes && forPass && (open.question.kind === "border" || open.question.kind === "click") && open.question.canAllow) {
     open.finish("yes_for_pass");
   } else {
     open.finish(yes ? "yes" : "no");

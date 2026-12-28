@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { refuse } from "../../shared/refusals.ts";
+import { expectedTexts, refuse } from "../../shared/refusals.ts";
 import { MAX_ENTRIES, type LogEntry } from "../../extension/worker/pass-log.ts";
-import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
+import { approvalPages, approvalWindow, NO_MORE_FORMS, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 const { open, read, click, fill, givePass, valueOf } = shared;
@@ -40,7 +40,7 @@ async function log(): Promise<LogEntry[]> {
 }
 
 test("shopping with one approval", async () => {
-  await givePass({ logins: ["shop"], details: ["MY_NAME"], forms: true }, tickForms);
+  await givePass({ logins: ["shop"], details: ["MY_NAME"], forms: true }, null, "without asking");
   await noWindow();
   let questions = 0;
   shared.kavach.context.on("page", (page) => page.on("domcontentloaded", () => (questions += page.url().includes("approval") ? 1 : 0)));
@@ -87,6 +87,94 @@ test("with forms off, a form asks", async () => {
   await answer("No", "This sends a form.");
   expect(await result).toEqual(refuse("declined"));
   expect(shared.site.posts("/shop/cart-add")).toBe(0);
+});
+
+test("at a question about an ordinary form, you can allow the others in this pass", async () => {
+  await givePass({ forms: true });
+  await open("/shop/kettle");
+  const first = click("Add to cart");
+  const window = await approvalWindow(shared.kavach);
+  await expect(question(window).getByRole("button")).toHaveText(["Yes, this once", NO_MORE_FORMS, "No"]);
+  await expect(question(window)).toContainText("It also sends this one.");
+  await press(window, NO_MORE_FORMS);
+  expect(await first).toEqual({ ...clicked, approved: true });
+  await noWindow();
+  await read();
+  expect(await click("Checkout")).toEqual(clicked); // not asked
+  expect((await shared.kavach.ask({ do: "status" })).pass).toMatchObject({ forms: true, messages: false });
+  expect((await log()).at(-1)).toMatchObject({ unasked: "form", button: "Checkout" });
+  await open("/shop/payment");
+  const pay = click("Place order");
+  await answer("No", "paying");
+  expect(await pay).toEqual(refuse("declined"));
+
+  const panel = await shared.kavach.openPanel();
+  await panel.getByRole("button", { name: "Stop now" }).click();
+  await expect(panel.locator("#receipt")).toContainText("“Add to cart” on " + shared.site.home + ": you said yes, and not to ask again about ordinary forms");
+  await panel.close();
+  await givePass({}); // it was only for that pass
+  await open("/shop/kettle");
+  const again = click("Add to cart");
+  await answer("No", "This sends a form.");
+  expect(await again).toEqual(refuse("declined"));
+});
+
+/** The question must come without the button that allows the other forms too. */
+async function expectNoOffer(what: string, send: () => ReturnType<typeof click>) {
+  const result = send();
+  const window = await approvalWindow(shared.kavach);
+  await expect(question(window).getByRole("button"), what).toHaveText(["Yes", "No"]);
+  await press(window, "No");
+  expect(await result, what).toEqual(refuse("declined"));
+  await noWindow();
+}
+
+test("that button is only there for an ordinary form, and a yes doesn't count as pressing it", async () => {
+  await open("/shop/kettle");
+  await expectNoOffer("without a pass", () => click("Add to cart"));
+  await givePass({});
+  await open("/shop/payment");
+  await expectNoOffer("paying", () => click("Place order"));
+  for (const path of ["/signs-heading", "/signs-password", "/signs-text-box"]) {
+    await open(path);
+    await expectNoOffer(path, () => click("Continue"));
+  }
+  await open("/enter");
+  await expectNoOffer("Enter that deletes", () => shared.enter("Reason"));
+
+  await open("/shop/kettle");
+  const once = click("Add to cart");
+  await answer("Yes");
+  expect(await once).toEqual({ ...clicked, approved: true });
+  await read();
+  const next = click("Checkout");
+  await answer("No", "send"); // asked again
+  expect(await next).toEqual(refuse("declined"));
+});
+
+test("nor is it there for a form in a frame, or on a site you added later", async () => {
+  const { home, otherSite } = shared.site;
+  await givePass({});
+  await open("/frames-a-form");
+  await expectNoOffer("a frame", () => click("Continue"));
+  const visit = openPage(`${otherSite}/signs-far-before`);
+  await answer("Yes", otherSite);
+  expect(await visit).toMatchObject({ ok: true });
+  await read();
+  await expectNoOffer("a site added later", () => click("Continue"));
+  expect(shared.site.posts("/continue"), home).toBe(0);
+});
+
+test("an answer for the whole pass counts as one yes where Kavach didn't offer it", async () => {
+  await givePass({});
+  await open("/shop/payment");
+  const panel = await shared.kavach.openPanel();
+  const pay = click("Place order");
+  await expect(question(panel)).toBeVisible();
+  const { question: open_ } = await shared.kavach.ask({ do: "status" });
+  await shared.kavach.ask({ do: "answer", id: open_!.id, yes: true, forPass: true });
+  expect(await pay).toMatchObject({ ok: true });
+  expect((await shared.kavach.ask({ do: "status" })).pass).toMatchObject({ forms: false });
 });
 
 test("messages have their own choice, and danger signs always ask", async () => {
@@ -375,7 +463,7 @@ test("a very long button is cut short in the log", async () => {
 test("a form that the browser won't send may still be sent by a script, so it is in the log", async () => {
   await givePass({}, tickForms);
   await open("/script-invalid");
-  expect(await click("Save")).toEqual(refuse("invalid_form"));
+  expect(await click("Save")).toEqual({ ...refuse("invalid_form"), fields: [{ id: expect.any(Number), expects: expectedTexts.missing }] });
   expect(shared.site.posts("/continue")).toBe(1);
   expect((await log()).at(-1)).toMatchObject({ unasked: "form", button: "Save", outcome: "invalid_form" });
   const panel = await shared.kavach.openPanel();

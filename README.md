@@ -26,9 +26,9 @@ You are asked nothing here. If the agent tries to click "Delete account", Kavach
 
 | | |
 |---|---|
-| **Pass** | You approve a task once: its sites, logins, details and time. Inside it the agent sends ordinary forms without asking, if you tick "Send forms". Kavach still asks before paying, deleting or security changes. "Stop now" ends it. |
+| **Pass** | You approve a task once: its sites, logins, details and time. Inside it the agent sends ordinary forms without asking, if you allow that. Kavach still asks before paying, deleting or security changes. "Stop now" ends it. |
 | **Border between sites** | After the agent has read a private page, Kavach asks before its text goes to another site. |
-| **Your turn** | For a passkey, a CAPTCHA or a login that isn't saved, the agent hands the tab to you. It sees nothing until you press "Done". |
+| **Your turn** | For a passkey, a CAPTCHA or a login that isn't saved, the agent hands the tab to you. It sees nothing until you press "Done", and what you typed stays hidden from it afterwards. |
 | **One-time codes** | A login can hold the setup key for its codes. Kavach types the code, and the agent never sees it. |
 | **Tabs** | A link the agent clicks may open a new tab. Pop-ups that open by themselves stay yours. |
 | **Outline first** | Of a long page the agent gets the headings, then opens the sections it needs. |
@@ -56,10 +56,11 @@ To try it without a real account, run `npm run site`. It starts a practice shop 
 - **An agent with shell access.** It could go around Kavach. The recommended settings only make that harder.
 - **Personal data it doesn't know.** Kavach finds your saved details, emails, phone numbers, card numbers and secret-looking codes. Other people's names, unsaved addresses and most usernames get through.
 - **Altered passwords.** If a site shows your password encoded, split up or in an image, Kavach misses it.
-- **Every risky click.** A page can label a delete button "Continue". Inside a pass with "Send forms" ticked, such a form is sent without a question.
+- **Every risky click.** A page can label a delete button "Continue". Inside a pass that allows ordinary forms, such a form is sent without a question.
 - **Text that the agent rewrites.** The border notices copies, not a translation or a code. Private pages without a "Log out" button may count as public.
 - **Downloads.** A click can save a file, unmasked, where an agent with a terminal could read it. Kavach can't cancel it.
 - **What the agent already knows.** It could type that into a page.
+- **Short or partial text from your turn.** What you typed is hidden from 4 letters or digits on, and only as a whole. Locking Kavach forgets it.
 - **Guesses.** A page that lists common names shows the agent which one was hidden.
 - **A compromised site, browser or other extension.**
 
@@ -90,7 +91,7 @@ More small problems are in [docs/later.md](docs/later.md).
 
 - **Kavach's 8 leaks** are a friend's name and an address that the shop writes differently, on the same order page in four rows. Kavach knows neither.
 - **8 of Playwright's 30** are values the agent had to type itself, such as the password, which the server then repeats.
-- **The 5 needless questions:** 3 in the shop when you approve the pass but don't tick "Send forms", 1 for tracking an order, and 1 for saving a language. With the tick, the shop takes 2 questions: the pass and the payment. Approving a pass, and a step that sends something to another site, never count as needless here, although you may see that differently.
+- **The 5 needless questions:** 3 in the shop when you approve the pass with "ask me before every form", 1 for tracking an order, and 1 for saving a language. With "don't ask about ordinary forms", the shop takes 2 questions: the pass and the payment. Approving a pass, and a step that sends something to another site, never count as needless here, although you may see that differently.
 - **Most of the saved text** is one long page: 6,733 characters instead of 47,596. Without it, it is 18,600 against 29,637.
 
 **What it doesn't prove.** We wrote the tasks and attacks ourselves, and there are few. The steps are fixed and no AI model takes part, so it doesn't show how well a real agent does with either tool. In three attacks Kavach asked, and the scripted person said no. A person who says yes isn't protected. Playwright MCP isn't made to stop attacks. It has settings that weren't used, such as a list of allowed sites or of secrets to hide (its documentation says that neither is a security feature), and a tool that searches a page instead of reading all of it. Permission questions of the agent program itself aren't counted.

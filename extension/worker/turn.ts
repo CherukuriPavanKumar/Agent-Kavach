@@ -3,7 +3,7 @@ import type { RefusalCode } from "../../shared/refusals.ts";
 import { askToWiden, askUser, type Answer, type Question, type Values } from "./approvals.ts";
 import type { Border } from "./border.ts";
 import type { Handoff } from "./handoff.ts";
-import { isSameSpot, missingFrom, type Extra, type Spot } from "./pass-rules.ts";
+import { isSameSpot, missingFrom, type Extra, type Pass, type Spot } from "./pass-rules.ts";
 import type { PassKeeper } from "./pass.ts";
 import type { Vault } from "./vault.ts";
 
@@ -61,10 +61,19 @@ export async function allow(need: Extra, turn: Turn): Promise<RefusalCode | null
 }
 
 /** Call this only after your yes. Gives null if the pass has it now. */
-export async function addToPass(add: Extra, unticked: Spot[], turn: Turn): Promise<RefusalCode | null> {
+export function addToPass(add: Extra, unticked: Spot[], turn: Turn): Promise<RefusalCode | null> {
+  return widen(() => turn.pass.add(add, unticked), turn);
+}
+
+/** Call this only after you pressed "Don't ask again for ordinary forms in this pass". */
+export function allowForms(turn: Turn): Promise<RefusalCode | null> {
+  return widen(() => turn.pass.allowForms(), turn);
+}
+
+async function widen(change: () => Promise<Pass | null>, turn: Turn): Promise<RefusalCode | null> {
   const untilLock = turn.vault.untilLock();
   if (turn.signal.aborted) return "cancelled"; // also by a lock before this line
-  const wider = await turn.pass.add(add, unticked);
+  const wider = await change();
   if (untilLock.aborted) await turn.pass.end(); // the lock may have come just before it was saved
   return wider && !turn.signal.aborted ? null : "cancelled";
 }

@@ -1,4 +1,5 @@
 // Starts the worker, and connects its parts to Chrome's events.
+import type { TypingMessage } from "../content-messages.ts";
 import type { PanelRequest } from "../panel-messages.ts";
 import { createBorder } from "./border.ts";
 import { forgetItems } from "./items.ts";
@@ -17,6 +18,7 @@ import { createAgentSession } from "./session.ts";
 import { localStore, sessionStore } from "./store.ts";
 import { forgetTabs, noteOpened } from "./tabs.ts";
 import { createVault } from "./vault.ts";
+import { forgetTyping, noteTyping, watchNewPage, watchNewTab } from "./your-typing.ts";
 
 const CONNECT_ALARM = "connect";
 const LOCK_ALARM = "lock";
@@ -33,7 +35,7 @@ const router = createRouter(vault, record, pass, passLog, border, handoff);
 const link = startLink(router.handleRequest, (id) => agent.arrive(id, () => router.startSession(forgetSession)));
 const answer = createPanelAnswers(vault, link, record, pass, passLog, border, handoff);
 
-/** No pass, no tabs, no item numbers, no labels, and nothing that was read. */
+/** No pass, no tabs, no item numbers, no labels, and nothing that was read or that you typed. */
 async function forgetSession(): Promise<void> {
   dropPassRequest();
   await pass.end("new_session");
@@ -41,6 +43,7 @@ async function forgetSession(): Promise<void> {
   await forgetTabs();
   await forgetItems();
   await forgetLabels();
+  await forgetTyping();
   await border.forgetSession();
 }
 
@@ -54,9 +57,12 @@ void createAlarm(CONNECT_ALARM, 0.5);
 void createAlarm(LOCK_ALARM, 1);
 
 // Chrome only says this when a page opened the tab, not when you open an empty one.
-chrome.webNavigation.onCreatedNavigationTarget.addListener(({ sourceTabId, tabId }) => void noteOpened(sourceTabId, tabId));
+chrome.webNavigation.onCreatedNavigationTarget.addListener(({ sourceTabId, tabId }) => {
+  void noteOpened(sourceTabId, tabId).then(() => watchNewTab(tabId, handoff));
+});
 
-chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
+chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, documentId, url }) => {
+  void watchNewPage(tabId, documentId, handoff);
   if (frameId === 0) noteOnTheWay(tabId, url, { handoff, vault, border });
 });
 
@@ -64,7 +70,11 @@ watchLoads();
 
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
-chrome.runtime.onMessage.addListener((request: PanelRequest, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((request: PanelRequest | TypingMessage, sender, sendResponse) => {
+  if (request.do === "you_typed") { // the one thing that Kavach's script inside a web page may tell
+    void noteTyping(request, sender, { handoff, vault }).then(sendResponse, () => sendResponse(null));
+    return true;
+  }
   // Only Kavach's own pages may ask. A script inside a web page has that page's origin instead.
   if (sender.origin !== location.origin) return;
   void answer(request).then(sendResponse, () => sendResponse({ problem: "Something went wrong inside Kavach." }));

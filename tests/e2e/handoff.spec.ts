@@ -4,7 +4,7 @@ import { refuse } from "../../shared/refusals.ts";
 import { approvalPages, approvalWindow, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
-const { open, read } = shared;
+const { open, read, click, fill } = shared;
 
 const PASSWORD = "S3cret!pass-word";
 const SECRET = "maroon-dolphin-7261";
@@ -197,4 +197,126 @@ test("there must be a page, and pages can't press Done", async () => {
   });
   expect(answer).toBe(null);
   expect(await shared.agent.call("read_page")).toEqual(refuse("user_turn"));
+});
+
+// ---- What you typed ----
+
+/** Everything that Kavach keeps, in memory and on disk. */
+async function kept(): Promise<string> {
+  const panel = await shared.kavach.openPanel();
+  const all = await panel.evaluate(async () => JSON.stringify([await chrome.storage.session.get(), await chrome.storage.local.get()]));
+  await panel.close();
+  return all;
+}
+const textsOf = (page: Awaited<ReturnType<typeof read>>) => page.items.flatMap((item) => ("text" in item ? [item.text] : []));
+
+/** Ends your turn, and lets the agent hear it. */
+async function finish(window: BrowserPage) {
+  await pressIn(window, "Done");
+  expect(await handOver()).toEqual(done);
+}
+
+test("what you typed in your turn is hidden when the page repeats it", async () => {
+  await open("/your-turn");
+  const window = await yourTurn();
+  await siteTab().locator("#secret").pressSequentially("my secret 123");
+  await finish(window);
+  expect(textsOf(await read())).toContain("You typed [YOU_TYPED_1]");
+  expect(shared.agent.rawOutput() + shared.agent.stderr()).not.toMatch(/my secret/i);
+  expect(/my secret|mysecret/i.test(await kept())).toBe(false);
+  // Kavach has no copy of it, so the agent can't have it typed either.
+  expect(await fill({ Secret: "[YOU_TYPED_1]" })).toEqual(refuse("not_kept"));
+});
+
+test("it is hidden in text, titles, addresses, outlines and other tabs, on every site", async () => {
+  const { home, otherSite } = shared.site;
+  await open("/tabs");
+  expect(await click("Orders in a new tab")).toMatchObject({ newTab: { id: 2, from: 1 } });
+  const window = await yourTurn();
+  await siteTab().goto(`${home}/your-turn`);
+  await siteTab().locator("#secret").pressSequentially("my secret 123");
+  await siteTab().goto(`${otherSite}/repeats#my%20secret%20123`);
+  await finish(window);
+
+  const page = await read();
+  expect(page).toMatchObject({ title: "About [YOU_TYPED_1]", address: `${otherSite}/u/[YOU_TYPED_1]` });
+  expect(page.items).toEqual([
+    { type: "text", text: "It says [YOU_TYPED_1]" }, { type: "text", text: "It says [YOU_TYPED_1]" },
+    { type: "button", id: expect.any(Number), label: "It says [YOU_TYPED_1]" },
+    { type: "choice", id: expect.any(Number), label: "Pick", selected: "It says [YOU_TYPED_1]", options: ["It says [YOU_TYPED_1]"] },
+  ]);
+  expect(await shared.agent.call("switch_tab", { id: 1 })).toMatchObject({ ok: true });
+  expect((await read()).tabs).toContainEqual({ id: 2, address: `${otherSite}/u/[YOU_TYPED_1]`, current: false });
+  expect(await shared.agent.call("switch_tab", { id: 2 })).toMatchObject({ address: `${otherSite}/u/[YOU_TYPED_1]` });
+
+  await siteTab().goto(`${home}/repeats-long#my%20secret%20123`);
+  const { outline, title } = await read();
+  expect([title, outline![0]!.heading]).toEqual(["About [YOU_TYPED_1]", "It says [YOU_TYPED_1]"]);
+  expect(shared.agent.rawOutput()).not.toMatch(/my(?: |%20)secret/i);
+  expect(/my(?: |%20)?secret/i.test(await kept())).toBe(false);
+});
+
+test("it is noticed as you type: in a window that closes, a frame, a chat and single boxes", async () => {
+  const { home } = shared.site;
+  await open("/your-turn-places");
+  const window = await yourTurn();
+  const page = siteTab();
+  const opening = shared.kavach.context.waitForEvent("page");
+  await page.getByRole("button", { name: "Open a window" }).click();
+  const popUp = await opening;
+  await popUp.locator("#secret").pressSequentially("window words");
+  await popUp.close();
+  await page.frameLocator("iframe").locator("#secret").pressSequentially("frame words");
+  for (const message of ["first message", "next one"]) {
+    await page.locator("#chat").pressSequentially(message);
+    await page.locator("#chat").press("Enter"); // the page empties the field
+  }
+  await page.locator("#boxes input").first().click();
+  await page.keyboard.type("482913");
+  await page.locator("#editor").press("Control+End");
+  await page.keyboard.type(", heron 77");
+  await page.locator("#city").focus();
+  await page.keyboard.press("Tab"); // you only passed through this one
+  await page.goto(`${home}/orders`); // all of it is gone before you press "Done"
+  await finish(window);
+
+  for (const [text, shown] of [
+    ["window words", null], ["frame words", null], ["first message", null], ["next one", null], ["482913", null],
+    ["Dear Sam, see you soon, heron 77", null], ["heron 77", null], ["Pune city", "Pune city"],
+  ] as const) {
+    await siteTab().goto(`${home}/repeats#${encodeURIComponent(text)}`);
+    expect((await read()).title, text).toMatch(shown ? `About ${shown}` : /^About (?:\[YOU_TYPED_\d+\]|, )+$/);
+  }
+});
+
+test("very short text isn't hidden, and neither is what you type after your turn", async () => {
+  await open("/your-turn");
+  const window = await yourTurn();
+  await siteTab().locator("#secret").pressSequentially("yes");
+  await finish(window);
+  expect(textsOf(await read())).toContain("You typed yes");
+  await siteTab().locator("#secret").fill("");
+  await siteTab().locator("#secret").pressSequentially("after my turn");
+  expect(textsOf(await read())).toContain("You typed after my turn");
+});
+
+test("a lock and a new agent session forget what you typed", async () => {
+  const fingerprints = async () => /"yourWords"/.test(await kept());
+  const lock = async () => void (await shared.kavach.ask({ do: "lock" }));
+  const newSession = async () => {
+    await shared.agent.close();
+    shared.agent = await shared.kavach.startAgent();
+  };
+  for (const end of [lock, newSession]) {
+    await open("/your-turn");
+    await yourTurn();
+    await siteTab().locator("#secret").pressSequentially("my secret 123");
+    await expect.poll(fingerprints).toBe(true);
+    await end();
+    expect(await fingerprints()).toBe(false);
+    await siteTab().locator("#secret").pressSequentially(" and more"); // your turn has ended too
+    await siteTab().waitForTimeout(300);
+    expect(await fingerprints()).toBe(false);
+    if (end === lock) await shared.kavach.unlock();
+  }
 });

@@ -147,7 +147,8 @@ async function addScript(ms: number) {
   return added.catch(ifGone([]));
 }
 
-async function inTime<T>(ms: number, work: () => Promise<T>): Promise<T> {
+/** Fails with NotAnswering if the work takes longer. */
+export async function inTime<T>(ms: number, work: () => Promise<T>): Promise<T> {
   const { promise: tooSlow, reject } = Promise.withResolvers<never>();
   const timer = setTimeout(() => reject(new NotAnswering()), ms);
   try {

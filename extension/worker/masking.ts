@@ -5,13 +5,16 @@
 // meaning, and that are removed from the page's own text beforehand. The placeholders become labels only
 // at the very end, so a later step can't mistake Kavach's own labels for the page's text.
 import { EDGE } from "../content-messages.ts";
-import { labelFor, LABEL, noteDetail, VAULT_REFERENCE, type LabelBook } from "./labels.ts";
+import { labelFor, labelForYours, LABEL, noteDetail, VAULT_REFERENCE, type LabelBook } from "./labels.ts";
+import { lettersOnly } from "./letters.ts";
 import type { MarkedItem, MarkedPage } from "./marks.ts";
 import { findPatterns, type Pattern, type Span } from "./patterns.ts";
 import { originOfFrame } from "./sandbox.ts";
 import type { Detail } from "./vault.ts";
+import { findYourWords, type YourText, type YourWords } from "./your-words.ts";
 
-export type MaskInput = { passwords: string[]; details: Detail[]; book: LabelBook };
+/** "yours" is what you typed during your turn. */
+export type MaskInput = { passwords: string[]; details: Detail[]; yours: YourWords; book: LabelBook };
 
 const TEXT_END = "\uE001"; // stands between two joined texts
 const PLACEHOLDER = /\uE000([\uE100-\uE1FF])([\uE200-\uE2FF])/g; // two characters that make one number
@@ -21,10 +24,14 @@ const REMOVED =
   /[\uE000-\uF8FF\u00AD\u200B\u200E\u200F\u202A-\u202E\u2061-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E01EF}]/gu;
 
 /** Masks texts that follow each other on one site. Gives back as many as it was given. */
-export function maskTexts(texts: string[], site: string, { passwords, details, book }: MaskInput): string[] {
+export async function maskTexts(texts: string[], site: string, input: MaskInput): Promise<string[]> {
   if (texts.length === 0) return [];
+  const { passwords, details, book } = input;
   const labels = createPlaceholders();
   let text = texts.map((one) => one.replace(REMOVED, "")).join(TEXT_END);
+
+  // First, because the next steps would replace a part of it, and then the rest wouldn't be found.
+  text = replaceSpans(text, (await findYours(text, input)).map(({ one, ...span }) => ({ ...span, by: labels.add(labelForYours(book, one)) })));
 
   const password = labels.add("PASSWORD");
   text = replaceSpans(text, ignoringEdges(text, (text) => findPasswords(text, passwords)).map((span) => ({ ...span, by: password })));
@@ -55,7 +62,7 @@ export function hidePasswords(text: string, passwords: string[]): string {
 }
 
 /** Keeps an address's shape, but hides every value in it. */
-export function maskAddress(address: string, input: MaskInput): string {
+export async function maskAddress(address: string, input: MaskInput): Promise<string> {
   if (address === "") return ""; // not a web page
   const url = new URL(address);
   const segments = url.pathname.split("/").map((segment) => segment.split(";")); // a;session=1 has a value too
@@ -64,7 +71,7 @@ export function maskAddress(address: string, input: MaskInput): string {
   // Mask the readable form of every name in it. One that has nothing to hide stays as it was written.
   const names = [url.host, ...segments.map(([name]) => name!), ...query.map(([name]) => name!)];
   const readable = names.map(decode);
-  const masked = maskTexts(readable, url.origin, input).map((name, i) => (name === readable[i] ? names[i]! : name));
+  const masked = (await maskTexts(readable, url.origin, input)).map((name, i) => (name === readable[i] ? names[i]! : name));
 
   const host = masked.shift()!;
   const path = segments.map(([, ...values]) => {
@@ -78,7 +85,7 @@ export function maskAddress(address: string, input: MaskInput): string {
 }
 
 /** Masks every string on the page that comes from the website. */
-export function maskPage(page: MarkedPage, input: MaskInput): MarkedPage {
+export async function maskPage(page: MarkedPage, input: MaskInput): Promise<MarkedPage> {
   const pageSite = new URL(page.address).origin;
   const siteOf = (item: MarkedItem) => (item.frame ? originOfFrame(item.frame) : pageSite);
 
@@ -88,26 +95,32 @@ export function maskPage(page: MarkedPage, input: MaskInput): MarkedPage {
     if (!bySite.has(siteOf(item))) bySite.set(siteOf(item), []);
     bySite.get(siteOf(item))!.push(...stringsOf(item));
   }
-  const masked = new Map([...bySite].map(([site, texts]) => [site, maskTexts(texts, site, input).values()]));
+  const masked = new Map<string, Iterator<string>>();
+  for (const [site, texts] of bySite) masked.set(site, (await maskTexts(texts, site, input)).values());
+  const address = await maskAddress(page.address, input);
+  const tabs = [];
+  for (const tab of page.tabs ?? []) tabs.push({ ...tab, address: await maskAddress(tab.address, input) });
+  const frames = new Map<string, string>();
+  for (const { frame } of page.items) if (frame && !frames.has(frame)) frames.set(frame, await maskFrame(frame, input));
   const next = (site: string) => masked.get(site)!.next().value!;
 
   return {
     ...page,
-    address: maskAddress(page.address, input),
+    address,
     title: next(pageSite),
-    ...(page.tabs && { tabs: page.tabs.map((tab) => ({ ...tab, address: maskAddress(tab.address, input) })) }),
+    ...(page.tabs && { tabs }),
     items: page.items
       .map((item) => {
         const changed = replaceStrings(item, () => next(siteOf(item)));
-        return item.frame ? { ...changed, frame: maskFrame(item.frame, input) } : changed;
+        return item.frame ? { ...changed, frame: frames.get(item.frame)! } : changed;
       })
       .filter((item) => item.type !== "text" || item.text !== ""),
   };
 }
 
 /** A frame is written as its site only, without the "/" that an address ends with. */
-function maskFrame(site: string, input: MaskInput): string {
-  return URL.canParse(site) ? maskAddress(site, input).replace(/\/$/, "") : site;
+async function maskFrame(site: string, input: MaskInput): Promise<string> {
+  return URL.canParse(site) ? (await maskAddress(site, input)).replace(/\/$/, "") : site;
 }
 
 /** The strings in an item that come from the website, in the order replaceStrings asks for them. */
@@ -173,6 +186,43 @@ function spansOf(text: string, pattern: RegExp): Span[] {
   return Array.from(text.matchAll(pattern), ({ index, 0: found }) => ({ start: index, end: index + found.length }));
 }
 
+type FoundYours = Span & { one: YourText };
+
+/**
+ * Finds what you typed during your turn. Where it overlaps something else to hide, all of both is hidden: under your
+ * label, or under the other one if that covers what you typed anyway.
+ */
+async function findYours(text: string, { passwords, details, yours }: MaskInput): Promise<FoundYours[]> {
+  const mine = await findYourWords(yours, text);
+  if (mine.length === 0) return [];
+  const saved = [...ignoringEdges(text, (text) => findPasswords(text, passwords)), ...findDetails(text, details)];
+  const patterns = [...ignoringEdges(text, findPatterns), ...findPatterns(text)];
+
+  const found: FoundYours[] = [];
+  for (const { start, end, spans } of overlapping([...saved, ...patterns, ...mine])) {
+    const covers = (all: Span[]) => all.some((span) => spans.includes(span) && span.start === start && span.end === end);
+    const [longest] = mine.filter((span) => spans.includes(span)).sort((a, b) => b.end - b.start - (a.end - a.start));
+    // A pattern's value is remembered with its label, so what is exactly yours doesn't become one.
+    if (longest && !covers(saved) && (covers(mine) || !covers(patterns))) found.push({ start, end, one: longest.one });
+  }
+  return found;
+}
+
+/** Puts spans that overlap together, in order. */
+function overlapping(all: Span[]): (Span & { spans: Span[] })[] {
+  const groups: (Span & { spans: Span[] })[] = [];
+  for (const span of all.sort((a, b) => a.start - b.start)) {
+    const last = groups.at(-1);
+    if (last && span.start < last.end) {
+      last.end = Math.max(last.end, span.end);
+      last.spans.push(span);
+    } else {
+      groups.push({ start: span.start, end: span.end, spans: [span] });
+    }
+  }
+  return groups;
+}
+
 type FoundDetail = Span & { detail: Detail; value: string };
 
 /** Finds the user's own details, whatever their case, spacing and punctuation. */
@@ -221,40 +271,6 @@ function coveredByPattern(text: string, found: FoundDetail[]): Set<FoundDetail> 
     if (!isWhole && !onlyTouches) inside.forEach((one) => covered.add(one));
   }
   return covered;
-}
-
-const WORD = /[\p{L}\p{N}\p{M}]/u; // letters, digits, and signs that belong to a letter
-const ACCENT = /[\u0300-\u036f]/;
-
-/** A copy with only small letters and digits, without accents, that remembers where each one came from. */
-function lettersOnly(text: string) {
-  let letters = "";
-  const starts: number[] = []; // for each letter in the copy, where its character starts in the text
-  const ends: number[] = [];
-  let at = 0;
-  for (const character of text) {
-    // NFKD splits a letter from its accent, and turns look-alikes such as a wide "Ａ" into plain ones.
-    for (const part of character.normalize("NFKD").toLowerCase()) {
-      if (!WORD.test(part) || ACCENT.test(part)) continue;
-      letters += part;
-      for (let i = 0; i < part.length; i++) {
-        starts.push(at);
-        ends.push(at + character.length);
-      }
-    }
-    at += character.length;
-  }
-
-  /** Where letters "from" up to "to" are in the text, or null if they start or end inside a word. */
-  function wholeWords(from: number, to: number): Span | null {
-    const start = starts[from]!;
-    let end = ends[to - 1]!;
-    if (starts[from - 1] === start || starts[to] === starts[to - 1]) return null; // half a character
-    while (ACCENT.test(text.charAt(end))) end++;
-    return WORD.test(text.charAt(start - 1)) || WORD.test(text.charAt(end)) ? null : { start, end };
-  }
-
-  return { letters, wholeWords };
 }
 
 // ---- Placeholders ----

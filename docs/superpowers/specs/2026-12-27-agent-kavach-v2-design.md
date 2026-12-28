@@ -1,6 +1,6 @@
 # Agent Kavach: design, version 2
 
-Status: approved on 2026-12-27.
+Status: approved on 2026-12-27. Changed on 2026-12-28, after you tested version 2 by hand: what you type in your turn is hidden (section 7), and fewer questions about forms (sections 4, 5 and 7).
 
 This builds on the [version 1 design](2026-12-26-agent-kavach-design.md). Anything not mentioned here stays as it is in version 1. The [version 2 brief](../../kavach-v2-brief.md) says what to build and why. Where this document differs from the brief, the user agreed on 2026-12-27.
 
@@ -45,7 +45,7 @@ A refusal in step 5 is never turned into a question. A password on the wrong sit
 
 **The request.** The agent calls `request_pass` with a goal, sites, login names, detail labels, whether it wants to send forms or messages, allowed flows, and a number of minutes (1 to 120, 30 if it gives none **[call]**).
 
-**When the agent asks for one.** Kavach's instructions tell it to do so only when a task needs several steps that Kavach would ask about, such as sending several forms. Not for searching, reading or a single login. Without a pass, version 1's rules and the border apply as always. This is advice to the agent and not a limit: whether it follows it changes how often you are asked, never what is allowed. (Changed on 2026-12-28, after you tried Stages 2 to 4.)
+**When the agent asks for one.** Kavach's instructions tell it to do so only when a task needs several steps that Kavach would ask about, such as sending several forms. Then it should set `forms`, so that you get the buttons above. Not for searching, reading or a single login. Without a pass, version 1's rules and the border apply as always. This is advice to the agent and not a limit: whether it follows it changes how often you are asked, never what is allowed. (Changed on 2026-12-28, after you tried Stages 2 to 4.)
 
 **What you see,** in the panel or in Kavach's own window:
 
@@ -59,20 +59,26 @@ A refusal in step 5 is never turned into a question. A password on the wrong sit
  Details        MY_NAME: Priya Sharma
  Between sites  Text from https://shop.example may go to https://maps.example
  Time           30 minutes
- Forms          Kavach asks you first. The agent wants to send them without asking.
+ Forms          The agent wants to send them without asking you. You choose below.
  Messages       Kavach asks you first.
 
  Kavach always asks before anything it recognises as paying,
  deleting or changing security settings.
+ Kavach can miss a dangerous form that gives no sign of it,
+ so allow forms only on sites you trust.
  ▸ Edit
  ─────────────────────────────
- [Approve]  [Refuse]            ← always in view, also while you scroll
+ [Approve, and don't ask about ordinary forms]
+ [Approve, but ask me before every form]
+ [Refuse]                       ← always in view, also while you scroll
 ```
 
-- The summary always says what "Approve" would allow at that moment, also after you have changed something.
-- "Edit" opens the ticks, the box to add a site, the two choices about forms and messages, and the time.
+- **If the agent asks to send forms, you choose with the buttons.** None is chosen for you, and none looks different from the others. If it doesn't ask for that, there is one "Approve", and "Send forms" is a tick in "Edit". (Changed on 2026-12-28: the tick was easy to miss.)
+
+- The summary always says what approving would allow at that moment, also after you have changed something. Only the choice about forms is made by the button itself.
+- "Edit" opens the ticks, the box to add a site, the choice about messages (and about forms, if the agent didn't ask), and the time.
 - You can untick anything, add a site and change the time before you approve.
-- Forms and messages are always unticked at first, even if the agent asked for them.
+- Those two ticks are always off at first. For messages that is so even if the agent asked for them.
 - The request stays open for 10 minutes. Each call waits up to 90 seconds, then says `waiting`, and the agent calls again. Meanwhile its other requests are refused **[call]**.
 - The agent gets back the terms you approved, so it knows its limits.
 
@@ -84,7 +90,7 @@ A refusal in step 5 is never turned into a question. A password on the wrong sit
 
 **The agent is told not to ask for a second pass.** If it needs one more site, login or detail, it just uses it, and Kavach asks you about only that.
 
-**The agent can't widen its pass.** A second `request_pass` during a pass is a question that lists only the additions. Those can be sites, logins and details. Forms, messages and more time can't be added: for that, you stop the pass and approve a new one.
+**The agent can't widen its pass.** A second `request_pass` during a pass is a question that lists only the additions. Those can be sites, logins and details. The agent can't add forms, messages or more time. For messages and time, you stop the pass and approve a new one. Forms you can allow yourself, at a question about an ordinary form: see section 5.
 
 **Frames.** A frame from another site is read as part of the page it is in, also if that site isn't in the pass. Clicking or typing in it asks to add its site.
 
@@ -100,11 +106,13 @@ This is where version 2 is weaker than version 1. You agreed to it on 2026-12-27
 
 Version 1's rules decide first. If they don't ask, Kavach asks only for a button whose own words are a danger sign, such as "Update password". If they would ask, the pass skips the question only when **all** of these are true:
 
-- you turned on "Send forms" (or "Send messages", for a message)
+- you allowed forms (or "Send messages", for a message)
 - the page and the place the form goes to are both among the sites you approved at the start
 - it isn't in a frame, because the page around the frame could say what it really does, and the frame can't see that
 - the button has a readable label
 - there is no danger sign
+
+**Allowing forms during the pass.** If the first point is the only one that is missing, and it isn't a message, the question has a third button: "Don't ask again for ordinary forms in this pass". It sends this form and turns "Send forms" on until the pass ends. So "ordinary" means exactly the forms that the pass would send if you had allowed them at the start, and there is no second list of rules. The button is therefore never there for paying, deleting, security changes, messages, frames, a button without a label, or a site you added later. The worker checks this again when the answer comes. The agent can't ask for it.
 
 A form that only the page's script sends gets the same checks, if the button or field stands in it.
 
@@ -183,11 +191,26 @@ Every form and message sent without asking is written in the record, and later l
 **Your turn: `hand_over`.** For passkeys, CAPTCHAs, codes by SMS or email, and anything you prefer to do yourself.
 - From then on every request is refused, and Kavach doesn't read the page.
 - Only "Done", a lock or a new agent session ends it. It never ends by itself, because you might still be typing. After 10 minutes the agent is told to stop waiting **[call]**.
-- Kavach doesn't look at what you typed. If the page shows it afterwards, only the normal masking applies.
+- What you type is hidden from the agent afterwards, as `[YOU_TYPED_1]`: see below. (Changed on 2026-12-28. Before, Kavach didn't look at it, and a page that repeated it gave it to the agent.)
 - The window shows the real address of the site you are on, from Chrome, also when the page sends you on. The agent's reason stands there only as a quote. Where you have no saved login, it warns you not to type a password.
 - You can refuse. Then the agent can't ask again in this session until you press "Let the agent ask again" **[call]**.
 - From the start of your turn, the site counts as private, and the passwords you saved for it are masked as if Kavach had typed them **[call]**.
 - A window you open meanwhile stays yours after "Done", until you release it as usual **[call]**.
+
+**Hiding what you typed in your turn**
+- While it is your turn, a small script in every Kavach tab, frames and pop-ups included, reports what a field has in it each time you type. So it works also if the page changes or a window closes before you press "Done". It counts only real key presses and pastes, not what a page's script does. When your turn ends, it stops.
+- The worker keeps no readable copy, only a **fingerprint**: a number made from the text and a secret key, which can't be turned back into the text (HMAC-SHA-256). It also keeps the text's length, and how many signs such as "!" stand around it. All of it is in memory only. A lock and a new agent session clear it.
+- To hide it, Kavach makes fingerprints of the words on the page with the same key and compares them. Case, spaces, punctuation and accents don't matter, as with your saved details. It works wherever Kavach masks: text, titles, addresses, outlines, tabs and the receipt, on every site.
+- **At least 4 letters or digits, and only as whole words [call].** A shorter text, such as "yes", "1" or the 3 digits on a card, would hide half of a page. With 4, a PIN and every code from a text message are hidden.
+- If you add to a text that was already there, both the whole and the words you added are hidden. Boxes for one letter each count as one field.
+- A field that you only pass through isn't touched. What you delete or replace stays hidden, because the page may have it already.
+- Where it overlaps a saved detail or password, all of both is hidden.
+- The agent can't have it typed again, because Kavach doesn't have it (`not_kept`).
+- For the same reason, the labels of buttons and fields that Kavach remembers between two requests are now fingerprints too. One of them could have your text in it.
+
+**What this misses,** and the threat model says so: a page that shows only a part of what you typed or writes it in another way, text without spaces between words, what you choose or draw instead of type, and typing in the first moment of a page, before the script is there.
+
+**A form the browser won't send.** `invalid_form` has a list of the fields that are wrong, each with its ID and what it must be, such as "It must be an email address". The words are Kavach's own, chosen by what the browser says is wrong. They are never the browser's message or the page's, because a page can write those, and they can have the value in them. If a page checks a login itself, it says so in its text, which the agent reads as always.
 
 **One-time codes** from an authenticator app (TOTP). You save the app's setup key in a login. `{{vault:shop.code}}` types the current code.
 - Only on that login's sites, and only into a field that is clearly for a code. Not in a frame from another site.
@@ -252,6 +275,9 @@ When a pass ends, the panel shows a short summary: the goal, marked as the agent
 | Test | Why it changes |
 |---|---|
 | offers exactly four tools | There are more tools. The last one, `hand_over`, came with Stage 6. |
+| a short summary comes first; forms and messages are off at first; you edit it before you approve; shopping with one approval | If the agent asks to send forms, you choose with buttons instead of a tick. You asked for it on 2026-12-28. Messages are still off at first. |
+| with forms off, everything asks as in version 1 | It asks as before. The rule now also says that the form is an ordinary one, for the new button. |
+| says so when the browser won't send a form; a form that the browser won't send may still be sent by a script | The refusal now also names the field and what it must be. |
 | every refusal is a valid result with its fixed text | It counts the refusals, and there are new ones. Found while building Stage 2, so it wasn't in the list you approved. |
 | a link for a new tab stays in the Kavach tab | It now opens a second Kavach tab |
 | says so when there is no readable page | A site that is down now gets its own reason instead of "no readable page". You reported it on 2026-12-28. |
@@ -275,3 +301,5 @@ When a pass ends, the panel shows a short summary: the goal, marked as the agent
 10. Forms that open in a new tab stay in the same tab.
 11. A handoff never ends by itself. I first said both would stay open for 10 minutes, but giving the agent control while you type would be unsafe.
 12. Pages over 12,000 characters come as an outline.
+13. What you type in your turn is hidden from 4 letters or digits on. A lower number would hide more words of ordinary pages, and a higher one would miss a PIN.
+14. "Don't ask again for ordinary forms in this pass" also sends the form it was asked about.

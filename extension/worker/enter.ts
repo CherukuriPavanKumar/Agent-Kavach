@@ -2,7 +2,7 @@
 import { refuse, type RefusalCode } from "../../shared/refusals.ts";
 import type { EnterAnswer } from "../content-messages.ts";
 import { act } from "./click.ts";
-import { findItem, siteOf } from "./items.ts";
+import { findItem, isStillCalled, siteOf } from "./items.ts";
 import type { Done } from "./record.ts";
 import { askContent, ifGone, kavachSite } from "./tab.ts";
 import { allow, type Turn } from "./turn.ts";
@@ -20,6 +20,6 @@ export async function pressEnter(id: number, turn: Turn): Promise<Done> {
   if (problem) return no(problem);
   const answer = await askContent<EnterAnswer | null>(item.documentId, { do: "describe_enter", localId: item.localId })
     .catch(ifGone(null));
-  if (!answer || answer.field !== item.label) return no("stale_id");
+  if (!answer || !(await isStillCalled(item, answer.field))) return no("stale_id");
   return act("press_enter", item, answer.target, pageSite, turn);
 }

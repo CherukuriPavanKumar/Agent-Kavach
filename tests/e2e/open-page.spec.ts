@@ -26,7 +26,7 @@ test("the agent is told when it needs no pass, and not to ask for a second one",
   expect(pass).toContain("Then call it before you start");
   expect(pass).toContain("Not for searching, reading or a single login");
   expect(pass).toContain("Kavach asks the user about only that"); // during a pass
-  expect(shared.agent.client.getInstructions()).toContain("For a task that sends several forms, call request_pass first. Don't for searches or logins.");
+  expect(shared.agent.client.getInstructions()).toContain('For tasks with several forms, call request_pass first, with "forms": true. Don\'t for searches or logins.');
   // After a pass has ended, a new one isn't the only way to go on.
   expect(refuse("pass_ended").message).toContain("Continue without a pass");
 });

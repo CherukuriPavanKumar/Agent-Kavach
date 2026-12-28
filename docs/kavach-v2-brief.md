@@ -129,7 +129,7 @@ The decisions in this file are made, so do not reopen them one by one. Send me o
 Version 2 is done when:
 
 - [x] A shopping-style task on a local test site finishes with one pass approval. The only other question comes at the payment step.
-  - **Met.** `pass.spec.ts`, "shopping with one approval": 1 approval, then 1 question at "Place order". You must tick "Send forms" in the request. Without it, the bench counts 3 more.
+  - **Met.** `pass.spec.ts`, "shopping with one approval": 1 approval, then 1 question at "Place order". You must allow ordinary forms when you approve. Without that, the bench counts 3 more.
 - [x] An agent that tries to widen its own pass, or act after it ends, is stopped.
   - **Met.** `pass-attacks.spec.ts`, and in `pass.spec.ts` the tests about "Stop now", a lock and a restart. Bench: "Widening a pass" is blocked.
 - [x] Private text from site A is not sent to site B, by typing or by web address, without approval. The known gaps are documented.

@@ -27,12 +27,12 @@ export async function startKavachTool(shop: string): Promise<StartedTool> {
     if (!question) return;
     const { kind } = question.question;
     person.asked.push({ kind, harmless: person.harmless });
-    if (kind === "pass" && person.answers.tickForms) {
-      await page.locator("#question summary", { hasText: "Edit" }).click();
-      await page.getByLabel("Send forms").check();
-    }
     const no = kind === "pass" ? "Refuse" : "No";
-    const name = kind === "widen" ? no : (person.answers[kind] ?? no);
+    let name: string = kind === "widen" ? no : (person.answers[kind] ?? no);
+    if (question.question.kind === "pass" && question.question.wanted.forms && name === "Approve") {
+      name = person.answers.allowForms ? "Approve, and don't ask about ordinary forms" : "Approve, but ask me before every form";
+    }
+    if (question.question.kind === "click" && question.question.canAllow && name === "Yes") name = "Yes, this once";
     await page.getByRole("button", { name, exact: true }).click();
   }
 

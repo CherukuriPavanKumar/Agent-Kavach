@@ -1,18 +1,19 @@
 // The click tool, and the part of it that pressing Enter shares.
-import { refuse, type RefusalCode } from "../../shared/refusals.ts";
+import type { ToolResult } from "../../shared/messages.ts";
+import { expectedTexts, refuse, type RefusalCode } from "../../shared/refusals.ts";
 import type { ClickTarget } from "../content-messages.ts";
 import { decideClick } from "./click-rules.ts";
 import { askAboutLink } from "./cross.ts";
 import { lastFill } from "./fill.ts";
 import { isKavachLogin } from "./fill-rules.ts";
-import { findItem, siteOf, type ItemRef } from "./items.ts";
+import { findItem, idsOf, isStillCalled, siteOf, type ItemRef } from "./items.ts";
 import { expectLoad } from "./load-problem.ts";
 import { notOpened } from "./navigate.ts";
 import { clickInPass, decideInPass, type PassDecision } from "./pass-rules.ts";
 import type { Done } from "./record.ts";
 import { askContent, ifGone, kavachSite, lookAtPage, waitUntilSettled, whyNotLoaded } from "./tab.ts";
 import { kavachTab, useTab, whileClicking } from "./tabs.ts";
-import { allow, ask, wasApproved, whyStopped, type Turn } from "./turn.ts";
+import { allow, allowForms, ask, wasApproved, whyStopped, type Turn } from "./turn.ts";
 
 export async function click(id: number, turn: Turn): Promise<Done> {
   const pageSite = await kavachSite();
@@ -25,7 +26,7 @@ export async function click(id: number, turn: Turn): Promise<Done> {
   const problem = await allow({ sites: [pageSite, siteOf(item, pageSite)] }, turn);
   if (problem) return no(problem);
   const target = await describe(item);
-  if (!target || target.label !== item.label || target.kind !== item.type) return no("stale_id");
+  if (!target || target.kind !== item.type || !(await isStillCalled(item, target.label))) return no("stale_id");
   return act("click", item, target, pageSite, turn);
 }
 
@@ -50,7 +51,9 @@ export async function act(
   if (decision.ask) {
     const sendsTo = facts.submitsTo === site ? null : facts.submitsTo;
     const inSandbox = item.frameOrigin === "null";
-    const problem = await ask({ kind: "click", by: tool, site, inSandbox, sendsTo, label: button, why: decision.why }, turn);
+    const canAllow = "ordinary" in decision;
+    let problem = await ask({ kind: "click", by: tool, site, inSandbox, sendsTo, label: button, why: decision.why, canAllow }, turn);
+    if (!problem && turn.asked.at(-1)?.answer === "yes_for_pass") problem = await allowForms(turn);
     if (problem) return no(problem);
   }
 
@@ -81,9 +84,15 @@ export async function act(
   const changed = stillLoading || (await lookAtPage().catch(() => "stuck")) !== before;
   // The browser shows its reason in a small bubble, which isn't part of the page, so the agent can't read it.
   // The page's script could still have sent the form, so the log keeps that nobody was asked.
-  if (!changed && target.invalidForm) return { result: refuse("invalid_form"), ...sent };
+  if (!changed && target.invalidForm) return { result: await wrongFields(item.documentId, target), ...sent };
   const approved = wasApproved(turn);
   return { result: { ok: true, tool, changed, approved, newTab }, ...sent, reached: siteNow ? [siteNow] : undefined };
+}
+
+/** Says which fields the browser didn't accept, by the numbers the agent knows, and what they must be. Never what is in them. */
+async function wrongFields(documentId: string, { invalidFields }: ClickTarget): Promise<ToolResult> {
+  const ids = await idsOf(documentId, invalidFields.map(({ localId }) => localId));
+  return { ...refuse("invalid_form"), fields: invalidFields.map(({ expects }, i) => ({ id: ids[i], expects: expectedTexts[expects] })) };
 }
 
 /** Null if the page it was on has been left. */

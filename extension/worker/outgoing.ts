@@ -11,11 +11,13 @@ import { siteInSandbox, withPlainFrames } from "./sandbox.ts";
 import { localStore, sessionStore } from "./store.ts";
 import { codeAt } from "./totp.ts";
 import type { FilledLogin, Vault } from "./vault.ts";
+import { emptyWords, noteYourText, type YourWords } from "./your-words.ts";
 
 const LABELS = "labels"; // in sessionStore: what each label stands for
 const NEXT_LABELS = "nextLabels"; // in localStore, so that a label's number is never used again
 const FILLED_LOGINS = "filledLogins"; // in sessionStore: the logins typed since the vault was unlocked
 const FILLED_CODES = "filledCodes"; // in sessionStore: whose one-time codes were typed, and for which time. Never the code.
+const YOUR_WORDS = "yourWords"; // in sessionStore, so a lock clears it: fingerprints of what you typed during your turn
 
 /**
  * Masks a result. Of a page, the agent gets only what "wanted" says, or an outline. Remembers which site it is from.
@@ -24,9 +26,9 @@ const FILLED_CODES = "filledCodes"; // in sessionStore: whose one-time codes wer
 export async function prepare(result: ToolResult, vault: Vault, border: Border, wanted: Wanted = {}, loggedIn: string[] = []): Promise<ToolResult> {
   if (!result.ok && result.stillOn) {
     const input = await maskInput(vault);
-    const stillOn = maskAddress(result.stillOn, input);
+    const stillOn = await maskAddress(result.stillOn, input);
     if (stillOn) await border.noteRead(new URL(result.stillOn).origin, [pathOf(stillOn)], false);
-    await saveBook(input.book);
+    await saveLabels(input);
     return { ...result, stillOn };
   }
   if (!result.ok || (result.tool !== "open_page" && result.tool !== "switch_tab" && result.tool !== "read_page")) return result;
@@ -34,17 +36,17 @@ export async function prepare(result: ToolResult, vault: Vault, border: Border, 
   const input = await maskInput(vault);
   let masked: ToolResult;
   if (result.tool !== "read_page") {
-    const address = maskAddress(result.address, input);
+    const address = await maskAddress(result.address, input);
     masked = { ...result, address };
     if (address) await border.noteRead(new URL(result.address).origin, [pathOf(address)], false);
   } else {
-    const whole = maskPage(result.page, input);
+    const whole = await maskPage(result.page, input);
     const page = await choose(whole, wanted, new URL(result.page.address).origin);
     if (typeof page === "string") return refuse(page);
     masked = { ...result, page: withPlainFrames(withoutMarks(page)) };
     await notePage(result.page, whole, page, border, loggedIn);
   }
-  await saveBook(input.book);
+  await saveLabels(input);
   return masked;
 }
 
@@ -84,23 +86,20 @@ function pathOf(address: string): string {
 /** A dropdown's options as the agent has seen them. One that can't be chosen stays null. */
 export async function maskOptions(options: (string | null)[], site: string, vault: Vault): Promise<(string | null)[]> {
   const input = await maskInput(vault);
-  const masked = maskTexts(options.map((option) => option ?? ""), site, input);
-  await saveBook(input.book);
+  const masked = await maskTexts(options.map((option) => option ?? ""), site, input);
+  await saveLabels(input);
   return masked.map((option, i) => (options[i] === null ? null : option));
 }
 
 /** Masks what stands in a receipt: the agent's own words, and names of sites. Remembers nothing, so it can run beside a request. */
-export async function receiptMasks(vault: Vault): Promise<{ words(text: string): string; site(site: string): string }> {
+export async function maskForReceipt(goal: string, sites: string[], vault: Vault): Promise<{ goal: string; sites: Map<string, string> }> {
   const input = await maskInput(vault);
-  const sites = new Map<string, string>(); // because the same few come again and again
-  return {
-    words: (text) => maskTexts([text], "", input)[0]!,
-    site(site) {
-      if (!URL.canParse(site)) return site; // one of Kavach's own words for a site that it can't name
-      if (!sites.has(site)) sites.set(site, maskAddress(site, input).replace(/\/$/, ""));
-      return sites.get(site)!;
-    },
-  };
+  const masked = new Map<string, string>();
+  for (const site of sites) {
+    // One that isn't an address is one of Kavach's own words for a site that it can't name.
+    masked.set(site, URL.canParse(site) ? (await maskAddress(site, input)).replace(/\/$/, "") : site);
+  }
+  return { goal: (await maskTexts([goal], "", input))[0]!, sites: masked };
 }
 
 /** The value a label stands for, and the sites where Kavach has seen it. Of a detail's values, one this site has shown. */
@@ -123,10 +122,12 @@ export function forgetLabels(): Promise<void> {
 }
 
 async function maskInput(vault: Vault): Promise<MaskInput> {
-  return { passwords: await filledPasswords(vault), details: await vault.details(), book: await loadBook() };
+  return { passwords: await filledPasswords(vault), details: await vault.details(), yours: await loadYours(), book: await loadBook() };
 }
 
-async function saveBook(book: LabelBook): Promise<void> {
+/** What you typed is saved too, because each text has the number of its label. */
+async function saveLabels({ book, yours }: MaskInput): Promise<void> {
+  if (yours.texts.length > 0) await sessionStore.set(YOUR_WORDS, yours);
   await sessionStore.set(LABELS, book.labels);
   await localStore.set(NEXT_LABELS, book.next);
 }
@@ -135,6 +136,25 @@ async function loadBook(): Promise<LabelBook> {
   const labels = (await sessionStore.get(LABELS)) as LabelBook["labels"] | undefined;
   const next = (await localStore.get(NEXT_LABELS)) as LabelBook["next"] | undefined;
   return { labels: labels ?? [], next: next ?? emptyBook().next };
+}
+
+/** Notes what you have typed in a field during your turn. Only a fingerprint is kept. */
+export async function noteYours(field: string, text: string, vault: Vault): Promise<void> {
+  const untilLock = vault.untilLock();
+  if ((await vault.state()) !== "unlocked") return;
+  const yours = await loadYours();
+  await noteYourText(yours, field, text);
+  await sessionStore.set(YOUR_WORDS, yours);
+  if (untilLock.aborted) await forgetYours(); // the lock may have come just before it was saved
+}
+
+/** For a new agent session. A lock does the same. */
+export function forgetYours(): Promise<void> {
+  return sessionStore.remove(YOUR_WORDS);
+}
+
+async function loadYours(): Promise<YourWords> {
+  return ((await sessionStore.get(YOUR_WORDS)) as YourWords | undefined) ?? emptyWords();
 }
 
 /** Call this before typing a login's password. From then on the password is masked, also if you change the login. */

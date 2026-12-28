@@ -1,11 +1,10 @@
 // The Record screen: what the agent asked for, and exactly what it was sent.
+import { answerText } from "../worker/receipt.ts";
 import type { RecordEntry } from "../worker/record.ts";
 import { ask } from "./ask.ts";
 
 const list = document.querySelector<HTMLElement>("#record")!;
 const rows = new Map<number, HTMLElement>(); // by the entry's time, so an opened row stays open
-
-const answerWords = { yes: "you said yes", yes_for_pass: "you allowed it for the pass", no: "you said no", no_answer: "you didn't answer" };
 
 export async function loadRecord(): Promise<void> {
   const entries = (await ask({ do: "record" })).record!;
@@ -27,7 +26,7 @@ function row(entry: RecordEntry): HTMLElement {
   const facts = [
     login && `used ${login}`,
     unasked && `${tried ? "tried to send" : "sent"} a ${unasked} without asking: “${button}”`,
-    ...asked.map(({ answer }) => answerWords[answer]),
+    ...asked.map(answerText),
   ];
   summary.textContent = [time, entry.tool, entry.site, ...facts, entry.outcome].filter(Boolean).join(" · ");
 

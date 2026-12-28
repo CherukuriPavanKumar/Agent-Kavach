@@ -20,6 +20,11 @@ const reasons: Record<AskReason, string> = {
   security: "This looks like changing something about security, such as a password.",
 };
 
+const ALLOW_FORMS =
+  "“Don't ask again” is for ordinary forms on the sites you approved at the start. It also sends this one. " +
+  "Kavach still asks before messages, forms in frames, and anything it recognises as paying, deleting or changing security settings. " +
+  "It can miss a dangerous form that gives no sign of it.";
+
 const box = document.querySelector<HTMLElement>("#question")!;
 let shown: string | undefined; // the question's ID
 
@@ -37,10 +42,12 @@ function contentOf({ id, question }: OpenQuestion): HTMLElement[] {
     const { parts, spots } = widenForm(question);
     return [...parts, buttons(id, { spots })];
   }
-  return [...describe(question), buttons(id, { atBorder: question.kind === "border" ? question : undefined })];
+  if (question.kind === "border") return [...describeBorder(question), buttons(id, question.canAllow ? { forPass: "Allow for this pass" } : { once: true })];
+  const canAllow = question.kind === "click" && question.canAllow;
+  return [...describe(question), buttons(id, canAllow ? { forPass: "Don't ask again for ordinary forms in this pass" } : {})];
 }
 
-function describe(question: Exclude<Question, { kind: "pass" | "widen" }>): HTMLElement[] {
+function describe(question: Exclude<Question, { kind: "pass" | "widen" | "border" }>): HTMLElement[] {
   if (question.kind === "details") {
     return [
       element("h2", "Let the agent type these here?"),
@@ -49,7 +56,6 @@ function describe(question: Exclude<Question, { kind: "pass" | "widen" }>): HTML
       element("p", "This site hasn't had them from Kavach before. The agent sees only the names in brackets."),
     ];
   }
-  if (question.kind === "border") return describeBorder(question);
   // The label comes from the page, so it is shown as a quote and can't pass as Kavach's own words.
   return [
     element("h2", question.by === "click" ? "Let the agent click this?" : "Let the agent press Enter here?"),
@@ -57,6 +63,7 @@ function describe(question: Exclude<Question, { kind: "pass" | "widen" }>): HTML
     element("p", `${question.inSandbox ? "In a frame without a site of its own, on" : "On"} ${question.site}`),
     ...(question.sendsTo ? [element("p", `It sends it to ${question.sendsTo}, which is another site.`)] : []),
     element("p", `${reasons[question.why]} The words in quotes come from the website.`),
+    ...(question.canAllow ? [element("p", ALLOW_FORMS)] : []),
   ];
 }
 
@@ -76,10 +83,11 @@ function describeBorder({ isLink, texts, to, crossing, canAllow }: Extract<Quest
 
 type Choices = {
   spots?: () => Spot[]; // for a question that adds a site: which details you left ticked there
-  atBorder?: { canAllow: boolean };
+  once?: boolean; // says that a yes counts only now
+  forPass?: string; // the button that allows it for the rest of the pass
 };
 
-function buttons(id: string, { spots, atBorder }: Choices = {}): HTMLElement {
+function buttons(id: string, { spots, once, forPass }: Choices = {}): HTMLElement {
   const make = (text: string, given: { yes: boolean; forPass?: boolean }) => {
     const button = element("button", text);
     button.addEventListener("click", async () => {
@@ -89,8 +97,8 @@ function buttons(id: string, { spots, atBorder }: Choices = {}): HTMLElement {
     });
     return button;
   };
-  const yes = [make(atBorder ? "Yes, this once" : "Yes", { yes: true })];
-  if (atBorder?.canAllow) yes.push(make("Allow for this pass", { yes: true, forPass: true }));
+  const yes = [make(once || forPass ? "Yes, this once" : "Yes", { yes: true })];
+  if (forPass) yes.push(make(forPass, { yes: true, forPass: true }));
   const all = [...yes, make("No", { yes: false })];
   for (const one of yes) one.disabled = true;
   setTimeout(() => yes.forEach((one) => (one.disabled = false)), YES_AFTER_MS);

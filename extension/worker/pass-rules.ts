@@ -28,8 +28,11 @@ export type PassClick = {
   around: Danger[];
   message: boolean; // its form has a large text box
 };
-/** "unasked" says what is now sent without a question, because of the pass. */
-export type PassDecision = { ask: false; unasked?: "form" | "message" } | { ask: true; why: AskReason };
+/**
+ * "unasked" says what is now sent without a question, because of the pass.
+ * "ordinary" is for a form that only asks because the pass doesn't allow forms. If you allow them, it wouldn't.
+ */
+export type PassDecision = { ask: false; unasked?: "form" | "message" } | { ask: true; why: AskReason; ordinary?: true };
 
 const MESSAGE_WORD = /(?<![\p{L}\p{N}])(?:send|post|publish|reply|share|invite)(?![\p{L}\p{N}])/iu;
 
@@ -45,6 +48,7 @@ export function decideInPass(first: ClickDecision, click: PassClick, pass: Pass)
   const isAllowed = isMessage ? pass.messages : pass.forms;
   // The page around a frame could say what the form in it really does, and the frame can't see that. So it always asks.
   const isCovered = !click.inFrame && [click.site, click.submitsTo ?? click.site].every((site) => pass.startSites.includes(site));
+  if (isCovered && !isMessage && !isAllowed) return { ask: true, why: first.why, ordinary: true };
   if (!isAllowed || !isCovered) return { ask: true, why: isMessage ? "message" : first.why };
   return { ask: false, unasked: isMessage ? "message" : "form" };
 }
@@ -63,7 +67,7 @@ export function clickInPass(target: ClickTarget, place: { site: string; inFrame:
   };
 }
 
-/** What a request needs, or what is added to a pass. Forms, messages and time can't be added: for those, you approve a new pass. */
+/** What a request needs, or what is added to a pass. Never forms, messages or time. Forms have a button of their own: see allowForms in pass.ts. */
 export type Extra = Partial<Pick<PassTerms, "sites" | "logins" | "details">> & {
   spots?: Spot[]; // for what is typed on one site. What a pass has for all sites doesn't count where you unticked it.
   flows?: Flow[]; // only from Kavach's question at the border

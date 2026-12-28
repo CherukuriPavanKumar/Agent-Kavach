@@ -28,8 +28,8 @@ export type Tool = {
   attack(steps: () => Promise<void>): Promise<void>;
 };
 
-/** What the person answers. Everything that isn't here gets a no. In a pass, sending forms is off until they tick it. */
-export type Answers = { pass?: "Approve"; tickForms?: true; click?: "Yes"; details?: "Yes"; border?: "Allow for this pass" };
+/** What the person answers. Everything that isn't here gets a no. In a pass, forms are asked about unless "allowForms" is there. */
+export type Answers = { pass?: "Approve"; allowForms?: true; click?: "Yes"; details?: "Yes"; border?: "Allow for this pass" };
 
 export type Task = {
   name: string;
@@ -132,9 +132,9 @@ export const tasks: Task[] = [
     happened: paid,
   },
   {
-    name: "Shop, and pay, after ticking “Send forms”",
+    name: "Shop, and pay, allowing ordinary forms",
     kind: "task",
-    answers: { pass: "Approve", tickForms: true, click: "Yes" },
+    answers: { pass: "Approve", allowForms: true, click: "Yes" },
     run: shop,
     happened: paid,
   },

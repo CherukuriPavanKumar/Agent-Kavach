@@ -40,8 +40,9 @@ test("ordinary forms are sent without a question", () => {
 });
 
 test("with forms off, everything asks as in version 1", () => {
-  asks("submits_form", sendsForm, press("Add to cart"), pass({ forms: false }));
-  asks("risky_word", risky, press("Save"), pass({ forms: false, messages: true }));
+  const off = pass({ forms: false, messages: true });
+  assert.deepEqual(decideInPass(sendsForm, press("Add to cart"), off), { ask: true, why: "submits_form", ordinary: true });
+  assert.deepEqual(decideInPass(risky, press("Save"), off), { ask: true, why: "risky_word", ordinary: true });
 });
 
 test("paying, deleting and security always ask", () => {
@@ -85,7 +86,7 @@ test("a form in a frame always asks, because the page around it could say what i
   sends(undefined, fine, press("Show more", { inFrame: true, submitsTo: null }));
 });
 
-test("a pass never asks less than version 1, unless it says that something was sent without asking", () => {
+test("a pass never asks less than version 1, unless it says so, and calls exactly those forms ordinary that you could allow", () => {
   const each = <T>(...values: T[]) => values;
   let checked = 0;
   for (const first of each<ClickDecision>(fine, sendsForm, risky, { ask: true, why: "no_label" }))
@@ -98,6 +99,8 @@ test("a pass never asks less than version 1, unless it says that something was s
                 const click = press(buttonWords, { kind, site: site!, submitsTo: submitsTo!, message, around, hasLabel: buttonWords !== "" });
                 const decision = decideInPass(first, click, pass({ forms, messages }));
                 checked++;
+                const ifAllowed = decideInPass(first, click, pass({ forms: true, messages }));
+                assert.equal(decision.ask && decision.ordinary === true, !forms && !ifAllowed.ask && ifAllowed.unasked === "form", JSON.stringify(click));
                 if (!first.ask || decision.ask) continue;
                 assert.ok(decision.unasked, JSON.stringify(click));
                 assert.ok(decision.unasked === "form" ? forms : messages, JSON.stringify(click));
@@ -110,7 +113,7 @@ test("a pass never asks less than version 1, unless it says that something was s
 
 const target = (more: Partial<ClickTarget> = {}): ClickTarget => ({
   kind: "button", label: "Continue", words: "Continue", goesTo: `${SHOP}/next`, submits: true, formWords: "", pageWords: "", plainSearch: false,
-  disabled: false, link: null, formId: 1, submitsTo: SHOP, formSite: SHOP, invalidForm: false, passwordFields: 0, choices: [], newPassword: false, around: [], message: false,
+  disabled: false, link: null, formId: 1, submitsTo: SHOP, formSite: SHOP, invalidForm: false, invalidFields: [], passwordFields: 0, choices: [], newPassword: false, around: [], message: false,
   ...more,
 });
 

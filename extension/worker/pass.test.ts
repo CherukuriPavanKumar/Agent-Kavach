@@ -125,6 +125,17 @@ test("a pass counts only for the agent session it was given to", async () => {
   assert.equal(await pass.current(), null);
 });
 
+test("you can allow ordinary forms during a pass, and nothing else changes", async () => {
+  const { pass } = await start();
+  assert.equal(await pass.allowForms(), null); // there is no pass
+  const begun = await pass.begin("x", { ...terms, forms: false, messages: false });
+  assert.deepEqual(await pass.allowForms(), { ...begun, forms: true });
+  assert.deepEqual(await pass.current(), { ...begun, forms: true });
+  await pass.end();
+  assert.equal(await pass.allowForms(), null); // it can't bring back one that has ended
+  assert.equal(await pass.current(), null);
+});
+
 test("adding to a pass covers nothing that you chose for the first sites", async () => {
   const { pass } = await start();
   const begun = await pass.begin("x", terms);

@@ -1,5 +1,5 @@
 // The hand_over tool: asks you to do something yourself, such as a puzzle or a passkey, and waits until you are done.
-// Nothing here talks to the page. Of the tab, only its address is used, and only to show it to you.
+// Of the tab, only its address is used, and only to show it to you. What you type is noticed in your-typing.ts, to hide it.
 import type { ToolResult } from "../../shared/messages.ts";
 import { refuse } from "../../shared/refusals.ts";
 import type { YourTurn } from "./handoff.ts";
@@ -11,8 +11,9 @@ import { heldTabs, isKavachTab, kavachTab } from "./tabs.ts";
 import { allow, whyStopped, type Turn } from "./turn.ts";
 import type { Vault } from "./vault.ts";
 import { isWindowOpen, showWindow } from "./window.ts";
+import { allNoted, stopWatching, watchTyping } from "./your-typing.ts";
 
-const WINDOW_HEIGHT = 560;
+const WINDOW_HEIGHT = 540;
 
 /** Where you are while it is your turn. "hasLogin" says whether one of your logins is for this site. */
 export type Place = { site: string | null; hasLogin: boolean };
@@ -32,20 +33,24 @@ export async function handOver(reason: string, turn: Turn): Promise<Done> {
   const problem = (await allow({ sites: [site] }, turn)) ?? (await whyStopped(turn));
   if (problem) return { result: refuse(problem), site };
   await protectWhatYouType(turn); // before you start, in case a lock ends your turn
-  return { result: await waitForYou(await handoff.begin(asClaim(reason)), false, turn), site };
+  const yours = await handoff.begin(asClaim(reason));
+  await watchTyping(); // before Kavach's window tells you that it is your turn
+  return { result: await waitForYou(yours, false, turn), site };
 }
 
 /** Call this when you press a button. The agent gets control back only after everything is protected. */
 export async function endTurn(isDone: boolean, turn: Pick<Turn, "handoff" | "vault" | "border">): Promise<void> {
   if (!(await turn.handoff.current())) return;
   await onTheWay;
+  await allNoted();
   await protectWhatYouType(turn);
   await turn.handoff.end(isDone ? "done" : "declined");
+  await stopWatching();
 }
 
 /**
- * Kavach doesn't look at what you type. But you may have logged in, so these sites count as private from now on, and
- * the passwords you saved for them are masked, as if Kavach had typed them.
+ * You may have logged in, so these sites count as private from now on, and the passwords you saved for them are masked, as
+ * if Kavach had typed them. The browser may have filled one in without you typing it.
  */
 async function protectWhatYouType(turn: Pick<Turn, "vault" | "border">): Promise<void> {
   await protect((await sitesNow()).filter((site) => site !== null), turn);

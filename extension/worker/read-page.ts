@@ -3,7 +3,7 @@
 import type { PageItem } from "../../shared/messages.ts";
 import { refuse } from "../../shared/refusals.ts";
 import type { FramePlace, RawItem } from "../content-messages.ts";
-import { rememberItems, type ItemRef } from "./items.ts";
+import { rememberItems, type FoundItem } from "./items.ts";
 import { isStillEmpty, loadProblem, whyNothingToRead } from "./load-problem.ts";
 import type { Mark, MarkedPage } from "./marks.ts";
 import type { Done } from "./record.ts";
@@ -41,7 +41,7 @@ async function readPage(vault: Vault, pass: Pass | null): Promise<{ page: Marked
   if (!frames || !page) return null;
 
   const placed = placeItems(page, frames);
-  const refs = placed.flatMap(({ item, frame }): Omit<ItemRef, "id">[] => {
+  const refs = placed.flatMap(({ item, frame }): FoundItem[] => {
     if (!("localId" in item)) return [];
     const { localId, label, type } = item;
     return [{ documentId: frame.documentId, frameOrigin: frame.origin, inFrame: frame.path.length > 0, localId, label, type }];

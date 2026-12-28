@@ -4,7 +4,7 @@
 
 import * as z from "zod";
 import { MAX_PASS_MINUTES } from "./config.ts";
-import { refusalTexts, type RefusalCode } from "./refusals.ts";
+import { expectedTexts, refusalTexts, type RefusalCode } from "./refusals.ts";
 
 // zod normally builds faster checks with "new Function", which Chrome forbids in extensions.
 z.config({ jitless: true });
@@ -163,6 +163,7 @@ const refusalSchema = z.strictObject({
   code: z.enum(Object.keys(refusalTexts) as RefusalCode[]),
   message: z.string(),
   stillOn: z.string().optional(),
+  fields: z.array(z.strictObject({ id: itemId.optional(), expects: z.enum(Object.values(expectedTexts)) })).optional(),
 });
 
 export const toolResultSchema = z.discriminatedUnion("ok", [successSchema, refusalSchema]);

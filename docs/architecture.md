@@ -241,7 +241,9 @@ Status: decided on 2026-12-27.
 Status: decided on 2026-12-27.
 
 - A tab that opens from the agent's own click is Kavach's. A pop-up window, and a tab that opens by itself, is yours until you press "Done".
-- During your turn every tool is refused, and Kavach doesn't look at what you type. A turn never ends by itself, because the agent could then get control while you type.
+- During your turn every tool is refused. A turn never ends by itself, because the agent could then get control while you type.
+- **Changed on 2026-12-28:** Kavach notices what you type in your turn, to hide it afterwards as `[YOU_TYPED_1]`. Before, a page that repeated it gave it to the agent. It keeps a fingerprint made with a secret key (HMAC), not the text.
+- **Rejected:** keeping the text encrypted. The key would be in the same memory, so the text could simply be opened again. A fingerprint can only be guessed. The price is that the agent can't have it typed again.
 
 ## Decision 11: one-time codes in the vault
 

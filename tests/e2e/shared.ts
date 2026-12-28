@@ -22,8 +22,11 @@ type Shared = {
   click(label: string, signal?: AbortSignal): Promise<ToolResult>;
   /** Presses Enter in the field with this label. */
   enter(label: string): Promise<ToolResult>;
-  /** Asks for a pass as the agent does, and approves it as you do. "change" edits it first, in Kavach's window. */
-  givePass(wanted: object, change?: (window: BrowserPage) => Promise<unknown>): Promise<ToolResult>;
+  /**
+   * Asks for a pass as the agent does, and approves it as you do. "change" edits it first, in Kavach's window.
+   * If the agent asks for forms, you say no to that part, unless "forms" is "without asking".
+   */
+  givePass(wanted: object, change?: ((window: BrowserPage) => Promise<unknown>) | null, forms?: "without asking"): Promise<ToolResult>;
 };
 
 /** Call this once in a test file. The parts are filled in when each test starts. */
@@ -50,14 +53,14 @@ export function shareKavach(): Shared {
     },
     click: (label, signal) => shared.agent.call("click", { id: idOf(latest, label) }, signal),
     enter: (label) => shared.agent.call("press_enter", { id: idOf(latest, label) }),
-    async givePass(wanted, change) {
+    async givePass(wanted, change, forms) {
       const result = shared.agent.call("request_pass", { goal: "Buy the blue kettle", sites: [shared.site.home], ...wanted });
       const window = await approvalWindow(shared.kavach);
       if (change) {
         await openEdit(window);
         await change(window);
       }
-      await press(window, "Approve");
+      await press(window, !("forms" in wanted && wanted.forms) ? "Approve" : forms ? APPROVE_FORMS : APPROVE_BUT_ASK);
       return result;
     },
   } as Shared;
@@ -96,8 +99,12 @@ export async function approvalWindow(kavach: Kavach): Promise<BrowserPage> {
   return approvalPages(kavach)[0]!;
 }
 
+export const APPROVE_FORMS = "Approve, and don't ask about ordinary forms";
+export const APPROVE_BUT_ASK = "Approve, but ask me before every form";
+export const NO_MORE_FORMS = "Don't ask again for ordinary forms in this pass";
+
 /** Presses a button in that window. It closes at once, sometimes before the click is reported as done. */
-export async function press(window: BrowserPage, name: "Yes" | "No" | "Approve" | "Refuse" | "Allow for this pass"): Promise<void> {
+export async function press(window: BrowserPage, name: "Yes" | "No" | "Approve" | "Refuse" | "Allow for this pass" | typeof APPROVE_FORMS | typeof APPROVE_BUT_ASK | typeof NO_MORE_FORMS): Promise<void> {
   await window.getByRole("button", { name }).click().catch((error) => {
     if (!window.isClosed()) throw error;
   });
