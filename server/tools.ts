@@ -23,7 +23,7 @@ export function createServer(link: ExtensionLink): McpServer {
   server.registerTool(
     "open_page",
     {
-      description: "Opens a web address in the Kavach tab, and waits for it to load.",
+      description: "Opens a web address in the Kavach tab, and waits for it to load. Kavach may ask the user first, if text from another site could be in it.",
       inputSchema: toolInputs.open_page,
     },
     (input, ctx) => pass({ tool: "open_page", ...input }, ctx.mcpReq.signal),
@@ -81,7 +81,7 @@ export function createServer(link: ExtensionLink): McpServer {
     {
       description:
         "Asks the user to approve a whole task, so that Kavach asks them less often. Say what it is for, and name every site, " +
-        "saved login and detail (such as MY_NAME) that it needs. \"waiting\" means that the user is still reading: call it again " +
+        "saved login and detail (such as MY_NAME) that it needs. Name in \"flows\" each site whose text must go to another site. \"waiting\" means that the user is still reading: call it again " +
         "with the same input. \"approved\" gives the terms the user chose, which can be less than you asked for. During a pass, " +
         "it asks to add more sites, logins or details.",
       inputSchema: toolInputs.request_pass,

@@ -1,6 +1,7 @@
 // Decides what happens to each request from the agent. Runs them one at a time.
 import type { ToolRequest, ToolResult } from "../../shared/messages.ts";
 import { refuse } from "../../shared/refusals.ts";
+import type { Border } from "./border.ts";
 import { click } from "./click.ts";
 import { pressEnter } from "./enter.ts";
 import { fill } from "./fill.ts";
@@ -18,20 +19,20 @@ import type { Vault } from "./vault.ts";
 
 const MAX_BUTTON = 200; // characters kept in the record and the log, so that a page can't fill them
 
-export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKeeper, passLog: PassLog) {
+export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKeeper, passLog: PassLog, border: Border) {
   const inTurn = createQueue();
 
   async function perform(request: ToolRequest, signal: AbortSignal): Promise<RecordEntry> {
-    let about: Omit<Done, "result"> = { site: null };
+    let about: Omit<Done, "result" | "loggedIn"> = { site: null };
     let sent: ToolResult;
-    const turn: Turn = { vault, pass, signal, asked: [] };
+    const turn: Turn = { vault, pass, border, signal, asked: [] };
     try {
-      const { result, ...rest } = await run(request, turn);
+      const { result, loggedIn, ...rest } = await run(request, turn);
       const { button, site } = rest;
       // The words on a button come from the page, so they are masked before they are kept.
       if (button !== undefined) rest.button = (await maskOptions([button], site ?? "", vault))[0]!.slice(0, MAX_BUTTON);
       about = rest;
-      sent = await prepare(result, vault, request.tool === "read_page" ? request.part : undefined);
+      sent = await prepare(result, vault, border, request.tool === "read_page" ? request.part : undefined, loggedIn);
     } catch (error) {
       if (!(error instanceof NotAnswering)) logPlace(error);
       sent = refuse(error instanceof NotAnswering ? "not_answering" : "internal");

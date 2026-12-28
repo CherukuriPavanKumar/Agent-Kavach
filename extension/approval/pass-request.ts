@@ -1,7 +1,7 @@
 // The form in which you read, edit and approve the agent's request for a pass.
 import { MAX_PASS_MINUTES } from "../../shared/config.ts";
 import { ask, onSubmit, timeToRead } from "../panel/ask.ts";
-import { claim, element } from "../panel/element.ts";
+import { claim, element, flowText } from "../panel/element.ts";
 import type { Question } from "../worker/approvals.ts";
 import { checkbox, group, isTicked, ticked } from "./checkbox.ts";
 
@@ -14,6 +14,7 @@ export function passForm(id: string, question: Extract<Question, { kind: "pass" 
   newSite.placeholder = "https://";
   const logins = wanted.logins.map((name) => checkbox(name, true, name));
   const details = wanted.details.map((label) => checkbox(label, true, `${label}: ${values[label]}`));
+  const flows = wanted.flows.map((flow) => ({ flow, box: checkbox("", true, flowText(flow)) }));
   // Never ticked for you, because this is where a pass asks less than Kavach otherwise would.
   const forms = checkbox("", false, `Send forms on these sites without asking${asksForThis(wanted.forms)}`);
   const messages = checkbox("", false, `Send messages on these sites without asking${asksForThis(wanted.messages)}`);
@@ -36,6 +37,7 @@ export function passForm(id: string, question: Extract<Question, { kind: "pass" 
     group("Sites", ...sites, element("label", "Add a site ", newSite)),
     ...(logins.length > 0 ? [group("Logins", ...logins)] : []),
     ...(details.length > 0 ? [group("Details, which the agent sees only by name", ...details)] : []),
+    ...(flows.length > 0 ? [group("Between sites", ...flows.map(({ box }) => box))] : []),
     group("Without asking", forms, messages),
     element("label", "Minutes ", minutes),
     element(
@@ -71,6 +73,7 @@ export function passForm(id: string, question: Extract<Question, { kind: "pass" 
       sites: [...ticked(sites), newSite.value.trim()].filter((site) => site !== ""),
       logins: ticked(logins),
       details: ticked(details),
+      flows: flows.filter(({ box }) => isTicked(box)).map(({ flow }) => flow),
       forms: isTicked(forms),
       messages: isTicked(messages),
       minutes: Number(minutes.value),

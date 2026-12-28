@@ -11,7 +11,7 @@ const wanted = () => ({
   goal: "Buy the blue kettle", sites: [`${shared.site.home}/shop/login`, shared.site.otherSite], logins: ["shop"], details: ["MY_NAME", "MY_EMAIL"],
 });
 const terms = () => ({
-  sites: [shared.site.home, shared.site.otherSite], logins: ["shop"], details: ["MY_NAME", "MY_EMAIL"], forms: false, messages: false, minutes: 30,
+  sites: [shared.site.home, shared.site.otherSite], logins: ["shop"], details: ["MY_NAME", "MY_EMAIL"], flows: [], forms: false, messages: false, minutes: 30,
 });
 const request = (more: object = {}) => shared.agent.call("request_pass", { ...wanted(), ...more });
 const question = (page: BrowserPage) => page.locator("#question");
@@ -62,7 +62,7 @@ test("you edit it before you approve", async () => {
   await panel.getByLabel("Send messages").check();
   await panel.waitForTimeout(2500); // the panel refreshes every second, and must not undo any of it
   await panel.getByRole("button", { name: "Approve" }).click();
-  const pass = { sites: [shared.site.home, "https://maps.example"], logins: [], details: ["MY_NAME"], forms: false, messages: true, minutes: 10 };
+  const pass = { sites: [shared.site.home, "https://maps.example"], logins: [], details: ["MY_NAME"], flows: [], forms: false, messages: true, minutes: 10 };
   expect(await result).toEqual(approved(pass));
 });
 

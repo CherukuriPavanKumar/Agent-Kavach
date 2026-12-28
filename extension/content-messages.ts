@@ -37,11 +37,13 @@ export type DocumentRead = {
   /** Which frame this is: [] for the page itself, [2, 0] for the first frame inside its third frame. */
   path: number[];
   items: (RawItem | FramePlace)[];
+  canLogOut: boolean; // whether there is a way to log out, also one that can't be seen now
 };
 
 /** Everything that matters about a click before it happens. If any of it changes, the click is refused. */
 export type ClickTarget = Omit<ClickFacts, "kavachLogin"> & {
   disabled: boolean;
+  link: string | null; // the full address of the link it is, or is in
   formId: number | null; // the form it would send
   submitsTo: string | null; // the site that form goes to
   formSite: string | null; // the site that the form around it goes to, also if only the page's script would send it
@@ -60,6 +62,7 @@ export type EnterAnswer = { field: string; target: ClickTarget }; // the field's
 export type FieldTarget = FieldFacts & {
   type: "field" | "checkbox" | "choice";
   formId: number | null;
+  sendsTo: string[]; // the other sites that its form can go to
   options: (string | null)[]; // of a dropdown. Null for one that can't be chosen.
 };
 export type FieldAnswer = { field: FieldTarget; label: string; takesText: boolean };

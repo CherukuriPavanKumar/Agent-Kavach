@@ -27,7 +27,7 @@ export async function requestPass(request: PassRequest, turn: Turn): Promise<Too
   if (typeof wanted === "string") return refuse(wanted);
 
   if (await turn.pass.current()) {
-    // Forms, messages and time are not part of this, because you chose them for the pass as it was.
+    // Flows, forms, messages and time are not part of this, because you chose them for the pass as it was.
     const problem = await allow({ sites: wanted.sites, logins: wanted.logins, details: wanted.details }, turn);
     return problem ? refuse(problem) : result(turn);
   }
@@ -93,6 +93,6 @@ async function result(turn: Turn): Promise<ToolResult> {
   return pass ? { ok: true, tool: "request_pass", status: "approved", pass: termsOf(pass) } : refuse("pass_ended");
 }
 
-function termsOf({ sites, logins, details, forms, messages, minutes }: Pass) {
-  return { sites, logins, details, forms, messages, minutes };
+function termsOf({ sites, logins, details, flows, forms, messages, minutes }: Pass) {
+  return { sites, logins, details, flows, forms, messages, minutes };
 }

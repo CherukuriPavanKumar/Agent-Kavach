@@ -1,6 +1,7 @@
 // Reads what a person can see in this document, in order: its text, images, links, buttons and fields.
 import type { DocumentRead, FramePlace, RawItem } from "../content-messages.ts";
 import { childrenOf, createLine, describe, isField, isInline, labelOf, tidy, visibleText } from "./describe.ts";
+import { canLogOut } from "./log-out.ts";
 import { titleOfPage } from "./own.ts";
 import { isTextVisible, isVisible } from "./visible.ts";
 
@@ -16,6 +17,7 @@ export async function readDocument(): Promise<DocumentRead | null> {
     title: tidy(titleOfPage()),
     path: framePath(),
     items: document.body ? readItems(document.body) : [],
+    canLogOut: canLogOut(),
   };
 }
 

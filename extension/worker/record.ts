@@ -6,7 +6,7 @@ import type { Store } from "./store.ts";
 import type { Asked } from "./turn.ts";
 
 export const RECORD = "record"; // in session storage
-/** Chrome allows 10 MB in session storage, for everything together. */
+/** Chrome allows 10 MB in session storage, for everything together. A character that takes 3 bytes counts as 3 here. */
 export const MAX_CHARS = 4_000_000;
 
 /** What a tool did, before masking. */
@@ -16,10 +16,11 @@ export type Done = {
   login?: string; // the name of the login that was used, never what is in it
   details?: string[]; // the labels of the values that were used
   button?: string; // what was clicked
+  loggedIn?: string[]; // of a page that was read: the sites on it with a way to log out. Not kept.
   unasked?: "form" | "message"; // sent without a question, because the pass allows it
 };
 
-export type RecordEntry = Omit<Done, "result"> & {
+export type RecordEntry = Omit<Done, "result" | "loggedIn"> & {
   time: number;
   tool: string;
   asked?: Asked[]; // what you were asked, and what you answered
@@ -38,7 +39,7 @@ export function createRecord(session: Store) {
   async function addEntry(entry: RecordEntry): Promise<void> {
     const all = [...(await entries()), entry];
     let size = 0;
-    const first = all.findLastIndex((one) => (size += JSON.stringify(one).length) > MAX_CHARS) + 1;
+    const first = all.findLastIndex((one) => (size += new TextEncoder().encode(JSON.stringify(one)).length) > MAX_CHARS) + 1;
     await session.set(RECORD, all.slice(first)); // the newest that fit
   }
 

@@ -45,7 +45,9 @@ test("one prompt for a whole form, and a yes is remembered until the vault locks
 
   await shared.kavach.ask({ do: "lock" });
   await shared.kavach.unlock();
-  await open("/contact");
+  const visit = open("/contact"); // after a lock, any site that was read counts as private
+  expect(await answer("Yes")).toContain(shared.site.otherSite);
+  await visit;
   const again = fill(form);
   await answer("Yes");
   expect(await again).toEqual(approved(3));

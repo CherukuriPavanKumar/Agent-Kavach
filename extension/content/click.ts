@@ -13,14 +13,16 @@ export function describeClick(localId: number): ClickTarget | null {
   const form = formFacts(element);
   const around = formAround(element);
   const formAddress = form.goesTo ?? addressOf(around);
-  const goesTo = form.goesTo ?? element.closest("a, area")?.getAttribute("href") ?? null;
+  const href = element.closest("a, area")?.getAttribute("href") ?? null;
+  const link = href === null ? null : URL.parse(href, document.baseURI);
   return {
     kind: item.type,
     label: item.label,
     words: wordsOn(element),
     disabled: item.disabled ?? false,
+    link: link && /^https?:$/.test(link.protocol) ? link.href : null,
     ...form,
-    goesTo,
+    goesTo: form.goesTo ?? href,
     formSite: formAddress && originOf(formAddress),
     around: dangersNear(element, around, formAddress),
     message: hasTextBox(element, around),

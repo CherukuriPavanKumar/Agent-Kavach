@@ -1,6 +1,7 @@
 // Asks you a question and waits for your answer: in the side panel, or in a small window if that is closed.
 // Questions are only in memory. If Chrome stops the worker, the question is gone and nothing happens.
 import type { PassTerms } from "../../shared/messages.ts";
+import type { Crossing } from "./border-rules.ts";
 import type { AskReason } from "./click-rules.ts";
 import type { Extra, Spot } from "./pass-rules.ts";
 import { checkTerms } from "./pass-terms.ts";
@@ -16,12 +17,20 @@ export type Question =
       why: AskReason;
     }
   | { kind: "details"; site: string; values: { label: string; value: string }[] }
+  | {
+      kind: "border";
+      isLink: boolean; // a link on the page that has the agent's words in it, or may have
+      texts: string[]; // what the agent wrote, made safe to show
+      to: string[];
+      crossing: Crossing;
+      canAllow: boolean; // whether you can allow it for the rest of the pass
+    }
   | { kind: "pass"; goal: string; wanted: PassTerms; values: Values }
   | { kind: "widen"; add: Extra; values: Values; mayType: string[] }; // what could be typed on a site it adds
 /** Your details written out, by label, so that you know which one is meant. */
 export type Values = Record<string, string>;
 export type OpenQuestion = { id: string; question: Question };
-export type Answer = "yes" | "no" | "no_answer" | "cancelled";
+export type Answer = "yes" | "yes_for_pass" | "no" | "no_answer" | "cancelled";
 
 const PANEL = "panel/panel.html";
 const WINDOW = "approval/approval.html";
@@ -67,8 +76,10 @@ export function openQuestion(): OpenQuestion | undefined {
   return open ? { id: open.id, question: open.question } : undefined;
 }
 
+type AnswerGiven = { id: string; yes: boolean; terms?: PassTerms; spots?: Spot[]; forPass?: boolean };
+
 /** Gives a problem to show if a pass can't be like that. Does nothing if that question is no longer open. */
-export function answerQuestion({ id, yes, terms, spots = [] }: { id: string; yes: boolean; terms?: PassTerms; spots?: Spot[] }): string | null {
+export function answerQuestion({ id, yes, terms, spots = [], forPass }: AnswerGiven): string | null {
   if (open?.id !== id) return null;
   if (yes && open.question.kind === "pass") {
     const checked = checkTerms(terms, open.question.wanted);
@@ -76,6 +87,8 @@ export function answerQuestion({ id, yes, terms, spots = [] }: { id: string; yes
     open.finish(checked);
   } else if (yes && open.question.kind === "widen") {
     open.finish(spots); // none, if it doesn't say
+  } else if (yes && open.question.kind === "border" && open.question.canAllow && forPass) {
+    open.finish("yes_for_pass");
   } else {
     open.finish(yes ? "yes" : "no");
   }

@@ -7,19 +7,24 @@ import { asClaim, checkTerms, termsWanted, type PassRequest } from "./pass-terms
 const tool = "request_pass";
 const known = { logins: ["shop"], details: ["MY_NAME", "MY_EMAIL"] };
 const wanted: PassTerms = {
-  sites: ["https://shop.example", "https://maps.example"], logins: ["shop"], details: ["MY_NAME"], forms: true, messages: false, minutes: 30,
+  sites: ["https://shop.example", "https://maps.example"], logins: ["shop"], details: ["MY_NAME"], flows: [{ from: "https://shop.example", to: "https://maps.example" }], forms: true, messages: false, minutes: 30,
 };
 
 test("a request becomes full terms", () => {
   assert.deepEqual(termsWanted({ tool, goal: "x", sites: ["https://shop.example"] }, known), {
-    sites: ["https://shop.example"], logins: [], details: [], forms: false, messages: false, minutes: 30,
+    sites: ["https://shop.example"], logins: [], details: [], flows: [], forms: false, messages: false, minutes: 30,
   });
   const request: PassRequest = {
     tool, goal: "x", sites: ["https://shop.example/cart?a=1", "https://SHOP.example", "http://localhost:47900/"],
     logins: ["shop", "shop"], details: ["MY_NAME", "[MY_NAME]"], forms: true, messages: true, minutes: 5,
+    flows: [
+      { from: "https://shop.example/x", to: "http://localhost:47900" }, { from: "https://shop.example", to: "http://localhost:47900/y" },
+      { from: "https://shop.example", to: "https://shop.example/a" },
+    ],
   };
   assert.deepEqual(termsWanted(request, known), {
     sites: ["https://shop.example", "http://localhost:47900"], logins: ["shop"], details: ["MY_NAME"], forms: true, messages: true, minutes: 5,
+    flows: [{ from: "https://shop.example", to: "http://localhost:47900" }],
   });
 });
 
@@ -27,6 +32,8 @@ test("a request with a bad address, or something you don't have, is refused", ()
   for (const site of ["shop.example", "", "https://*.example", "file:///etc/passwd", "https://[MY_NAME].example", "javascript:alert(1)", "https://me:pw@shop.example"]) {
     assert.equal(termsWanted({ tool, goal: "x", sites: ["https://shop.example", site] }, known), "bad_pass", site);
   }
+  const flows = [{ from: "shop.example", to: "https://maps.example" }];
+  assert.equal(termsWanted({ tool, goal: "x", sites: ["https://shop.example"], flows }, known), "bad_pass");
   assert.equal(termsWanted({ tool, goal: " \n\u200B", sites: ["https://shop.example"] }, known), "bad_pass");
   assert.equal(termsWanted({ tool, goal: "x", sites: ["https://shop.example"], logins: ["bank"] }, known), "unknown_secret");
   assert.equal(termsWanted({ tool, goal: "x", sites: ["https://shop.example"], details: ["MY_PHONE"] }, known), "unknown_secret");
@@ -40,12 +47,12 @@ test("the size of a request is limited", () => {
   for (const more of [
     { goal: "" }, { goal: "x".repeat(301) }, { sites: [] }, { sites: Array(11).fill("https://shop.example") }, { sites: ["x".repeat(2001)] },
     { minutes: 0 }, { minutes: 121 }, { minutes: 1.5 }, { logins: Array(11).fill("shop") }, { details: Array(21).fill("MY_NAME") },
-    { approved: true }, { yes: true },
+    { approved: true }, { yes: true }, { flows: [{ from: "https://shop.example" }] },
   ]) assert.equal(accepts(more), false, JSON.stringify(more).slice(0, 60));
 });
 
 test("you can take things out, add a site, and choose the rest", () => {
-  const edited = { sites: ["https://shop.example/", "https://new.example/x"], logins: [], details: [], forms: false, messages: true, minutes: 10 };
+  const edited = { sites: ["https://shop.example/", "https://new.example/x"], logins: [], details: [], flows: [], forms: false, messages: true, minutes: 10 };
   assert.deepEqual(checkTerms(edited, wanted), { ...edited, sites: ["https://shop.example", "https://new.example"] });
   assert.deepEqual(checkTerms(wanted, wanted), wanted);
 });
@@ -61,6 +68,7 @@ test("terms that can't be right are a problem to show, and not a pass", () => {
   for (const minutes of [0, 121, 2.5, NaN]) problem({ minutes }, /minutes/);
   problem({ logins: ["shop", "bank"] }, /asked/);
   problem({ details: ["MY_EMAIL"] }, /asked/);
+  problem({ flows: [{ from: "https://maps.example", to: "https://shop.example" }] }, /asked/);
 });
 
 test("the goal can't break out of its quotes", () => {

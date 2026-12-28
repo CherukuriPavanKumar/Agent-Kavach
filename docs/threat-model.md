@@ -71,16 +71,16 @@ Each change counts from the moment its feature is built. Until then, version 1's
 ### New promises
 
 7. The agent can't widen its own pass, or act after a pass has ended, until the user allows it. After "Stop now" that holds for every agent session, also a new one. When a pass ends in another way, such as by its time limit, it holds for the session that had it.
-8. After the agent has read a private site, Kavach asks before text the agent wrote goes to another site, by typing or in an address, unless the user's pass allows that direction. For other sites it asks when the text is a copy. Clicking what is already on a page isn't checked, and neither is opening the front page of a site in the pass. This lasts until the agent session ends, also after the pass has ended.
+8. After the agent has read a private site, Kavach asks before text the agent wrote goes to another site, by typing or in an address, unless the user's pass allows that direction. For other sites it asks when the text is a copy. Clicking what is already on a page isn't checked, except a link that has text in it which the agent typed or opened before. Opening the front page of a site in the pass isn't checked either: the user has seen that name and approved it. This lasts until the agent session ends, also after the pass has ended.
 9. While it is the user's turn, the agent can't read or control anything, and Kavach doesn't look at what the user types.
 10. A one-time code is typed only into a code field on its login's own site, and is never shown to the agent.
 
 ### What we still don't promise
 
-- **Finding rewritten text.** Text from a public page that the agent rewrites, translates or encodes isn't noticed.
-- **Recognising every private site.** The signs are a login by Kavach, a finished handoff, a saved detail or hidden password on a page, and a "Log out" or "Sign out" button. A private page without them counts as public.
+- **Finding rewritten text.** Text from a public page that the agent rewrites, translates, encodes or splits up isn't noticed. Neither is a single ordinary word in a longer text or in the path of an address.
+- **Recognising every private site.** The signs are a login by Kavach, a finished handoff, a saved detail or hidden password on a page, and a "Log out" or "Sign out" button or link, also in a closed menu. A private page without them counts as public, for example one in another language, or one that adds "Log out" only when its menu is opened.
 - **Keeping a pass's agent from visiting any other site.** If a page sends it on, the other site has already loaded when Kavach asks. The agent learns nothing about it until you say yes. And a frame from another site is read as part of the page it is in.
-- **Closing every way out.** Which link is clicked or which option is chosen can carry information. So can a page's own scripts.
+- **Closing every way out.** Which link is clicked or which option is chosen can carry information. So can the names of the sites the agent asks for, a page's own scripts, and a site that sends visitors on to another one. Unusual spaces or a choice of words can hide a message in a text that the user allows.
 - **Remembering across agent sessions.** If a conversation is continued in a new session, Kavach doesn't know what it read before, or that its pass ran out of time. An agent with shell access could start a new session itself. Only "Stop now" stops new sessions too.
 - **Hiding what the user types in a handoff, if the page shows it afterwards.** Only the normal masking applies then.
 - **Two separate factors.** One-time codes in the same vault as the passwords are weaker than codes on another device.

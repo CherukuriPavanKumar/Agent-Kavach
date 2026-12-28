@@ -7,7 +7,7 @@ import { createAgentSession } from "./session.ts";
 
 const MINUTE = 60_000;
 const terms: PassTerms = {
-  sites: ["https://shop.example"], logins: ["shop"], details: ["MY_NAME"], forms: true, messages: false, minutes: 30,
+  sites: ["https://shop.example"], logins: ["shop"], details: ["MY_NAME"], flows: [], forms: true, messages: false, minutes: 30,
 };
 
 /** A pass keeper with stores in memory, a clock the test controls, and an agent that has connected. */
@@ -143,6 +143,16 @@ test("what you unticked for a site stays out until you allow it there", async ()
   assert.deepEqual((await pass.add({ sites: [there.site] }, [there]))!.withheld, [there]);
   assert.deepEqual((await pass.add({ logins: ["bank"], details: ["MY_NAME"] }))!.withheld, [there]);
   assert.deepEqual((await pass.add({ spots: [there] }))!.withheld, []);
+});
+
+test("a direction that you allow for the pass ends with it", async () => {
+  const { pass } = await start();
+  await pass.begin("x", terms);
+  const flow = { from: "https://shop.example", to: "https://maps.example" };
+  assert.deepEqual((await pass.add({ flows: [flow, flow] }))!.flows, [flow]);
+  assert.deepEqual((await pass.add({ flows: [flow] }))!.flows, [flow]);
+  await pass.end();
+  assert.deepEqual((await pass.begin("y", terms)).flows, []);
 });
 
 test("nothing can be added to a pass that has ended", async () => {

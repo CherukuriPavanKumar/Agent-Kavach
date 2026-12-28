@@ -2,6 +2,7 @@
 import type { PassTerms } from "../../shared/messages.ts";
 import { createQueue } from "./in-turn.ts";
 import { isSameSpot, type Extra, type Pass, type Spot } from "./pass-rules.ts";
+import { uniqueFlows } from "./pass-terms.ts";
 import type { AgentSession } from "./session.ts";
 import type { Store } from "./store.ts";
 
@@ -56,13 +57,14 @@ export function createPassKeeper({ local, session, agent, now, setAlarm }: Parts
   }
 
   /** Only you can allow this. "unticked" is what you took out of it. Gives null if the pass has ended. */
-  function add({ sites = [], logins = [], details = [], spots = [] }: Extra, unticked: Spot[] = []): Promise<Pass | null> {
+  function add({ sites = [], logins = [], details = [], spots = [], flows = [] }: Extra, unticked: Spot[] = []): Promise<Pass | null> {
     return inTurn(async () => {
       const pass = await saved();
       if (!pass || now() >= pass.ends) return null;
       const both = (old: string[], more: string[]) => [...new Set([...old, ...more])];
       const wider = {
         ...pass, sites: both(pass.sites, sites), logins: both(pass.logins, logins), details: both(pass.details, details),
+        flows: uniqueFlows([...pass.flows, ...flows]),
         withheld: [...pass.withheld.filter((one) => !spots.some((spot) => isSameSpot(spot, one))), ...unticked],
       };
       await session.set(PASS, wider);

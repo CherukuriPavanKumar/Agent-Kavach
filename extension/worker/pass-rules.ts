@@ -1,6 +1,6 @@
 // What a pass allows. Version 1's rules decide first (see click-rules.ts), and a pass can only skip a question they would ask.
 // Section 5 of the version 2 design has the reasons.
-import type { PassTerms } from "../../shared/messages.ts";
+import type { Flow, PassTerms } from "../../shared/messages.ts";
 import type { ClickTarget } from "../content-messages.ts";
 import { leadsToPage, type AskReason, type ClickDecision } from "./click-rules.ts";
 import { dangersOnButton, readings, type Danger } from "./danger.ts";
@@ -66,6 +66,7 @@ export function clickInPass(target: ClickTarget, place: { site: string; inFrame:
 /** What a request needs, or what is added to a pass. Forms, messages and time can't be added: for those, you approve a new pass. */
 export type Extra = Partial<Pick<PassTerms, "sites" | "logins" | "details">> & {
   spots?: Spot[]; // for what is typed on one site. What a pass has for all sites doesn't count where you unticked it.
+  flows?: Flow[]; // only from Kavach's question at the border
 };
 
 /** The part of it that the pass doesn't have yet. {} if there is nothing. */

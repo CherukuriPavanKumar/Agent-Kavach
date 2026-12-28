@@ -8,6 +8,7 @@ import type { Page, PageItem } from "../../shared/messages.ts";
 import { EDGE } from "../content-messages.ts";
 import { labelFor, LABEL, noteDetail, VAULT_REFERENCE, type LabelBook } from "./labels.ts";
 import { findPatterns, type Pattern, type Span } from "./patterns.ts";
+import { originOfFrame } from "./sandbox.ts";
 import type { Detail } from "./vault.ts";
 
 export type MaskInput = { passwords: string[]; details: Detail[]; book: LabelBook };
@@ -47,6 +48,12 @@ export function maskTexts(texts: string[], site: string, { passwords, details, b
   return labels.fillIn(text).replaceAll(EDGE, "").split(TEXT_END);
 }
 
+/** For a text of the agent itself, which Kavach remembers. Nothing else in it is hidden. */
+export function hidePasswords(text: string, passwords: string[]): string {
+  const asWritten = passwords.flatMap((password) => [password, password.replaceAll("+", " "), encodeURIComponent(password)]);
+  return replaceSpans(text, findPasswords(text, asWritten).map((span) => ({ ...span, by: "[PASSWORD]" })));
+}
+
 /** Keeps an address's shape, but hides every value in it. */
 export function maskAddress(address: string, input: MaskInput): string {
   if (address === "") return ""; // not a web page
@@ -73,7 +80,7 @@ export function maskAddress(address: string, input: MaskInput): string {
 /** Masks every string on the page that comes from the website. */
 export function maskPage(page: Page, input: MaskInput): Page {
   const pageSite = new URL(page.address).origin;
-  const siteOf = (item: PageItem) => item.frame ?? pageSite;
+  const siteOf = (item: PageItem) => (item.frame ? originOfFrame(item.frame) : pageSite);
 
   // Each site's texts are masked together, so a value is remembered under the site that showed it.
   const bySite = new Map<string, string[]>([[pageSite, [page.title]]]);
@@ -104,7 +111,7 @@ function maskFrame(site: string, input: MaskInput): string {
 }
 
 /** The strings in an item that come from the website, in the order replaceStrings asks for them. */
-function stringsOf(item: PageItem): string[] {
+export function stringsOf(item: PageItem): string[] {
   const strings: string[] = [];
   replaceStrings(item, (text) => {
     strings.push(text);

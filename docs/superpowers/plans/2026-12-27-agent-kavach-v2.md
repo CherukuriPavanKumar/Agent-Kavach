@@ -408,7 +408,7 @@ sources(): Promise<Source[]>                                         // with { s
 forgetSession(): Promise<void>
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 | Case | Result |
 |---|---|
@@ -424,9 +424,9 @@ forgetSession(): Promise<void>
 | Memory lost, and it had read something; had read nothing | maybe from "unknown"; nothing |
 | Over 1,000,000 characters | the oldest site becomes `null`, never forgotten |
 
-- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** `prepare` calls `noteRead` with the masked texts of the parts it sends, by the site of each item's frame, but judges `showsPrivate` on the whole page. `noteFilledLogin` calls `markPrivate`. Check that both together stay under the 10 MB that Chrome allows in session storage.
-- [ ] **Step 4: Run everything.** PASS.
-- [ ] **Step 5: Commit.** `Remember which site each text came from`
+- [x] **Step 2: Run them.** FAIL. **Step 3: Implement.** `prepare` calls `noteRead` with the masked texts of the parts it sends, by the site of each item's frame, but judges `showsPrivate` on the whole page. `noteFilledLogin` calls `markPrivate`. Check that both together stay under the 10 MB that Chrome allows in session storage.
+- [x] **Step 4: Run everything.** PASS.
+- [x] **Step 5: Commit.** `Remember which site each text came from`
 
 ### Task 10: Ask at the border
 
@@ -444,7 +444,7 @@ Answer gains "yes_for_pass"                      // adds the flows to the pass
 FieldTarget gains sendsTo: string | null         // the site the field's form goes to
 ```
 
-- [ ] **Step 1: Write the failing tests.** Site A is `home`, site B is `otherSite`.
+- [x] **Step 1: Write the failing tests.** Site A is `home`, site B is `otherSite`.
 
 | Test | Must hold |
 |---|---|
@@ -460,11 +460,25 @@ FieldTarget gains sendsTo: string | null         // the site the field's form go
 | `a lock and a restart forget nothing` | Same agent session → still asks; a new one doesn't |
 | `labels` | `[EMAIL_1]` from A on B asks once, as in version 1, and not at all with the flow |
 
-- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** Refusals of version 1 come before the border question. The text is shown in full, as a quote.
-- [ ] **Step 4: Change `leak.spec.ts`:** answer "Yes" before opening the other site's login. Also search the output for the typed private text. Every password check stays as it is.
-- [ ] **Step 5: Run everything.** PASS.
-- [ ] **Step 6: Commit.** `Ask before private text moves to another site`
-- [ ] **Step 7: Fresh review of Stage 4.** Ask it to try to get A's text to B in ways the threat model doesn't list. Fix real problems, commit.
+- [x] **Step 2: Run them.** FAIL. **Step 3: Implement.** Refusals of version 1 come before the border question. The text is shown in full, as a quote.
+- [x] **Step 4: Change `leak.spec.ts`:** answer "Yes" before opening the other site's login. Also search the output for the typed private text. Every password check stays as it is.
+- [x] **Step 5: Run everything.** PASS.
+- [x] **Step 6: Commit.** `Ask before private text moves to another site`
+- [x] **Step 7: Fresh review of Stage 4.** Ask it to try to get A's text to B in ways the threat model doesn't list. Fix real problems, commit.
+
+**Decided while building Stage 4**
+- **One more file:** `cross.ts` asks the question. `border-rules.ts` only decides, and `border.ts` only remembers.
+- `findCrossing` takes a prepared text (`movingText`, `movingAddress`) in place of a string, because an address has several parts that are each a text of their own. It replaces `wordsOfAddress`.
+- **Several fields in one `fill`** are one question, so it has `texts` and `to` as lists.
+- **An address inside an address** (`https://a.example/go?to=https://b.example`) counts as going to both sites. This wasn't in the design.
+- **`sendsTo`** is a list: the form's address, and that of each button with its own.
+- **A site mentioned on a public page** can be opened without a question, so the end of a host name isn't compared.
+- **A username typed by Kavach** already makes the site private, not only a password.
+- **The address of a page** counts as read text, because it can have an order number in it.
+- **Only a question can add a flow to a running pass** ("Allow for this pass"). A second `request_pass` can't.
+- **The fresh review** found ways around the border. Fixed: a link that a page makes of the agent's text, a page of A in a sandboxed frame of B, a "Log out" in a closed menu, more kinds of invisible characters, disguised addresses inside an address, slow comparisons, and long numbers that hide others. Not changed: the front page of a site you add to a running pass isn't asked about twice, because you see its full name in that question.
+- **More version 1 tests** needed an extra "yes" than the design had listed. They are in its section 12 now.
+- **Found on the way:** version 1's record was limited in characters, but Chrome counts bytes. With long pages in Hindi, for example, it could fill the memory, and then every request failed. It counts bytes now.
 
 ---
 

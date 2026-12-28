@@ -1,6 +1,8 @@
 // Fills fields, checkboxes and dropdowns. Checks right before that nothing has changed since the worker decided.
 import type { FieldTarget } from "../content-messages.ts";
+import { formAround } from "./around.ts";
 import { describe, elementOf, isChecked, isOwnCheckbox, isSame, numberOf, tidy } from "./describe.ts";
+import { sitesOf } from "./forms.ts";
 import { forgetTyped, rememberTyped } from "./typed.ts";
 import { isVisible } from "./visible.ts";
 
@@ -23,6 +25,7 @@ export function describeField(localId: number): FieldTarget | null {
     frameOrigin: self.origin,
     outerOrigins: Array.from(location.ancestorOrigins),
     formId: form && numberOf(form),
+    sendsTo: sitesOf(formAround(element)).filter((site) => site !== self.origin),
     options: element instanceof HTMLSelectElement ? Array.from(element.options, optionText) : [],
   };
 }

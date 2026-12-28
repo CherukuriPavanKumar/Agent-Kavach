@@ -5,6 +5,7 @@ import { refuse } from "../../shared/refusals.ts";
 import type { FramePlace, RawItem } from "../content-messages.ts";
 import { rememberItems, type ItemRef } from "./items.ts";
 import type { Done } from "./record.ts";
+import { sandboxName } from "./sandbox.ts";
 import { kavachSite, readFrames, type ReadFrame } from "./tab.ts";
 import type { Pass } from "./pass-rules.ts";
 import { kavachTab, usableTabs } from "./tabs.ts";
@@ -20,16 +21,17 @@ export async function read(turn: Turn): Promise<Done> {
   const site = await kavachSite();
   const problem = await allow({ sites: site ? [site] : [] }, turn);
   if (problem) return { result: refuse(problem), site };
-  const page = await readPage(turn.vault, await turn.pass.current());
-  if (!page) return { result: refuse("no_page"), site: null };
+  const found = await readPage(turn.vault, await turn.pass.current());
+  if (!found) return { result: refuse("no_page"), site: null };
+  const { page, loggedIn } = found;
   // The tab may have moved on before it was read, so the site that was read counts.
   const readSite = new URL(page.address).origin;
   const late = await allow({ sites: [readSite] }, turn);
-  return { result: late ? refuse(late) : { ok: true, tool: "read_page", page }, site: readSite };
+  return { result: late ? refuse(late) : { ok: true, tool: "read_page", page }, site: readSite, loggedIn };
 }
 
 /** Gives null if there is no page that can be read. */
-async function readPage(vault: Vault, pass: Pass | null): Promise<Page | null> {
+async function readPage(vault: Vault, pass: Pass | null): Promise<{ page: Page; loggedIn: string[] } | null> {
   const frames = await readFrames();
   const page = frames?.find(({ path }) => path.length === 0);
   if (!frames || !page) return null;
@@ -49,7 +51,7 @@ async function readPage(vault: Vault, pass: Pass | null): Promise<Page | null> {
     const outside = pass !== null && url !== "" && !pass.sites.includes(new URL(url).origin);
     return { id, address: outside ? "" : url, ...(outside && { outsidePass: true as const }), current: chromeId === current };
   });
-  return {
+  const answer: Page = {
     address: page.address,
     title: page.title,
     note: NOTE,
@@ -58,12 +60,27 @@ async function readPage(vault: Vault, pass: Pass | null): Promise<Page | null> {
     parts: 1,
     ...(tabs.length > 1 && { tabs }),
     items: placed.map(({ item, frame }) => {
-      const where = frame.origin === page.origin ? {} : { frame: frame.origin };
+      const from = siteOfFrame(frame, frames);
+      const isOther = frame.origin === "null" && from !== null && from !== new URL(page.address).origin;
+      // Checked first, because a page that is sandboxed itself has the origin "null" too.
+      const where = isOther ? { frame: sandboxName(from) } : frame.origin === page.origin ? {} : { frame: frame.origin };
       if (!("localId" in item)) return { ...item, ...where };
       const { localId, ...rest } = item;
       return { ...rest, id: ids.next().value!, ...where } as PageItem;
     }),
   };
+  const loggedIn = frames.filter(({ canLogOut }) => canLogOut).map((frame) => siteOfFrame(frame, frames) ?? new URL(page.address).origin);
+  return { page: answer, loggedIn };
+}
+
+/** The site a frame's page is from, also if it is sandboxed. Null if the page around it has written what is in it. */
+function siteOfFrame({ origin, address, path }: ReadFrame, frames: ReadFrame[]): string | null {
+  if (path.length === 0) return null;
+  if (origin !== "null") return origin;
+  const { origin: site } = new URL(address);
+  if (site !== "null") return site;
+  const around = frames.find((frame) => frame.path.join() === path.slice(0, -1).join());
+  return around ? siteOfFrame(around, frames) : null;
 }
 
 /** Puts each frame's items where the frame stands. A frame that can't be seen is left out. */

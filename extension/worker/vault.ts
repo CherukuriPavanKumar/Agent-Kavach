@@ -34,6 +34,8 @@ const KEY = "vaultKey"; // in session storage, only while unlocked
 const LAST_ACTIVE = "lastActive"; // in session storage
 /** In session storage: which agent session we last spoke to. Locking keeps it. */
 export const SESSION_ID = "lastSession";
+/** In session storage: the names of the sites the agent has read. Locking keeps them, because the agent still knows what it read. */
+export const READ_SITES = "readSites";
 
 export const loginSlot = (id: string) => `login:${id}`;
 
@@ -111,7 +113,7 @@ export function createVault({ local, session, now }: { local: Store; session: St
   /** Clears everything that was remembered about pages, but leaves the vault as it is. */
   async function forget(): Promise<void> {
     for (const name of await session.keys()) {
-      if (![SESSION_ID, KEY, LAST_ACTIVE].includes(name)) await session.remove(name);
+      if (![SESSION_ID, READ_SITES, KEY, LAST_ACTIVE].includes(name)) await session.remove(name);
     }
   }
 

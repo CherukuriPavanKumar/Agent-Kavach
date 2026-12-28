@@ -3,7 +3,7 @@ import type { OpenQuestion, Question } from "../worker/approvals.ts";
 import type { AskReason } from "../worker/click-rules.ts";
 import type { Spot } from "../worker/pass-rules.ts";
 import { ask } from "../panel/ask.ts";
-import { element } from "../panel/element.ts";
+import { claim, element, siteName } from "../panel/element.ts";
 import { passForm } from "./pass-request.ts";
 import { widenForm } from "./widen.ts";
 
@@ -32,8 +32,8 @@ export function showQuestion(open: OpenQuestion | undefined): void {
   if (question.kind === "pass") return box.replaceChildren(passForm(id, question, () => showQuestion(undefined)));
   if (question.kind === "widen") {
     const { parts, spots } = widenForm(question);
-    box.replaceChildren(...parts, buttons(id, spots));
-  } else box.replaceChildren(...describe(question), buttons(id));
+    box.replaceChildren(...parts, buttons(id, { spots }));
+  } else box.replaceChildren(...describe(question), buttons(id, { atBorder: question.kind === "border" ? question : undefined }));
 }
 
 function describe(question: Exclude<Question, { kind: "pass" | "widen" }>): HTMLElement[] {
@@ -45,6 +45,7 @@ function describe(question: Exclude<Question, { kind: "pass" | "widen" }>): HTML
       element("p", "This site hasn't had them from Kavach before. The agent sees only the names in brackets."),
     ];
   }
+  if (question.kind === "border") return describeBorder(question);
   // The label comes from the page, so it is shown as a quote and can't pass as Kavach's own words.
   return [
     element("h2", question.by === "click" ? "Let the agent click this?" : "Let the agent press Enter here?"),
@@ -55,20 +56,41 @@ function describe(question: Exclude<Question, { kind: "pass" | "widen" }>): HTML
   ];
 }
 
-/** "spots" is for a question that adds a site: which details you left ticked there. */
-function buttons(id: string, spots?: () => Spot[]): HTMLElement {
-  const answer = async (yes: boolean) => {
-    yesButton.disabled = noButton.disabled = true;
-    await ask({ do: "answer", id, yes, spots: spots?.() });
-    showQuestion(undefined);
+function describeBorder({ isLink, texts, to, crossing, canAllow }: Extract<Question, { kind: "border" }>): HTMLElement[] {
+  const { copiedFrom, maybeFrom } = crossing;
+  const names = (sites: string[]) => sites.map(siteName).join(", ");
+  return [
+    element("h2", "Let this text go to another site?"),
+    element("p", isLink ? "This link may have something in it that the agent wrote:" : "The agent wrote:"),
+    ...texts.map(claim),
+    element("p", `It would go to: ${names(to)}`),
+    ...(copiedFrom.length > 0 ? [element("p", `Some of it is copied from: ${names(copiedFrom)}`)] : []),
+    ...(maybeFrom.length > 0 ? [element("p", `It may have something private from: ${names(maybeFrom)}`)] : []),
+    ...(canAllow ? [element("p", "“Allow for this pass” means that any text may go that way until the pass ends.")] : []),
+  ];
+}
+
+type Choices = {
+  spots?: () => Spot[]; // for a question that adds a site: which details you left ticked there
+  atBorder?: { canAllow: boolean };
+};
+
+function buttons(id: string, { spots, atBorder }: Choices = {}): HTMLElement {
+  const make = (text: string, given: { yes: boolean; forPass?: boolean }) => {
+    const button = element("button", text);
+    button.addEventListener("click", async () => {
+      for (const one of all) one.disabled = true;
+      await ask({ do: "answer", id, ...given, spots: spots?.() });
+      showQuestion(undefined);
+    });
+    return button;
   };
-  const yesButton = element("button", "Yes");
-  const noButton = element("button", "No");
-  yesButton.disabled = true;
-  setTimeout(() => (yesButton.disabled = false), YES_AFTER_MS);
-  yesButton.addEventListener("click", () => void answer(true));
-  noButton.addEventListener("click", () => void answer(false));
+  const yes = [make(atBorder ? "Yes, this once" : "Yes", { yes: true })];
+  if (atBorder?.canAllow) yes.push(make("Allow for this pass", { yes: true, forPass: true }));
+  const all = [...yes, make("No", { yes: false })];
+  for (const one of yes) one.disabled = true;
+  setTimeout(() => yes.forEach((one) => (one.disabled = false)), YES_AFTER_MS);
   const row = element("div", "");
-  row.append(yesButton, " ", noButton);
+  row.append(...all.flatMap((one) => [one, " "]));
   return row;
 }

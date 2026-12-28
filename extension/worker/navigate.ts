@@ -1,6 +1,9 @@
 // The tools that bring the agent to a page: open_page and switch_tab.
-import { refuse } from "../../shared/refusals.ts";
+import { refuse, type RefusalCode } from "../../shared/refusals.ts";
 import { checkAddress } from "./address.ts";
+import { isFrontPage, saysMore } from "./border-rules.ts";
+import { askAtBorder, sendingAddress } from "./cross.ts";
+import { noteWritten } from "./outgoing.ts";
 import type { Done } from "./record.ts";
 import { openInKavachTab } from "./tab.ts";
 import { kavachTab, usableTabs, useTab } from "./tabs.ts";
@@ -10,10 +13,19 @@ export async function openPage(wanted: string, turn: Turn): Promise<Done> {
   const address = checkAddress(wanted);
   if (!address) return { result: refuse("bad_address"), site: null };
   const site = new URL(address).origin;
-  const problem = (await allow({ sites: [site] }, turn)) ?? (await whyStopped(turn));
+  const problem = (await allow({ sites: [site] }, turn)) ?? (await askAboutAddress(address, turn)) ?? (await whyStopped(turn));
   if (problem) return { result: refuse(problem), site };
+  await noteWritten(saysMore(address), turn);
   await openInKavachTab(address);
   return arrive("open_page", checkAddress((await kavachTab())?.url ?? "") ?? address, turn); // it may have moved on
+}
+
+/** Asks you if the address may carry text from another site. */
+async function askAboutAddress(address: string, turn: Turn): Promise<RefusalCode | null> {
+  const site = new URL(address).origin;
+  const pass = await turn.pass.current();
+  if (pass?.sites.includes(site) && isFrontPage(address)) return null; // you saw this name and approved it
+  return askAtBorder([sendingAddress(address)], turn);
 }
 
 export async function switchTab(id: number, turn: Turn): Promise<Done> {

@@ -28,6 +28,7 @@ export function describeEnter(localId: number): EnterAnswer | null {
       kind: "button",
       label: button ? labelOf(button) : item.label,
       words: `${button ? wordsOn(button) : ""} (Enter)`.trim(), // never empty, because a key needs no label
+      link: null,
       disabled: element.matches(":disabled, [aria-disabled=true]"),
       ...facts,
       formSite: formAddress && originOf(formAddress),

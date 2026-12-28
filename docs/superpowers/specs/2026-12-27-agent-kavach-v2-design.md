@@ -117,33 +117,37 @@ Every form and message sent without asking is written in the record, and later l
 
 **It is always on, with or without a pass.** Ending a pass doesn't switch it off, because the agent still remembers what it read. It ends with the agent session.
 
-**What is checked:** text the agent writes itself, when it goes into a field, and the whole address in `open_page`. The destination is the site of the field, and also the site its form goes to.
+**What is checked:** text the agent writes itself, when it goes into a field, and the whole address in `open_page`. The destination is the site of the field, and also every site its form can go to. For an address it is also any other site whose address is written inside it, because the first site may send you on.
 
-**What isn't:** clicking a link or button that is already on the page, because the agent didn't write that. Opening the front page of a site in your pass isn't checked either, because you chose that address **[call]**.
+**What isn't:** clicking a link or button that is already on the page, because the agent didn't write that. But a page can make a link of what the agent typed or opened, as the preview of an editor does. A link with such text in it is checked. Opening the front page of a site in your pass isn't checked, because you saw that name and approved it **[call]**. Kavach doesn't compare the names of sites the agent wants in a pass.
 
 | Where the agent has read | Rule |
 |---|---|
 | **A private site** | Kavach asks before any text of the agent goes to another site |
 | **Any other site** | Kavach asks only if the text is a copy of something from there |
 
-**A site is private,** from then on, if Kavach logged in there, if you finished a handoff there **[call]**, if a page showed a saved detail or a hidden password, or if it had a "Log out" or "Sign out" button or link.
+**A site is private,** from then on, if Kavach logged in there, if you finished a handoff there **[call]**, if a page showed a saved detail or a hidden password, or if it had a "Log out" or "Sign out" button or link, also in a menu that is closed. For a closed menu, only the site of that page or frame counts as private.
 
-**A copy** is any of these, ignoring case and punctuation **[call]**: the whole text, if it has 8 or more characters; 4 or more words in a row; or one word of 5 or more characters with a digit in it, such as an order number. Text that the destination has already shown doesn't count.
+**A copy** is any of these, ignoring case and punctuation **[call]**: the whole text, if it has 8 or more characters; 4 or more words in a row; or one word of 5 or more characters with a digit in it, such as an order number. Text that the destination has already shown doesn't count, and of numbers only whole ones. If the agent sends more than 5,000 characters at once, Kavach asks without comparing, because comparing them would hold up "Stop now". In an address, each part of the path, the search and what follows "#" is looked at as a text of its own, but one ordinary word counts only as a value, as in `?name=priyanka`, and not in `/products`. The end of the host name is left out, because it is only the name of the site.
 
-**The question** shows the text, where it came from or may have come from, and where it is going. You can say "Yes, this once". Inside a pass you can also allow that direction for the rest of the pass.
+**The question** shows the text in full, where it came from or may have come from, and where it is going. An invisible character is shown as "�". Several fields filled at once are one question. You can say "Yes, this once". Inside a pass you can also allow that direction for the rest of the pass.
+
+**Frames.** A frame from another site counts as that site. A sandboxed frame has no site of its own. What it shows counts as from the site whose page is in it, or as part of the page around it if that wrote it. What is typed into it always counts as leaving the page.
 
 **Labels** such as `[EMAIL_1]` keep version 1's rules. A flow in the pass covers them too.
 
 **What Kavach remembers**
 - In memory: the names of the sites that were read, which are private, and the masked text of the others, up to 1 million characters.
+- In memory too: what the agent typed and opened, up to 100,000 characters, to find links made of it. Once that is gone, by a lock or a restart or because it was more, every link to another site counts as made of it.
 - Locking clears the text but keeps the site names until the agent session ends. A site whose text is gone is treated as private.
 - On disk: only the agent session's random ID, and whether it has read anything or had a pass. And whether you pressed "Stop now", which belongs to no session. No site names. After a browser restart in the same session, Kavach therefore asks before every text and every address.
 
 **What this misses,** and the threat model will say so
-- Text from a public page that the agent rewrites, translates or encodes.
-- A private page without any of the signs above, for example in another language.
+- Text from a public page that the agent rewrites, translates, encodes, or splits into small pieces. Also a single word without a digit in a longer text or in a host name, a port number, and part of a text in a language that has no spaces between words.
+- A private page without any of the signs above, for example in another language, or with a menu that only gets its "Log out" once it is opened.
 - Information passed on by which link is clicked or which option is chosen.
-- What a page's own scripts send.
+- What a page's own scripts send, and a site that sends visitors on without the other address standing in the link with its "//" or "https:". Also a link a page makes of a few short words of the agent.
+- Things you can't see in the question, such as unusual spaces or a choice of words that means something else.
 - A conversation that is continued in a new agent session. To Kavach it looks new.
 
 ## 7. Ordinary sites
@@ -210,7 +214,7 @@ When a pass ends, the panel shows a short summary: the goal, marked as the agent
 
 - **Permission:** `webNavigation`. In our check it added no new warning.
 - **Vault:** a login may also hold a code key. A version 1 vault and backup open as they are. A version 2 backup with codes won't open in version 1.
-- **Tests:** six change, each explained in its commit. No password check gets weaker.
+- **Tests:** these change, each explained in its commit. No password check gets weaker. The last three weren't in the list you approved. They were found while building Stage 4, and follow from section 6.
 
 | Test | Why it changes |
 |---|---|
@@ -219,6 +223,9 @@ When a pass ends, the panel shows a short summary: the goal, marked as the agent
 | a link for a new tab stays in the Kavach tab | It now opens a second Kavach tab |
 | long pages come in parts; one very long text still fits | The first read is an outline. The parts themselves stay the same. |
 | the password is nowhere to be found | It needs one extra "yes" to open the other site after a login. Every check stays. |
+| one prompt for a whole form, and a yes is remembered until the vault locks | After a lock it needs an extra "yes" to go from one site to the other |
+| the same fill is refused on another site, and in another site's page | An extra "yes", because both sites have a page called "login-framed". Every check stays. |
+| the record shows exactly what was sent, and locking empties it; locking while a page is being read leaves nothing in memory | The names of the sites that were read stay in memory. The tests check that nothing else does. |
 
 ## 13. Calls I made, for you to check
 

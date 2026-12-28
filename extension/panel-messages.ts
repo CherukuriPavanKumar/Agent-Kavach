@@ -17,7 +17,8 @@ export type PanelRequest =
   | { do: "export_vault" }
   | { do: "import_vault"; file: string; passphrase: string; replace: boolean } // whether you agreed to lose the current one
   // To the open question. A yes to a pass needs its terms, and one to a new site the details that may be typed there.
-  | { do: "answer"; id: string; yes: boolean; terms?: PassTerms; spots?: Spot[] }
+  // "forPass" says that text may move in this direction until the pass ends.
+  | { do: "answer"; id: string; yes: boolean; terms?: PassTerms; spots?: Spot[]; forPass?: boolean }
   | { do: "stop_pass" }
   | { do: "continue_without_pass" } // after a pass has ended, the agent may go on under the rules for no pass
   | { do: "release_tab"; id: number; forAgent: boolean } // you are done with a window: may the agent use it?

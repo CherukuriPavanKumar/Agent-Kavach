@@ -24,3 +24,11 @@ test("drops the oldest entries when there is too much", async () => {
   assert.deepEqual((await record.entries()).map(({ time }) => time), [4, 5, 6]);
   assert.ok(session.text().length < MAX_CHARS * 1.1);
 });
+
+test("counts bytes, because Chrome does", async () => {
+  const session = memoryStore();
+  const record = createRecord(session);
+  const big = (time: number) => entry(time, { ok: true, tool: "open_page", address: "न".repeat(MAX_CHARS / 4) });
+  for (let time = 1; time <= 4; time++) await record.addEntry(big(time));
+  assert.deepEqual((await record.entries()).map(({ time }) => time), [4]); // each takes three quarters
+});

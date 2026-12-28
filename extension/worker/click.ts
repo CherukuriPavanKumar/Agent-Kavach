@@ -2,6 +2,7 @@
 import { refuse, type RefusalCode } from "../../shared/refusals.ts";
 import type { ClickTarget } from "../content-messages.ts";
 import { decideClick } from "./click-rules.ts";
+import { askAboutLink } from "./cross.ts";
 import { lastFill } from "./fill.ts";
 import { isKavachLogin } from "./fill-rules.ts";
 import { findItem, siteOf, type ItemRef } from "./items.ts";
@@ -34,6 +35,8 @@ export async function act(
   const button = target.label || target.words;
   const no = (code: RefusalCode): Done => ({ result: refuse(code), site, button });
   if (target.disabled) return no("wrong_kind");
+  const atBorder = target.link && (await askAboutLink(target.link, item.frameOrigin, turn));
+  if (atBorder) return no(atBorder);
 
   const first = decideClick({
     ...target,

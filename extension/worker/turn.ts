@@ -1,13 +1,15 @@
 // What a tool needs while it handles one request: the vault, the pass, and a way to ask you something.
 import type { RefusalCode } from "../../shared/refusals.ts";
 import { askToWiden, askUser, type Answer, type Question, type Values } from "./approvals.ts";
-import { isSameSpot, missingFrom, type Extra } from "./pass-rules.ts";
+import type { Border } from "./border.ts";
+import { isSameSpot, missingFrom, type Extra, type Spot } from "./pass-rules.ts";
 import type { PassKeeper } from "./pass.ts";
 import type { Vault } from "./vault.ts";
 
 export type Turn = {
   vault: Vault;
   pass: PassKeeper;
+  border: Border;
   signal: AbortSignal; // aborted if the request is cancelled, the vault is locked or the pass ends
   asked: Asked[]; // what you were asked for this request. If you didn't say yes, it is the last one.
 };
@@ -21,7 +23,7 @@ export async function ask(question: Parameters<typeof askUser>[0], turn: Turn): 
 function heard(kind: Question["kind"], answer: Answer, turn: Turn): RefusalCode | null {
   if (answer === "cancelled") return "cancelled";
   turn.asked.push({ kind, answer });
-  return answer === "yes" ? null : answer === "no" ? "declined" : "no_answer";
+  return answer === "yes" || answer === "yes_for_pass" ? null : answer === "no" ? "declined" : "no_answer";
 }
 
 /** If there is a pass that doesn't cover this, asks you to add it. Gives null if the request may go on. */
@@ -32,7 +34,6 @@ export async function allow(need: Extra, turn: Turn): Promise<RefusalCode | null
   if (Object.keys(add).length === 0) return null;
   if (add.sites?.includes("null")) return "no_page"; // it isn't on any site, so it can't be added
 
-  const untilLock = turn.vault.untilLock();
   const { sites = [], details = [], spots = [] } = add;
   const mayType = sites.length > 0 ? [...pass.details, ...details] : [];
   const values = await valuesOf([...mayType, ...details, ...spots.map(({ label }) => label)], turn.vault);
@@ -41,6 +42,13 @@ export async function allow(need: Extra, turn: Turn): Promise<RefusalCode | null
   if (problem || typeof answer === "string") return problem;
   const shown = sites.flatMap((site) => mayType.map((label) => ({ label, site })));
   const unticked = shown.filter((spot) => !answer.some((kept) => isSameSpot(kept, spot)));
+  return addToPass(add, unticked, turn);
+}
+
+/** Call this only after your yes. Gives null if the pass has it now. */
+export async function addToPass(add: Extra, unticked: Spot[], turn: Turn): Promise<RefusalCode | null> {
+  const untilLock = turn.vault.untilLock();
+  if (turn.signal.aborted) return "cancelled"; // also by a lock before this line
   const wider = await turn.pass.add(add, unticked);
   if (untilLock.aborted) await turn.pass.end(); // the lock may have come just before it was saved
   return wider && !turn.signal.aborted ? null : "cancelled";

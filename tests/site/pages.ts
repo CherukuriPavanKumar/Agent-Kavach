@@ -269,6 +269,28 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
   "/long-label": `<title>Long</title><form method="post" action="/shop/cart-add"><button>${"Add to cart ".repeat(100)}</button></form>`,
   "/script-invalid": `<title>Invalid</title><form method="post" action="/continue"><label>City <input required></label>
     <button onclick="fetch('/continue', { method: 'POST' })">Save</button></form>`,
+  // For text that moves between sites.
+  "/parcels": `<title>Parcels</title><a href="/">Log out</a><p>Order #58213: out for delivery</p>
+    <form action="/orders"><label>Find a parcel <input name="q"></label><button>Find</button></form>`,
+  // It makes a link out of what is typed, as an editor with a preview does.
+  "/notes": `<title>Notes</title><a href="/">Log out</a><label>Draft <textarea></textarea></label><div id="preview"></div>
+    <script>document.querySelector("textarea").addEventListener("input", ({ target }) => {
+      const link = document.createElement("a");
+      link.href = target.value;
+      link.textContent = "Preview";
+      document.querySelector("#preview").replaceChildren(link);
+    });</script>`,
+  "/shows-other-in-sandbox": ({ home }) => `<title>Partner</title><iframe sandbox="allow-scripts" width="500" height="300" src="${home}/order-status"></iframe>
+    <label>Your name <input id="name"></label>`,
+  "/no-site-shows-other": ({ home }) => `<title>Partner</title><iframe width="500" height="300" src="${home}/order-status"></iframe>`,
+  "/order-status": `<title>Status</title><p>Order #58213: out for delivery</p>`,
+  "/closed-menu": `<title>Mail</title><button aria-expanded="false">Account</button><div style="display: none"><a href="/">Sign out</a></div><p>See you on Monday</p>`,
+  "/no-text": `<title>Form</title><label>Your name <input id="name"></label>`,
+  "/text-elsewhere": ({ otherSite }) => `<title>Note</title><form action="${otherSite}/orders"><label>Note <input name="q"></label><button>Go</button></form>`,
+  "/text-elsewhere-button": ({ otherSite }) => `<title>Note</title><form action="/orders"><label>Note <input name="q"></label>
+    <button>Go</button><button formaction="${otherSite}/orders">Go there</button></form>`,
+  "/text-in-sandbox": `<title>Sandbox</title><iframe sandbox="allow-scripts" width="300" height="100" srcdoc="<label>Your name <input></label>"></iframe>`,
+
   "/slow-form": `<title>Slow form</title><form method="post" action="/slow"><button>Go on</button></form>`,
   "/leaves": ({ otherSite }) => `<title>Leaves</title><a href="${otherSite}/orders?token=abc123" target="_blank">Other site</a>`,
   "/shop/done": shopPage("Thank you", "<p>Your kettle is on its way.</p>"),

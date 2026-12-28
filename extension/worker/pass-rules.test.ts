@@ -11,7 +11,7 @@ const BLOG = "https://blog.example";
 
 const pass = (more: Partial<Pass> = {}): Pass => ({
   id: "p1", session: "s1", goal: "Buy a kettle", started: 0, ends: 1, minutes: 30,
-  sites: [SHOP, PAY, BLOG], startSites: [SHOP, PAY], logins: ["shop"], details: ["MY_NAME"], withheld: [], forms: true, messages: false, ...more,
+  sites: [SHOP, PAY, BLOG], startSites: [SHOP, PAY], logins: ["shop"], details: ["MY_NAME"], withheld: [], flows: [], forms: true, messages: false, ...more,
 });
 const press = (buttonWords: string, more: Partial<PassClick> = {}): PassClick => ({
   kind: "button", site: SHOP, submitsTo: SHOP, inFrame: false, hasLabel: true, buttonWords, around: [], message: false, ...more,
@@ -110,7 +110,7 @@ test("a pass never asks less than version 1, unless it says that something was s
 
 const target = (more: Partial<ClickTarget> = {}): ClickTarget => ({
   kind: "button", label: "Continue", words: "Continue", goesTo: `${SHOP}/next`, submits: true, formWords: "", pageWords: "", plainSearch: false,
-  disabled: false, formId: 1, submitsTo: SHOP, formSite: SHOP, invalidForm: false, passwordFields: 0, choices: [], newPassword: false, around: [], message: false,
+  disabled: false, link: null, formId: 1, submitsTo: SHOP, formSite: SHOP, invalidForm: false, passwordFields: 0, choices: [], newPassword: false, around: [], message: false,
   ...more,
 });
 

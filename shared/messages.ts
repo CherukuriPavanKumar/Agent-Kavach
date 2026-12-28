@@ -14,6 +14,9 @@ z.config({ jitless: true });
 const itemId = z.int().positive();
 const minutes = z.int().min(1).max(MAX_PASS_MINUTES);
 const name = z.string().max(60); // of a login, or a detail's label
+const site = z.string().max(2000);
+const flow = z.strictObject({ from: site, to: site }); // text from one site may go to another
+export type Flow = z.infer<typeof flow>;
 
 /** What each tool takes. The server shows these to the agent. */
 export const toolInputs = {
@@ -30,9 +33,10 @@ export const toolInputs = {
   }),
   request_pass: z.strictObject({
     goal: z.string().min(1).max(300),
-    sites: z.array(z.string().max(2000)).min(1).max(10),
+    sites: z.array(site).min(1).max(10),
     logins: z.array(name).max(10).optional(),
     details: z.array(name).max(20).optional(),
+    flows: z.array(flow).max(20).optional(),
     forms: z.boolean().optional(),
     messages: z.boolean().optional(),
     minutes: minutes.optional(),
@@ -109,6 +113,7 @@ const passTermsSchema = z.strictObject({
   sites: z.array(z.string()), // each one in full, such as https://shop.example
   logins: z.array(z.string()), // names
   details: z.array(z.string()), // labels, such as MY_NAME
+  flows: z.array(flow), // between these sites, text may move without asking
   forms: z.boolean(), // send forms without asking
   messages: z.boolean(), // send messages without asking
   minutes,

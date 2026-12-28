@@ -91,6 +91,14 @@ export function addressOf(form: HTMLFormElement | null): string | null {
   return form && own(form, "action");
 }
 
+/** Every site a form can go to, because each of its buttons can send it somewhere else. */
+export function sitesOf(form: HTMLFormElement | null): string[] {
+  if (!form) return [];
+  const page = own(form, "getRootNode").call(form) as Document | ShadowRoot;
+  const buttons = Array.from(page.querySelectorAll<Submitter>("button[formaction], input[formaction]")).filter((one) => one.form === form);
+  return [...new Set([own(form, "action"), ...buttons.map(({ formAction }) => formAction)].map(originOf))];
+}
+
 export function originOf(address: string): string {
   return URL.canParse(address) ? new URL(address).origin : "null";
 }

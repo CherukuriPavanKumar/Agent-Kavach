@@ -282,7 +282,9 @@ test("you let the agent go on without a pass, or with a new one", async () => {
   const result = click("Add to cart"); // version 1's rules
   await answer("No", "This sends a form.");
   expect(await result).toEqual(refuse("declined"));
-  expect(await openPage(shared.site.otherSite)).toMatchObject({ ok: true });
+  const visit = openPage(shared.site.otherSite);
+  await answer("Yes", "Let this text go to another site?"); // the border doesn't end with the pass
+  expect(await visit).toMatchObject({ ok: true });
 
   await givePass({}, tickForms);
   await open("/shop/kettle");
@@ -337,9 +339,10 @@ for (const [how, send] of [["a click", () => click("Confirm")], ["Enter", () => 
 test("a form in a frame always asks", async () => {
   const { home, otherSite } = shared.site;
   await givePass({}, tickForms);
-  for (const [site, first] of [[otherSite, true], [home, false]] as const) {
+  for (const site of [otherSite, home]) {
     const visit = openPage(`${site}/frames-a-form`);
-    if (first) await answer("Yes", otherSite); // the page is on a site added later, and its form on the first one
+    // The first page is on a site added later, and its form on the first one. The second address looks like a copy of the first.
+    await answer("Yes", otherSite);
     expect(await visit).toMatchObject({ ok: true });
     await read();
     const result = click("Continue");

@@ -3,9 +3,11 @@
 import type { ToolRequest, ToolResult } from "../../shared/messages.ts";
 import { refuse, type RefusalCode } from "../../shared/refusals.ts";
 import type { FieldAnswer, FieldTarget } from "../content-messages.ts";
+import { movingText } from "./border-rules.ts";
+import { askAtBorder } from "./cross.ts";
 import { checkLabelFill, checkVaultFill, parseValue, type LastFill } from "./fill-rules.ts";
 import { findItem, siteOf, type ItemRef } from "./items.ts";
-import { knownLabel, maskOptions, noteFilledLogin } from "./outgoing.ts";
+import { knownLabel, maskOptions, noteFilledLogin, noteWritten } from "./outgoing.ts";
 import type { Spot } from "./pass-rules.ts";
 import type { Done } from "./record.ts";
 import { sessionStore } from "./store.ts";
@@ -61,17 +63,22 @@ export async function fill(request: FillRequest, turn: Turn): Promise<Done> {
     const stopped = await whyStopped(turn);
     if (stopped) return done(refuse(stopped));
     // The page may react to the first field by changing the next. Then the rest is not typed.
-    const problem = await typeInto(plan, vault);
+    const problem = await typeInto(plan, turn);
     if (problem) return done(refuse(problem));
     await noteTyped(plan);
   }
   return done({ ok: true, tool: "fill", filled: plans.length, approved: turn.asked.length > 0 || undefined });
 }
 
-/** Asks you about logins and details that aren't in the pass, and then about other values. Does nothing if there are none. */
+/** Asks you about text that may be from another site, then about logins and details that aren't in the pass, and then about other values. */
 async function askForValues(plans: Planned[], turn: Turn): Promise<RefusalCode | null> {
   const before = turn.asked.length;
-  const problem = (await allow({ logins: loginsIn(plans), spots: spotsIn(plans) }, turn)) ?? (await askForNewSite(plans, turn));
+  const texts = plans.flatMap(({ field, source }) => {
+    const { frameOrigin, sendsTo } = field;
+    return "value" in source && typeof source.value === "string" && !source.label
+      ? [{ shown: [source.value], moving: movingText(source.value), to: [frameOrigin, ...sendsTo] }] : [];
+  });
+  const problem = (await askAtBorder(texts, turn)) ?? (await allow({ logins: loginsIn(plans), spots: spotsIn(plans) }, turn)) ?? (await askForNewSite(plans, turn));
   if (problem || turn.asked.length === before) return problem;
 
   // The page had time to change meanwhile, and then none of it should be typed.
@@ -162,6 +169,8 @@ async function chooseSource({ field, takesText }: FieldAnswer, value: Value, { v
       // In a pass, a detail is allowed on all its sites. One that isn't in it yet is asked for later.
       if (!problem || (isDetail(label) && (await pass.current()))) return { value, isPrivate: true, label };
       const site = field.frameOrigin;
+      const flows = (await pass.current())?.flows ?? [];
+      if (flows.some(({ from, to }) => to === site && known.seenOn.includes(from))) return { value, isPrivate: true, label };
       const saidYes = (await approved()).some((one) => one.label === label && one.value === value && one.site === site);
       return { value, isPrivate: true, label, askFirst: saidYes ? undefined : { label, value, site } };
     }
@@ -173,14 +182,17 @@ async function approved(): Promise<Approved[]> {
 }
 
 /** Gives the reason if it wasn't typed. */
-async function typeInto({ item, field, source }: Planned, vault: Vault): Promise<RefusalCode | null> {
+async function typeInto({ item, field, source }: Planned, turn: Turn): Promise<RefusalCode | null> {
+  const { vault, border } = turn;
   let value;
   if ("login" in source) {
     // Before typing, so that the password is masked from the first moment it is on the page.
     if (source.part === "password") await noteFilledLogin(source.login.id, vault);
+    await border.markPrivate(field.frameOrigin);
     value = (await vault.openLogin(source.login.id))[source.part];
   } else {
     value = source.value;
+    if (typeof value === "string" && !source.label) await noteWritten(value, turn);
   }
   const isPrivate = "login" in source || source.isPrivate;
   const { documentId, localId } = item;

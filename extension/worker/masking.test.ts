@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "../../shared/messages.ts";
 import { emptyBook, findLabel } from "./labels.ts";
-import { maskAddress, maskPage, maskTexts, type MaskInput } from "./masking.ts";
+import { hidePasswords, maskAddress, maskPage, maskTexts, type MaskInput } from "./masking.ts";
 import type { Detail } from "./vault.ts";
 
 const SITE = "https://shop.example";
@@ -296,4 +296,10 @@ test("your email and what touches it are both hidden", () => {
 test("a password is found even though a page's spaces are tidied", () => {
   assert.equal(mask("You typed correct horse", { passwords: ["correct horse "] }), "You typed [PASSWORD]");
   assert.equal(mask("You typed correct horse", { passwords: [" correct  horse"] }), "You typed [PASSWORD]");
+});
+
+test("hides a password in the agent's own text, also as an address writes it, and nothing else", () => {
+  const text = "a@b.example: S3c+ret!x, s3c ret!x and S3c%2Bret!x";
+  assert.equal(hidePasswords(text, ["S3c+ret!x"]), "a@b.example: [PASSWORD], [PASSWORD] and [PASSWORD]");
+  assert.equal(hidePasswords("nothing", ["S3c+ret!x"]), "nothing");
 });

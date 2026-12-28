@@ -60,7 +60,9 @@ test("the same fill is refused on another site, and in another site's page", asy
   expect(passwords.map(({ frame }) => frame)).toEqual([shared.site.home, undefined]);
   expect(results).toEqual([refuse("other_site_frame"), refuse("wrong_site")]);
 
-  const home = await open("/login-framed");
+  const visit = open("/login-framed"); // the other site has a page of the same name, so this looks like a copy
+  await press(await approvalWindow(shared.kavach), "Yes");
+  const home = await visit;
   const other = home.items.find((item) => item.type === "field" && item.frame && item.label === "Password") as { id: number };
   expect(await shared.agent.call("fill", { fields: [{ id: other.id, value: login.Password }] })).toEqual(refuse("other_site_frame"));
   const tab = shared.kavach.context.pages().find((page) => page.url().endsWith("/login-framed"))!;

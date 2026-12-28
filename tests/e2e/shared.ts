@@ -94,7 +94,7 @@ export async function approvalWindow(kavach: Kavach): Promise<BrowserPage> {
 }
 
 /** Presses a button in that window. It closes at once, sometimes before the click is reported as done. */
-export async function press(window: BrowserPage, name: "Yes" | "No" | "Approve" | "Refuse"): Promise<void> {
+export async function press(window: BrowserPage, name: "Yes" | "No" | "Approve" | "Refuse" | "Allow for this pass"): Promise<void> {
   await window.getByRole("button", { name }).click().catch((error) => {
     if (!window.isClosed()) throw error;
   });

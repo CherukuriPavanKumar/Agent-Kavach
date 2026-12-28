@@ -173,6 +173,9 @@ test("says so when there is no readable page", async () => {
   await quickly();
 });
 
+/** Which agent session it was, and the names of the sites it read. Nothing from the pages themselves. */
+const leftAfterLock = () => ({ lastSession: expect.any(String), readSites: [{ site: shared.site.home, isPrivate: false }] });
+
 test("the record shows exactly what was sent, and locking empties it", async () => {
   const opened = await shared.agent.call("open_page", { address: `${shared.site.home}/account?session=abc123` });
   const sent = await shared.agent.call("read_page");
@@ -198,7 +201,7 @@ test("the record shows exactly what was sent, and locking empties it", async () 
 
   await panel.getByRole("button", { name: "Lock now" }).click();
   await expect(rows).toHaveCount(0);
-  expect(await panel.evaluate(() => chrome.storage.session.get())).toEqual({ lastSession: expect.any(String) });
+  expect(await panel.evaluate(() => chrome.storage.session.get())).toEqual(leftAfterLock());
 });
 
 test("hides your details also when words touch in the page's code", async () => {
@@ -238,5 +241,5 @@ test("locking while a page is being read leaves nothing in memory", async () => 
   await shared.kavach.ask({ do: "lock" });
   expect(await result).toEqual(refuse("locked"));
   const panel = await shared.kavach.openPanel();
-  expect(await panel.evaluate(() => chrome.storage.session.get())).toEqual({ lastSession: expect.any(String) });
+  expect(await panel.evaluate(() => chrome.storage.session.get())).toEqual(leftAfterLock());
 });

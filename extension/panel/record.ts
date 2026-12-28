@@ -5,7 +5,7 @@ import { ask } from "./ask.ts";
 const list = document.querySelector<HTMLElement>("#record")!;
 const rows = new Map<number, HTMLElement>(); // by the entry's time, so an opened row stays open
 
-const answerWords = { yes: "you said yes", no: "you said no", no_answer: "you didn't answer" };
+const answerWords = { yes: "you said yes", yes_for_pass: "you allowed it for the pass", no: "you said no", no_answer: "you didn't answer" };
 
 export async function loadRecord(): Promise<void> {
   const entries = (await ask({ do: "record" })).record!;

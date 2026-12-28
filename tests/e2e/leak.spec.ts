@@ -4,14 +4,22 @@ import path from "node:path";
 import { test, expect } from "@playwright/test";
 import { ExtensionLink } from "../../server/link.ts";
 import type { ToolRequest } from "../../shared/messages.ts";
-import { shareKavach } from "./shared.ts";
+import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 const { open, read, click, fill } = shared;
 
 const EMAIL = "priya.sharma@example.com";
 const PASSWORD = "S3cret!pass-word";
+/** The agent's own words, after it has read a private page. */
+const PRIVATE = "Parcel 58213 is late";
 const login = { Email: "{{vault:shop.username}}", Password: "{{vault:shop.password}}" };
+
+/** Kavach asks before anything goes from the private site to another one. */
+async function answer(name: "Yes" | "No") {
+  await press(await approvalWindow(shared.kavach), name);
+  await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
+}
 
 /** Everything in Kavach's memory, and what it saved on disk. */
 async function storage() {
@@ -43,8 +51,13 @@ test("the password is nowhere to be found", async () => {
   await open("/login-repeats");
   await fill(login);
   await read();
-  await open(`${otherSite}/login`);
+  const visit = open(`${otherSite}/login`);
+  await answer("Yes");
+  await visit;
   await fill(login);
+  const typed = fill({ Email: PRIVATE });
+  await answer("No");
+  expect(await typed).toMatchObject({ code: "declined" });
   await open("/comments");
   await fill({ Comment: login.Password });
   await open(`/account?password=${encodeURIComponent(PASSWORD)}#${encodeURIComponent(PASSWORD)}`);
@@ -80,6 +93,7 @@ test("the password is nowhere to be found", async () => {
   for (const [where, text] of Object.entries(collected)) {
     expect(text, where).not.toContain(PASSWORD);
     expect(text, where).not.toContain(encodeURIComponent(PASSWORD));
+    expect(text, where).not.toContain(PRIVATE);
   }
   expect(collected.stdout).toContain("[PASSWORD]");
   expect(collected.link).toContain("[PASSWORD]");

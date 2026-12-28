@@ -10,6 +10,7 @@ const pressed = (changed: boolean) => ({ ok: true, tool: "press_enter", changed 
 async function enterAsks(label: string, answer: "Yes" | "No") {
   const result = enter(label);
   const window = await approvalWindow(shared.kavach);
+  await expect(window.locator("#question")).toBeVisible();
   const text = await window.locator("#question").innerText();
   await press(window, answer);
   await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);

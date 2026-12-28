@@ -1,5 +1,6 @@
 // Starts the worker, and connects its parts to Chrome's events.
 import type { PanelRequest } from "../panel-messages.ts";
+import { createBorder } from "./border.ts";
 import { forgetItems } from "./items.ts";
 import { startLink } from "./link.ts";
 import { forgetLabels } from "./outgoing.ts";
@@ -22,17 +23,19 @@ const vault = createVault({ local: localStore, session: sessionStore, now: Date.
 const record = createRecord(sessionStore);
 const agent = createAgentSession({ local: localStore, session: sessionStore });
 const pass = createPassKeeper({ local: localStore, session: sessionStore, agent, now: Date.now, setAlarm: setPassAlarm });
-const router = createRouter(vault, record, pass, createPassLog(sessionStore));
+const border = createBorder({ session: sessionStore, agent });
+const router = createRouter(vault, record, pass, createPassLog(sessionStore), border);
 const link = startLink(router.handleRequest, (id) => agent.arrive(id, () => router.startSession(forgetSession)));
 const answer = createPanelAnswers(vault, link, record, pass);
 
-/** No pass, no tabs, no item numbers and no labels. */
+/** No pass, no tabs, no item numbers, no labels, and nothing that was read. */
 async function forgetSession(): Promise<void> {
   dropPassRequest();
   await pass.end();
   await forgetTabs();
   await forgetItems();
   await forgetLabels();
+  await border.forgetSession();
 }
 
 // An alarm wakes the worker even after Chrome has stopped it.

@@ -2,7 +2,7 @@
 import type { PanelAnswer, PanelRequest } from "../panel-messages.ts";
 import type { Pass } from "../worker/pass-rules.ts";
 import { ask, timeToRead } from "./ask.ts";
-import { claim, element } from "./element.ts";
+import { claim, element, flowText } from "./element.ts";
 
 const box = document.querySelector<HTMLElement>("#pass")!;
 const timeLeft = element("p");
@@ -20,7 +20,7 @@ export function showPass({ pass, stopped, vault }: PanelAnswer): void {
 }
 
 function describe(pass: Pass): HTMLElement[] {
-  const { goal, sites, logins, details, forms, messages, startSites, withheld } = pass;
+  const { goal, sites, logins, details, forms, messages, startSites, withheld, flows } = pass;
   const unasked = [forms && "forms", messages && "messages"].filter(Boolean).join(" and ");
   return [
     element("h2", "The agent has a pass"),
@@ -30,6 +30,7 @@ function describe(pass: Pass): HTMLElement[] {
     ...(logins.length > 0 ? [element("p", `Logins: ${logins.join(", ")}`)] : []),
     ...(details.length > 0 ? [element("p", `Details: ${details.map((label) => `[${label}]`).join(", ")}`)] : []),
     ...withheld.map(({ label, site }) => element("p", `Asks before typing [${label}] on ${site}`)),
+    ...flows.map((flow) => element("p", flowText(flow))),
     ...(unasked ? [element("p", `Sends ${unasked} without asking on: ${startSites.join(", ")}`)] : []),
     timeLeft,
     button("Stop now", { do: "stop_pass" }),

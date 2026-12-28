@@ -143,6 +143,7 @@ details form {
   padding: 8px;
   border: 1px dashed GrayText;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .problem {
