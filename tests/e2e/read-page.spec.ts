@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import type { Page } from "../../shared/messages.ts";
-import { refuse } from "../../shared/refusals.ts";
+import { refuse, type RefusalCode } from "../../shared/refusals.ts";
 import { shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
@@ -155,17 +155,17 @@ test("still reads after the worker has stopped", async () => {
 });
 
 test("says so when there is no readable page", async () => {
-  const quickly = async () => {
+  const quickly = async (why: RefusalCode = "no_page") => {
     const started = Date.now();
-    expect(await shared.agent.call("read_page")).toEqual(refuse("no_page"));
+    expect(await shared.agent.call("read_page")).toEqual(refuse(why));
     expect(Date.now() - started).toBeLessThan(5000);
   };
   await quickly(); // nothing has been opened
 
   await shared.agent.call("open_page", { address: `${shared.site.home}/file.pdf` });
   await quickly();
-  await shared.agent.call("open_page", { address: "http://localhost:1/" }); // nothing answers there
-  await quickly();
+  expect(await shared.agent.call("open_page", { address: shared.site.down })).toEqual(refuse("site_unreachable"));
+  await quickly("site_unreachable"); // more is in load-problem.spec.ts
 
   await open("/orders");
   const tab = shared.kavach.context.pages().find((page) => page.url().endsWith("/orders"))!;

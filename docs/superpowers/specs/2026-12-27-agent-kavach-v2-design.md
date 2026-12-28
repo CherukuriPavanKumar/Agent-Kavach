@@ -176,6 +176,8 @@ Every form and message sent without asking is written in the record, and later l
 - `read_page` lists the open Kavach tabs only when there is more than one.
 - A form that would open a new tab still opens in the same one, as in version 1 **[call]**.
 
+**A page that can't be loaded.** `open_page`, `click`, `press_enter` and `read_page` give one of four reasons: the site can't be reached, there is no such address, no safe connection, or too slow (15 seconds). The text is fixed, with nothing from the address, and says to try once more at most. After a click or Enter a form may have arrived although no page came back, so the agent is told to ask you before it does that again. If it was a new tab, the agent goes on in the one it came from.
+
 **Your turn: `hand_over`.** For passkeys, CAPTCHAs, codes by SMS or email, and anything you prefer to do yourself.
 - From then on every request is refused, and Kavach doesn't read the page.
 - Only "Done", a lock or a new agent session ends it. It never ends by itself, because you might still be typing. After 10 minutes the agent is told to stop waiting **[call]**.
@@ -240,6 +242,7 @@ When a pass ends, the panel shows a short summary: the goal, marked as the agent
 | offers exactly four tools | There are more tools |
 | every refusal is a valid result with its fixed text | It counts the refusals, and there are new ones. Found while building Stage 2, so it wasn't in the list you approved. |
 | a link for a new tab stays in the Kavach tab | It now opens a second Kavach tab |
+| says so when there is no readable page | A site that is down now gets its own reason instead of "no readable page". You reported it on 2026-12-28. |
 | long pages come in parts; one very long text still fits | The first read is an outline. The parts themselves stay the same. |
 | the password is nowhere to be found | It needs one extra "yes" to open the other site after a login. Every check stays. |
 | one prompt for a whole form, and a yes is remembered until the vault locks | After a lock it needs an extra "yes" to go from one site to the other |

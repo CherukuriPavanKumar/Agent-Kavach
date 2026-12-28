@@ -1,5 +1,5 @@
 // The test site's pages for reading. All names and addresses in them are invented.
-type Sites = { home: string; otherSite: string };
+type Sites = { home: string; otherSite: string; down: string };
 
 const loginWith = (more: string) => `<title>Log in</title>
     <form method="post" action="/login"><h1>Welcome back</h1>
@@ -309,6 +309,12 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
   "/long": `<title>Long</title>${Array.from({ length: 200 }, (_, i) => `<p>${i}: ${words.repeat(22)}</p><button>Button ${i}</button>`).join("")}`,
   "/one-long-text": `<title>One</title><p>${words.repeat(3000)}</p>
     <select aria-label="Town">${Array.from({ length: 5000 }, (_, i) => `<option>Town ${i}</option>`).join("")}</select>`,
+
+  // It leads to pages that can't be loaded.
+  "/leads-nowhere": ({ down }) => `<title>Leads nowhere</title>
+    <a href="${down}/account?token=abc123">Down</a> <a href="${down}/" target="_blank">Down in a new tab</a> <a href="/never-answers">Too slow</a>
+    <form action="${down}/find" role="search"><label>Search <input type="search" name="q"></label><button>Find</button></form>
+    <form method="post" action="${down}/continue"><label>City <input name="city"></label><button>Continue</button></form>`,
 
   // Long pages with headings, which come as an outline.
   "/guide": guide({

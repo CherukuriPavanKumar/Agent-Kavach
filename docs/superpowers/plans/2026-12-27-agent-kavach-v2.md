@@ -571,6 +571,25 @@ sectionOf(page: MarkedPage, start: Place): MarkedPage | null    // from its head
 
 ---
 
+# Before Stage 6: a bug the user reported
+
+### Task 11b: Say when a page can't be loaded
+
+**Files:**
+- Create: `extension/worker/load-reasons.ts` (Chrome's error → one of four reasons, pure), `extension/worker/load-problem.ts` (remembers the reason for each tab)
+- Modify: `shared/refusals.ts`, `extension/worker/tab.ts`, `navigate.ts`, `click.ts`, `read-page.ts`, `main.ts`, `server/tools.ts`, `tests/site/server.ts`, `pages.ts`
+- Test: `extension/worker/load-reasons.test.ts`, `shared/messages.test.ts`, `tests/e2e/load-problem.spec.ts`, `tests/e2e/read-page.spec.ts` (one test)
+
+- [x] **Step 1: Write the failing tests:** each of the four reasons for `open_page`, and `read_page` says the same; nothing from the address is sent or logged; click, Enter and a sent form; a new tab; a stopped worker; a page that was cut off halfway doesn't count as failed.
+- [x] **Step 2: Run them.** FAIL. **Step 3: Implement.** To a tab, Chrome's error page is a page like any other, so the reason comes from `webNavigation.onErrorOccurred`. A site that never answers gives no event: then the tab still has a `pendingUrl` after 15 seconds.
+- [x] **Step 4: Run everything.** PASS. **Step 5: Commit.** `Say why a page can't be loaded`
+
+**Found while doing this,** and not changed
+- After `open_page` with the address of a download, or one that answers with nothing (204), Kavach waits 15 seconds and still says `ok`, with the address of the page before it.
+- A page that was cut off halfway can't be read: `not_answering`, although no message box is open.
+
+---
+
 # Stage 6: codes and handoff
 
 ### Task 12: Your turn

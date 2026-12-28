@@ -1,6 +1,8 @@
 // Opens pages in the tab the agent uses, and talks to the script inside them. See tabs.ts for which tab that is.
 import { SETTLE_MS } from "../../shared/config.ts";
 import type { ContentMessage, DocumentRead, Timed } from "../content-messages.ts";
+import { forgetProblem, loadProblem } from "./load-problem.ts";
+import type { LoadProblem } from "./load-reasons.ts";
 import { addOwnTab, kavachTab } from "./tabs.ts";
 
 const LOAD_WAIT_MS = 15_000;
@@ -8,8 +10,9 @@ const PAGE_WAIT_MS = 10_000; // for a very long or very busy page
 const ANSWER_WAIT_MS = 5000;
 const FRAME_WAIT_MS = 3000; // a frame that doesn't answer mustn't hold up the page
 
-/** Opens the address in the Kavach tab, or in a new one. Waits until it has loaded, or 15 seconds. */
-export async function openInKavachTab(address: string): Promise<void> {
+/** Opens the address in the Kavach tab, or in a new one. Waits until it has loaded, or 15 seconds. Gives the reason if it can't be loaded. */
+export async function openInKavachTab(address: string): Promise<LoadProblem | null> {
+  const started = Date.now();
   let tabId = (await kavachTab())?.id;
   const loaded = Promise.withResolvers<void>();
   const onUpdated = (id: number, change: chrome.tabs.OnUpdatedInfo) => {
@@ -22,6 +25,7 @@ export async function openInKavachTab(address: string): Promise<void> {
       tabId = (await chrome.tabs.create({ url: address })).id!;
       await addOwnTab(tabId);
     } else {
+      forgetProblem(tabId);
       await chrome.tabs.update(tabId, { url: address });
     }
     await loaded.promise;
@@ -29,6 +33,15 @@ export async function openInKavachTab(address: string): Promise<void> {
     clearTimeout(giveUp);
     chrome.tabs.onUpdated.removeListener(onUpdated);
   }
+  return whyNotLoaded(started);
+}
+
+/** Why the page that the tab was sent to can't be loaded, or null if it was. A site gets 15 seconds to send something. */
+export async function whyNotLoaded(started: number): Promise<LoadProblem | null> {
+  // Chrome tells the next address like this only until the site answers. Until then the tab still shows the last page.
+  const isWaiting = async () => (await kavachTab())?.pendingUrl !== undefined;
+  while ((await isWaiting()) && Date.now() < started + LOAD_WAIT_MS) await new Promise((resolve) => setTimeout(resolve, 100));
+  return (await loadProblem()) ?? ((await isWaiting()) ? "too_slow" : null);
 }
 
 /** The site the Kavach tab shows, or null if there is no tab, or it shows one of Chrome's own pages. */
@@ -83,11 +96,12 @@ async function askFrames<T>(message: ContentMessage): Promise<{ documentId: stri
   return (await Promise.all(answers)).filter((one): one is { documentId: string; answer: Awaited<T> } => one.answer !== null);
 }
 
-/** Waits after a click until the page is still and nothing is loading, or 5 seconds. */
+/** Waits after a click until the page is still and nothing is loading, or 5 seconds. Not if the next page can't be loaded. */
 export async function waitUntilSettled(clickedDocument: string): Promise<void> {
   const deadline = Date.now() + SETTLE_MS;
   const timeLeft = () => Math.max(1, deadline - Date.now());
   while (Date.now() < deadline) {
+    if (await loadProblem()) return;
     if ((await kavachTab())?.status === "complete" && (await isStill(clickedDocument, timeLeft))) return;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }

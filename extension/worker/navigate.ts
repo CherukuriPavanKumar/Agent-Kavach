@@ -16,7 +16,8 @@ export async function openPage(wanted: string, turn: Turn): Promise<Done> {
   const problem = (await allow({ sites: [site] }, turn)) ?? (await askAboutAddress(address, turn)) ?? (await whyStopped(turn));
   if (problem) return { result: refuse(problem), site };
   await noteWritten(saysMore(address), turn);
-  await openInKavachTab(address);
+  const failed = await openInKavachTab(address);
+  if (failed) return { result: refuse(failed), site };
   return arrive("open_page", checkAddress((await kavachTab())?.url ?? "") ?? address, turn); // it may have moved on
 }
 

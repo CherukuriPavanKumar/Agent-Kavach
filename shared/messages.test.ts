@@ -62,11 +62,22 @@ test("a field can't carry its contents", () => {
 
 test("every refusal is a valid result with its fixed text", () => {
   const codes = Object.keys(refusalTexts) as RefusalCode[];
-  assert.equal(codes.length, 26); // so that nobody adds one by accident
+  assert.equal(codes.length, 30); // so that nobody adds one by accident
   for (const code of codes) {
     assert.deepEqual(toolResultSchema.parse(refuse(code)), { ok: false, code, message: refusalTexts[code] });
   }
   assert.equal(toolResultSchema.safeParse({ ok: false, code: "made_up", message: "x" }).success, false);
+});
+
+test("a page that can't be loaded: the agent hears why, and how often to retry", () => {
+  const reasons = { site_unreachable: "can't be reached", address_not_found: "no site with this address", unsafe_site: "certificate", too_slow: "too long" };
+  for (const [code, reason] of Object.entries(reasons)) {
+    const { message } = refuse(code as RefusalCode);
+    assert.match(message, /^The page could not be loaded: /);
+    assert.ok(message.includes(reason), message);
+    assert.ok(message.includes("Try once more at most, then tell the user."), message);
+    assert.ok(message.includes("After a click or Enter"), message); // a form may have arrived, so it mustn't be sent twice
+  }
 });
 
 test("messages between server and extension are checked all the way down", () => {

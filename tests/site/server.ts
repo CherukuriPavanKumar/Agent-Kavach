@@ -9,7 +9,7 @@ import { pdf, readingPages } from "./pages.ts";
 
 const SLOW_MS = 1500;
 
-type Sites = { home: string; otherSite: string };
+type Sites = { home: string; otherSite: string; down: string };
 
 /** Every page, by path. A page that needs the site's own addresses is made when asked for. */
 const pages: Record<string, string | ((sites: Sites) => string)> = {
@@ -62,6 +62,16 @@ export async function startSite(port = 0) {
       response.writeHead(302, { location: "/orders?token=abc123" }).end();
       return;
     }
+    if (path === "/never-answers") return;
+    if (path === "/sent-to-down") {
+      response.writeHead(302, { location: `${sites.down}/account?token=abc123` }).end();
+      return;
+    }
+    if (path === "/cut-off") {
+      response.writeHead(200, { "content-type": "text/html" }).write(`<title>Cut off</title><p>The first half</p>${" ".repeat(2000)}`);
+      setTimeout(() => request.socket.destroy(), 200);
+      return;
+    }
     if (path === "/never-ends") {
       response.writeHead(200, { "content-type": "text/html" }).write("<p>Still loading");
       return;
@@ -73,7 +83,11 @@ export async function startSite(port = 0) {
   }).listen(port, "127.0.0.1");
   await once(server, "listening");
   const address = server.address() as AddressInfo;
-  const sites: Sites = { home: `http://localhost:${address.port}`, otherSite: `http://127.0.0.1:${address.port}` };
+  const sites: Sites = {
+    home: `http://localhost:${address.port}`,
+    otherSite: `http://127.0.0.1:${address.port}`,
+    down: `http://localhost:${await unusedPort()}`, // a site where nothing answers
+  };
   const count = (method: string, path: string) => requests.filter((seen) => seen === `${method} ${path}`).length;
 
   return {
@@ -88,6 +102,15 @@ export async function startSite(port = 0) {
       await once(server, "close");
     },
   };
+}
+
+async function unusedPort(): Promise<number> {
+  const server = createServer().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address() as AddressInfo;
+  server.close();
+  await once(server, "close");
+  return port;
 }
 
 // Run directly: npm run site. Always the same port, so that a saved login keeps working.

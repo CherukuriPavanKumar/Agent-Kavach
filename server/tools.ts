@@ -23,7 +23,7 @@ export function createServer(link: ExtensionLink): McpServer {
   server.registerTool(
     "open_page",
     {
-      description: "Opens a web address in the Kavach tab, and waits for it to load. Kavach may ask the user first, if text from another site could be in it.",
+      description: "Opens a web address in the Kavach tab, and waits for it to load. If it can't be loaded, you hear why. Kavach may ask the user first, if text from another site could be in it.",
       inputSchema: toolInputs.open_page,
     },
     (input, ctx) => pass({ tool: "open_page", ...input }, ctx.mcpReq.signal),

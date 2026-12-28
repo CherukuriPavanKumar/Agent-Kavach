@@ -1,6 +1,10 @@
 // Every reason Kavach can refuse a request, with the exact words the agent receives.
 // The text is fixed so that a refusal can never carry anything from a web page.
 
+const NOT_LOADED = "The page could not be loaded: ";
+const RETRY =
+  " Try once more at most, then tell the user. After a click or Enter, what was sent may have arrived, so ask them before you do it again.";
+
 export const refusalTexts = {
   // Connection
   not_paired: `Kavach isn't paired with Chrome yet. Ask the user to run "npm run pair" in their own terminal.`,
@@ -17,7 +21,11 @@ export const refusalTexts = {
 
   // Pages and items
   bad_address: "Kavach only opens http and https addresses, with no labels or vault references in them.",
-  no_page: "There is no readable page in the Kavach tab. Use open_page first.",
+  no_page: "There is no page that can be read in the Kavach tab: none was opened, or it is a file such as a PDF. Use open_page with another address.",
+  site_unreachable: `${NOT_LOADED}the site can't be reached. It may be down.${RETRY}`,
+  address_not_found: `${NOT_LOADED}there is no site with this address. Check how it is spelled.${RETRY}`,
+  unsafe_site: `${NOT_LOADED}Chrome can't make a safe connection, for example because the site's certificate isn't trusted. Don't look for a way around it.${RETRY}`,
+  too_slow: `${NOT_LOADED}the site took too long to answer.${RETRY}`,
   no_such_tab: "There is no such Kavach tab. Use read_page to see the open ones.",
   stale_id: "That item is no longer on the page as you saw it. Use read_page again.",
   wrong_kind: "That item can't be used that way.",

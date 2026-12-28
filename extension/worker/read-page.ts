@@ -4,6 +4,7 @@ import type { PageItem } from "../../shared/messages.ts";
 import { refuse } from "../../shared/refusals.ts";
 import type { FramePlace, RawItem } from "../content-messages.ts";
 import { rememberItems, type ItemRef } from "./items.ts";
+import { isStillEmpty, loadProblem, whyNothingToRead } from "./load-problem.ts";
 import type { Mark, MarkedPage } from "./marks.ts";
 import type { Done } from "./record.ts";
 import { sandboxName } from "./sandbox.ts";
@@ -20,10 +21,12 @@ type Placed = { item: RawItem; frame: ReadFrame };
 /** The read_page tool. */
 export async function read(turn: Turn): Promise<Done> {
   const site = await kavachSite();
+  const failed = (await loadProblem()) ?? ((await isStillEmpty()) ? "too_slow" : null);
+  if (failed) return { result: refuse(failed), site };
   const problem = await allow({ sites: site ? [site] : [] }, turn);
   if (problem) return { result: refuse(problem), site };
   const found = await readPage(turn.vault, await turn.pass.current());
-  if (!found) return { result: refuse("no_page"), site: null };
+  if (!found) return { result: refuse(await whyNothingToRead()), site: null };
   const { page, loggedIn } = found;
   // The tab may have moved on before it was read, so the site that was read counts.
   const readSite = new URL(page.address).origin;
