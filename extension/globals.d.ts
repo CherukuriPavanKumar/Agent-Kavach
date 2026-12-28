@@ -2,3 +2,4 @@
 declare const KAVACH_PORT: number;
 declare const KAVACH_APPROVAL_MS: number;
 declare const KAVACH_PASS_ASK_MS: number;
+declare const KAVACH_PAIR_NUMBER_MS: number;

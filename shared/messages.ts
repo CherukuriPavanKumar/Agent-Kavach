@@ -180,10 +180,12 @@ export const linkMessageSchema = z.discriminatedUnion("t", [
   z.strictObject({ t: z.literal("welcome"), proof: z.string(), sessionId: z.string() }), // from the server
 
   // Pairing, in this order. See pairing.ts.
-  z.strictObject({ t: z.literal("pair_offer"), fingerprint: z.string() }), // from the server
-  z.strictObject({ t: z.literal("pair_answer"), half: z.string() }), // from the extension
-  z.strictObject({ t: z.literal("pair_reveal"), half: z.string() }), // from the server
-  z.strictObject({ t: z.literal("pair_accept"), proof: z.string() }), // from the extension, after the user pressed Connect
+  z.strictObject({ t: z.literal("pair_offer"), fingerprint: z.string(), sealed: z.string() }), // from the server
+  z.strictObject({ t: z.literal("pair_answer"), half: z.string() }), // from the extension, after the user pressed Connect
+  z.strictObject({ t: z.literal("pair_reveal"), half: z.string() }), // from the server, which now shows the number
+  z.strictObject({ t: z.literal("pair_typed"), sealed: z.string() }), // from the extension, after the user typed the number
+  z.strictObject({ t: z.literal("pair_open"), digits: z.int().min(0).max(999_999), nonce: z.string() }), // from the server
+  z.strictObject({ t: z.literal("pair_accept"), nonce: z.string(), proof: z.string() }), // from the extension, if the digits fit
   z.strictObject({ t: z.literal("pair_done"), proof: z.string() }), // from the server, which has saved the key
 
   // Working together

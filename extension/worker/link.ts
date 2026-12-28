@@ -1,14 +1,17 @@
 // The extension's side of the connection to the server.
-// Pairs once, when the user has compared a number, then connects by itself whenever the server is running.
-import { KEEPALIVE_MS, PAIR_ASK_MS } from "../../shared/config.ts";
+// Pairs once, when the user has typed the number from the terminal, then connects by itself whenever the server is running.
+import { KEEPALIVE_MS, PAIR_LOOK_MS } from "../../shared/config.ts";
 import { checkProof, newNonce, prove } from "../../shared/handshake.ts";
 import { parseLinkMessage, type LinkMessage, type ToolRequest, type ToolResult } from "../../shared/messages.ts";
-import { agree, fingerprint, newHalf } from "../../shared/pairing.ts";
+import { agree, fingerprint, newHalf, seal, secretIn } from "../../shared/pairing.ts";
 import { refuse } from "../../shared/refusals.ts";
 import { localStore } from "./store.ts";
 
-/** "looking" is after "Pair again", and "comparing" while the user compares the number. */
-export type LinkStatus = "not_paired" | "looking" | "comparing" | "waiting" | "connected";
+/** "looking" is after "Pair again", and "pairing" while Kavach waits for the user's answer. */
+export type LinkStatus = "not_paired" | "looking" | "pairing" | "waiting" | "connected";
+
+/** First the user agrees to connect, then types the number. "failed" says why the last try didn't work. */
+export type PairingStep = { id: string; step: "connect" | "type"; failed?: "wrong_number" | "ended" };
 
 const LOOK_EVERY_MS = 2000;
 const AFTER_PAIRING_MS = 30_000; // the setup command checks the connection now, so connect without waiting for the alarm
@@ -24,7 +27,8 @@ export function startLink(
   let pairedAt = 0;
   let lookedAt = 0;
   let declined = false; // the user said no, so don't ask again by ourselves
-  let comparing: { number: string; answer: (yes: boolean) => void } | null = null;
+  let asking: (PairingStep & { answer: (typed: string | null) => void }) | null = null;
+  let failed: PairingStep["failed"];
   let socket: WebSocket | null = null; // the one in use, whether still connecting or connected
   let connected = false; // both sides have proved they have the key
 
@@ -71,7 +75,7 @@ export function startLink(
     const hello = await read();
     if (hello?.t === "pair_offer") {
       clearTimeout(tooSlow);
-      return pairWith(current, read, hello.fingerprint);
+      return pairWith(current, read, hello);
     }
     if (hello?.t !== "hello" || !key) return;
     const nonce = newNonce();
@@ -89,44 +93,66 @@ export function startLink(
     await serve(current, read);
   }
 
-  /** The setup command wants to pair. Nothing is saved unless the user presses "Connect". See shared/pairing.ts. */
-  async function pairWith(current: WebSocket, read: () => Promise<LinkMessage | null>, promised: string): Promise<void> {
+  /** The setup command wants to pair. Nothing is saved unless the user types its number. See shared/pairing.ts. */
+  async function pairWith(current: WebSocket, read: () => Promise<LinkMessage | null>, offer: Extract<LinkMessage, { t: "pair_offer" }>): Promise<void> {
     if (!isLooking()) return; // paired, and the user didn't ask to pair again
-    const tooSlow = setTimeout(() => current.close(), PAIR_ASK_MS);
+    let tooSlow: ReturnType<typeof setTimeout> | undefined;
     try {
+      const reveal = read(); // the server must stay silent until we send our half
+      if ((await askUser("connect", reveal)) === null) return;
+
+      tooSlow = setTimeout(() => current.close(), KAVACH_PAIR_NUMBER_MS);
+      failed = "ended"; // unless it goes well
+      if (key) lookUntil = Date.now() + PAIR_LOOK_MS; // so that the user can try again
       const mine = await newHalf();
       send(current, { t: "pair_answer", half: mine.half });
-      const reveal = await read();
-      if (reveal?.t !== "pair_reveal" || (await fingerprint(reveal.half)) !== promised) return;
-      const halves = { server: reveal.half, extension: mine.half };
+      const revealed = await reveal;
+      if (revealed?.t !== "pair_reveal" || (await fingerprint(revealed.half)) !== offer.fingerprint) return;
+      const halves = { server: revealed.half, extension: mine.half };
       const agreed = await agree(mine, halves);
 
-      const next = read(); // the server must stay silent until the user has answered
-      const pressed = new Promise<boolean>((answer) => (comparing = { number: agreed.number, answer }));
-      if (!(await Promise.race([pressed, next.then(() => false)]))) return;
-      comparing = null;
-      send(current, { t: "pair_accept", proof: await prove(agreed.key, "extension", halves.server, halves.extension) });
+      const opening = read(); // silent again, until the user has typed the number
+      if (socket !== current) return; // "Pair again" was pressed meanwhile
+      const typed = await askUser("type", opening);
+      if (typed === null) return;
+      const digits = secretIn(typed, agreed.share);
+      const nonce = newNonce();
+      if (digits !== null) send(current, { t: "pair_typed", sealed: await seal("extension", { digits, nonce }, halves.server, halves.extension) });
+      const opened = digits === null ? null : await opening;
+      const isPromised = opened?.t === "pair_open" && (await seal("server", opened, halves.server)) === offer.sealed;
+      if (!isPromised || opened.digits !== digits) {
+        failed = "wrong_number"; // and hang up without opening ours, so that this number is used up
+        return;
+      }
+      send(current, { t: "pair_accept", nonce, proof: await prove(agreed.key, "extension", halves.server, halves.extension) });
 
-      const done = await next;
-      if (done?.t !== "pair_done" || !(await checkProof(done.proof, agreed.key, "server", halves.server, halves.extension))) return;
+      const saved = await read();
+      if (saved?.t !== "pair_done" || !(await checkProof(saved.proof, agreed.key, "server", halves.server, halves.extension))) return;
       await localStore.set(KEY, agreed.key);
       key = agreed.key;
+      failed = undefined;
       lookUntil = 0;
       pairedAt = Date.now();
     } finally {
       clearTimeout(tooSlow);
-      comparing = null;
+      if (socket === current) asking = null; // a newer connection may be asking already
     }
   }
 
-  /** The user's answer to the number on show. A press meant for an older number does nothing. */
-  function answerPairing(number: string, yes: boolean): void {
-    if (comparing?.number !== number) return;
+  /** Shows a step in the panel. Gives what the user typed, or null after a No, or if the server speaks or hangs up first. */
+  function askUser(step: PairingStep["step"], server: Promise<unknown>): Promise<string | null> {
+    const pressed = new Promise<string | null>((answer) => (asking = { id: newNonce(), step, failed, answer }));
+    return Promise.race([pressed, server.then(() => null)]);
+  }
+
+  /** The user's answer to the step on show. A press meant for an older one does nothing. */
+  function answerPairing(id: string, yes: boolean, typed = ""): void {
+    if (asking?.id !== id) return;
     if (!yes) {
       declined = true;
       lookUntil = 0;
     }
-    comparing.answer(yes);
+    asking.answer(yes ? typed : null);
   }
 
   /** Runs the agent's requests until the connection closes. */
@@ -155,22 +181,29 @@ export function startLink(
   /** The user wants to pair, also if Kavach is paired already. That pairing stays until there is a new one. */
   function pairAgain(): void {
     declined = false;
-    lookUntil = Date.now() + PAIR_ASK_MS;
+    lookUntil = Date.now() + PAIR_LOOK_MS;
+    failed = undefined;
     lookedAt = 0;
     socket?.close();
     socket = null;
+    asking = null;
     connected = false;
   }
 
   function status(): LinkStatus {
-    if (comparing) return "comparing";
+    if (asking) return "pairing";
     if (!key) return "not_paired";
     if (connected) return "connected";
     return Date.now() < lookUntil ? "looking" : "waiting";
   }
 
+  /** For the panel. The number isn't in it: the user has to read it in the terminal. */
+  function pairing(): PairingStep | undefined {
+    return asking ? { id: asking.id, step: asking.step, failed: asking.failed } : undefined;
+  }
+
   void connect();
-  return { connect, look, pairAgain, answerPairing, status, pairingNumber: () => comparing?.number };
+  return { connect, look, pairAgain, answerPairing, status, pairing };
 }
 
 /** Gives a function that waits for the next message. It gives null once closed, or for a bad message. */

@@ -17,7 +17,7 @@ import type { Terminal } from "../../setup/terminal.ts";
 import { startSite } from "../site/server.ts";
 import { startServer } from "./agent.ts";
 import { launchWithExtension } from "./browser.ts";
-import { freePort, PASSPHRASE } from "./harness.ts";
+import { freePort, PASSPHRASE, typeNumber } from "./harness.ts";
 
 let base: string;
 let port: number;
@@ -56,9 +56,14 @@ async function openPanel(context: BrowserContext) {
   return panel;
 }
 
+async function numberInTerminal(): Promise<string> {
+  await expect.poll(() => said.join("\n")).toContain("Your number is");
+  return /Your number is +(\d{3} \d{3})/.exec(said.join("\n"))![1]!;
+}
+
 const connect = () => connectBrowser(terminal, computer, { signal: AbortSignal.timeout(60_000), isNew: false });
 
-test("a new user: install, add the extension, compare the number, choose a passphrase, and read a page", async () => {
+test("a new user: install, add the extension, type the number, choose a passphrase, and read a page", async () => {
   test.setTimeout(90_000);
   expect(await install(terminal, computer)).toBe(true);
   const extension = path.join(computer.places.kavach, "extension");
@@ -68,11 +73,8 @@ test("a new user: install, add the extension, compare the number, choose a passp
   browser = await startBrowser(extension);
   expect(browser.extensionId).toBe(EXTENSION_ID);
   const panel = await openPanel(browser.context);
-  const number = panel.locator("#number");
-  await number.waitFor();
-  expect(said.join("\n")).toContain(`Your number is  ${await number.innerText()}`);
-  expect(await readKey()).toBe(null);
   await panel.getByRole("button", { name: "Connect" }).click();
+  await typeNumber(panel, await numberInTerminal());
   expect(await result).toBe("connected");
 
   const key = await readKey();
@@ -114,6 +116,7 @@ test("a vault and pairing from another folder stay when the extension is loaded 
   const result = connect();
   let panel = await openPanel(browser.context);
   await panel.getByRole("button", { name: "Connect" }).click();
+  await typeNumber(panel, await numberInTerminal());
   expect(await result).toBe("connected");
   await panel.getByLabel("New passphrase").fill(PASSPHRASE);
   await panel.getByLabel("Type it again").fill(PASSPHRASE);

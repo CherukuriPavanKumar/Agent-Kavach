@@ -112,8 +112,9 @@ async function apply(terminal: Terminal, computer: Computer, plan: Plan, choice:
     const wanted = entryFor(places);
     const old = await readEntry(places);
     await backUpFile(places.claudeConfig);
-    const isOurs = record.claude !== null && sameEntry(old, record.claude.added);
-    record.claude = { added: wanted, replaced: isOurs ? record.claude!.replaced : old };
+    // None at all may be an earlier setup that was stopped after removing the user's own.
+    const isEarlier = record.claude !== null && (old === null || sameEntry(old, record.claude.added));
+    record.claude = { added: wanted, replaced: isEarlier ? record.claude!.replaced : old };
     await writeRecord(places.kavach, record);
     await addEntry({ file: claude, env, places }, wanted, old);
     terminal.say("Connected Kavach to Claude Code, for all your folders");

@@ -1,6 +1,6 @@
 # Agent Kavach: threat model
 
-Status: version 1 confirmed on 2026-12-26, and version 2 agreed on 2026-12-27. All of it is built. Promise 9 changed on 2026-12-28, because you asked for it. Pairing by number was agreed on the same day. This text describes version 2 with the easy setup.
+Status: version 1 confirmed on 2026-12-26, and version 2 agreed on 2026-12-27. All of it is built. Promise 9 changed on 2026-12-28, because you asked for it. Pairing by typing a number was agreed on the same day. This text describes version 2 with the easy setup.
 
 ## What we protect
 
@@ -12,7 +12,7 @@ Status: version 1 confirmed on 2026-12-26, and version 2 agreed on 2026-12-27. A
 
 - **A tricked agent.** Any request may come from a page that fooled the agent (prompt injection), so Kavach checks each request itself.
 - **Malicious pages.** Lookalike sites, hidden instructions, embedded frames from other sites.
-- **Other local programs, partly.** They can't connect without pairing, and only the user can pair, by pressing "Connect" in Kavach's panel.
+- **Other local programs, partly.** They can't connect without pairing, and only the user can pair, by pressing "Connect" in Kavach's panel and typing the number that their terminal shows.
 
 A hostile agent or hostile program on the user's machine is not something Kavach is required to stop.
 
@@ -57,7 +57,7 @@ Sign-up, change-password and any other form follow the normal rules.
 
 ## What we don't promise
 
-- **Noticing that you didn't compare the pairing number.** If a program or an agent starts a pairing and you press "Connect" without looking, it can pose as Kavach's server. It then gets what an agent gets: masked pages, and actions that Kavach checks and asks about. It can't unlock the vault, approve anything or get a password. Pressing "Pair again", or running setup again, replaces it.
+- **Noticing where a pairing number comes from.** If a program or an agent starts a pairing, gives you its number, and you type it in Kavach's panel, it can pose as Kavach's server. It then gets what an agent gets: masked pages, and actions that Kavach checks and asks about. It can't unlock the vault, approve anything or get a password. Pressing "Pair again", or running setup again, replaces it.
 - **Stopping an agent with shell access.** It could go around Kavach. We reduce the risk with a recommended Claude Code config that blocks Chrome's profile folder (where the vault is), Kavach's pairing key file and other browser tools, but can't remove it.
 - **Finding all personal data.** Names and addresses will sometimes get through.
 - **Catching altered secrets.** Exact-match removal misses encoded, split or partial values, and text in images or screenshots.

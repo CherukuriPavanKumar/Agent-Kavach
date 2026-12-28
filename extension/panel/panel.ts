@@ -19,7 +19,7 @@ import { words } from "./words.ts";
 const statusWords: Record<LinkStatus, string> = {
   not_paired: "Not paired",
   looking: "Looking for Kavach's setup command…",
-  comparing: "Waiting for you to compare the number.",
+  pairing: "Pairing. Waiting for you.",
   waiting: "Paired. Waiting for an agent to start.",
   connected: "Connected",
 };
@@ -133,5 +133,5 @@ async function refresh(request: PanelRequest): Promise<void> {
 }
 
 void refresh({ do: "opened" });
-// Asking every second also keeps the worker running while a number is showing.
+// Asking every second also keeps the worker running while you are pairing.
 setInterval(() => refresh({ do: "status" }), 1000);

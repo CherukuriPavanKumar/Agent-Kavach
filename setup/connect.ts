@@ -2,6 +2,7 @@
 import { checkConnection, type Connection } from "../server/check.ts";
 import { pair } from "../server/pair.ts";
 import type { Computer } from "./computer.ts";
+import { noteWords, numberText, tooManyText } from "./pair-words.ts";
 import { pathIn } from "./plan.ts";
 import type { Terminal } from "./terminal.ts";
 
@@ -26,17 +27,12 @@ export async function connectBrowser(terminal: Terminal, computer: Computer, { s
     if (connection !== "no_key" && connection !== "wrong_key") break;
     const result = await pair({
       signal,
-      onNumber: (number) =>
-        terminal.say(`\n  Your number is  ${number}\n\nIf Kavach's panel shows the same number, press "Connect" there. If not, press "No".`),
-      onNote: (note) =>
-        terminal.say(
-          note === "already_paired"
-            ? 'Kavach in your browser is paired already, with another key. Press "Pair again" at the bottom of its panel. Your vault stays.'
-            : 'Not connected. To try again, press "Pair" at the bottom of Kavach\'s panel.',
-        ),
+      onNumber: (number) => terminal.say(numberText(number)),
+      onNote: (note) => terminal.say(noteWords[note]),
     });
     if (result === "busy") return "busy";
-    if (result === "stopped") break;
+    if (result === "too_many") terminal.say(tooManyText);
+    if (result !== "paired") break;
     terminal.say("Paired. Checking the connection.");
     connection = await checkConnection();
     if (connection === "nobody") return connection;
@@ -68,6 +64,7 @@ Now add the extension. Browsers don't let a program do this for you.
   3. Press "Load unpacked", and choose this folder:
        ${pathIn(computer.places, "extension")}
   4. Press the puzzle icon beside the address bar, then "Agent Kavach". Its panel opens
+  5. Press "Connect" there. This window then shows a number, which you type in the panel
 
 If Kavach is in your browser already, don't press "Remove", because that deletes your vault. Save a backup in its panel,
 then do the same steps. It keeps its ID, so your vault stays.

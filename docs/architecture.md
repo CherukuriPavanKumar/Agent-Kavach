@@ -23,7 +23,7 @@ A real password is only ever held by the extension's background worker, the cont
 1. **Locking.** The vault locks after 30 minutes without agent activity, when Chrome restarts, and when the user presses "Lock now". Keepalive messages do not count as agent activity.
 2. **What stays in memory.** Decrypted passwords are never kept. One password is decrypted at the moment of a fill. `storage.session` (Chrome's memory-only storage) holds the vault's unlock key, plus the items added by Decision 3. Vault storage stays closed to content scripts.
 3. **Fill timing.** The password is sent only to the exact document that was checked. Site, frame and field are checked again right before filling. If anything changed, the fill is cancelled.
-4. **Pairing.** The terminal and Kavach's panel show the same 6 digits, and the user presses "Connect" in the panel (changed by Decision 13). Both sides then store a shared key. On every connection each side proves it has the key without sending it.
+4. **Pairing.** The user presses "Connect" in Kavach's panel, then types the 6 digits that the terminal shows (changed by Decision 13). Both sides then store a shared key. On every connection each side proves it has the key without sending it.
 5. **Backup.** Removing the extension deletes the vault, so version 1 includes an encrypted export and import.
 6. **Keepalive.** A WebSocket message is sent every 20 seconds while an agent is connected, so Chrome doesn't stop the background worker mid-task.
 7. **One session at a time.** If a second agent session starts, it gets a clear error.
@@ -264,7 +264,9 @@ Status: decided on 2026-12-27.
 
 Status: decided on 2026-12-28. The [design](superpowers/specs/2026-12-28-easy-setup-design.md) has the details.
 
-- Pairing compares 6 digits instead of typing a 26-letter code. Both sides make the key together (Diffie-Hellman), and the digits show that no program is in between.
-- **The price:** a code had to be typed by a person. "Connect" can be pressed without comparing.
-- **Rejected:** a key file inside the extension's folder. It needs no digits, but then the user has nothing to compare.
+- The user types 6 digits instead of a 26-letter code. Both sides make the key together (Diffie-Hellman). The digits prove to each side that no program is in between, and that somebody read them in the terminal.
+- The digits are typed, not compared, because a person can press "Connect" without comparing. The panel never gets the number, so it can't show it.
+- The terminal shows a number only after "Connect". Each works once, for 2 minutes. Setup stops after 5, because a program could otherwise connect again and again until one fits.
+- **The price:** a person can still type a number that somebody else gives them.
+- **Rejected:** a key file inside the extension's folder. It needs no digits, but then nothing shows who made the key.
 - Existing pairings stay valid.

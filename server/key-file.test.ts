@@ -32,3 +32,13 @@ test("the key is kept in a file only you can read", async (t) => {
   }
   assert.equal(await isKeyPrivate(), false);
 });
+
+test("if the new key can't be written, the old one stays", async (t) => {
+  const home = await mkdtemp(path.join(tmpdir(), "kavach key "));
+  t.after(() => rm(home, { recursive: true }));
+  process.env.KAVACH_HOME = home;
+  await writeKey("old");
+  await mkdir(path.join(home, "pairing.key.new", "in the way"), { recursive: true });
+  await assert.rejects(writeKey("new"));
+  assert.equal(await readKey(), "old");
+});

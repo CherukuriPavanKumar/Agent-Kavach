@@ -2,7 +2,7 @@
 import type { PassTerms } from "../shared/messages.ts";
 import type { OpenQuestion } from "./worker/approvals.ts";
 import type { Place } from "./worker/hand-over.ts";
-import type { LinkStatus } from "./worker/link.ts";
+import type { LinkStatus, PairingStep } from "./worker/link.ts";
 import type { Pass, Spot } from "./worker/pass-rules.ts";
 import type { Receipt } from "./worker/receipt.ts";
 import type { RecordEntry } from "./worker/record.ts";
@@ -12,7 +12,7 @@ export type PanelRequest =
   | { do: "opened" } // connect now if possible, then answer as for "status"
   | { do: "status" }
   | { do: "pair_again" } // look for the setup command, also if Kavach is paired already
-  | { do: "answer_pairing"; number: string; yes: boolean } // whether the number on show is the one in the terminal
+  | { do: "answer_pairing"; id: string; yes: boolean; typed?: string } // to one step of pairing, with the number if it is asked for
   | { do: "create_vault"; passphrase: string }
   | { do: "unlock"; passphrase: string }
   | { do: "lock" }
@@ -49,7 +49,7 @@ export type PanelAnswer = {
   turnRefused?: boolean; // you refused to take over, so the agent can't ask again
   receipt?: Receipt; // of the pass that ended last
   held?: { id: number; site: string | null }[]; // windows that are yours until you release them
-  pairingNumber?: string; // to compare with the one in the terminal
+  pairing?: PairingStep; // what pairing needs from you now. It never holds the number.
   entries?: Entries;
   record?: RecordEntry[]; // oldest first
   username?: string;

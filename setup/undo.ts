@@ -1,5 +1,5 @@
 // The undo command: removes only what setup added, and nothing that could take the vault with it.
-import { readEntry, removeEntry, sameEntry } from "./claude.ts";
+import { putBack, readEntry, removeEntry, sameEntry } from "./claude.ts";
 import type { Computer } from "./computer.ts";
 import { removeFiles } from "./copy-files.ts";
 import { backUp, writeJson } from "./edit-file.ts";
@@ -42,12 +42,15 @@ export async function undo(terminal: Terminal, computer: Computer): Promise<bool
 
   const now = new Date();
   if (record.claude) {
-    const isOurs = sameEntry(await readEntry(places), record.claude.added);
-    if (isOurs && !claude) throw new Error("The \"claude\" command wasn't found, so its entry can't be removed. Nothing was changed.");
-    if (isOurs) {
-      await backUp(places.claudeConfig, now);
-      await removeEntry({ file: claude!, env, places }, record.claude.replaced);
-    } else terminal.say("Claude Code's entry for Kavach isn't setup's any more, so it stays.");
+    const { added, replaced } = record.claude;
+    const entry = await readEntry(places);
+    const isOurs = sameEntry(entry, added);
+    const isGone = entry === null && replaced !== null; // an interrupted setup or undo removed ours, or the user's own
+    if ((isOurs || isGone) && !claude) throw new Error("The \"claude\" command wasn't found, so its entry can't be changed. Nothing was changed.");
+    if (isOurs || isGone) await backUp(places.claudeConfig, now);
+    if (isOurs) await removeEntry({ file: claude!, env, places }, replaced);
+    else if (isGone) await putBack({ file: claude!, env, places }, replaced);
+    else if (entry !== null) terminal.say("Claude Code's entry for Kavach isn't setup's any more, so it stays.");
     record.claude = null;
     await writeRecord(places.kavach, record);
   }

@@ -43,7 +43,8 @@ export async function removeEntry(claude: Claude, replaced: unknown): Promise<vo
   if (replaced !== null) await putBack(claude, replaced);
 }
 
-async function putBack(claude: Claude, entry: unknown): Promise<void> {
+/** Adds an entry exactly as it was. */
+export async function putBack(claude: Claude, entry: unknown): Promise<void> {
   const text = JSON.stringify(entry);
   const words = ["add-json", "--scope", "user", "kavach"];
   // A .cmd file on Windows can't get quotes as words, so there the entry goes through the input.

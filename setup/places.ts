@@ -17,6 +17,7 @@ export type Places = {
 const systems: Partial<Record<NodeJS.Platform, System>> = { linux: "linux", darwin: "mac", win32: "windows" };
 
 /** Gives null for a system that Kavach doesn't support. */
+/** A variable that is set but empty counts as not set, so this uses "||". */
 export function findPlaces({ platform, env, home }: { platform: NodeJS.Platform; env: NodeJS.ProcessEnv; home: string }): Places | null {
   const system = systems[platform];
   if (!system) return null;
@@ -26,9 +27,9 @@ export function findPlaces({ platform, env, home }: { platform: NodeJS.Platform;
     system,
     home,
     kavach: join(home, "Kavach"),
-    keyFolder: env.KAVACH_HOME ?? join(home, ".config", "kavach"),
-    claudeSettings: join(claude ?? join(home, ".claude"), "settings.json"),
-    claudeConfig: join(claude ?? home, ".claude.json"),
+    keyFolder: env.KAVACH_HOME || join(home, ".config", "kavach"),
+    claudeSettings: join(claude || join(home, ".claude"), "settings.json"),
+    claudeConfig: join(claude || home, ".claude.json"),
     profiles: profiles(system, env, home),
   };
 }
@@ -36,14 +37,14 @@ export function findPlaces({ platform, env, home }: { platform: NodeJS.Platform;
 function profiles(system: System, env: NodeJS.ProcessEnv, home: string): Places["profiles"] {
   const { join } = pathsOf(system);
   if (system === "windows") {
-    const local = env.LOCALAPPDATA ?? join(home, "AppData", "Local");
+    const local = env.LOCALAPPDATA || join(home, "AppData", "Local");
     return { Chrome: join(local, "Google", "Chrome"), Brave: join(local, "BraveSoftware") };
   }
   if (system === "mac") {
     const support = join(home, "Library", "Application Support");
     return { Chrome: join(support, "Google", "Chrome"), Brave: join(support, "BraveSoftware") };
   }
-  const config = env.CHROME_CONFIG_HOME ?? env.XDG_CONFIG_HOME ?? join(home, ".config");
+  const config = env.CHROME_CONFIG_HOME || env.XDG_CONFIG_HOME || join(home, ".config");
   return { Chrome: join(config, "google-chrome"), Brave: join(config, "BraveSoftware") };
 }
 

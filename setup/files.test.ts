@@ -56,6 +56,22 @@ test("a link to a file stays a link", { skip: process.platform === "win32" && "l
   assert.deepEqual(await readJson(path.join(base, "real.json")), { a: 1 });
 });
 
+test("a link to a file that is gone is refused", { skip: process.platform === "win32" && "links need extra rights there" }, async (t) => {
+  const file = path.join(await folder(t), "settings.json");
+  await symlink("gone.json", file);
+  await assert.rejects(readJson(file), /is a link/);
+  await assert.rejects(writeJson(file, {}), /is a link/);
+  assert.equal((await lstat(file)).isSymbolicLink(), true);
+});
+
+test("what an interrupted setup left behind doesn't open the file to others", { skip: process.platform === "win32" && "Windows has no modes" }, async (t) => {
+  const file = path.join(await folder(t), "settings.json");
+  await writeFile(file, "{}", { mode: 0o600 });
+  await writeFile(`${file}.kavach-new`, "half", { mode: 0o644 });
+  await writeJson(file, { a: 1 });
+  assert.equal((await stat(file)).mode & 0o777, 0o600);
+});
+
 test("files are copied, old ones of ours removed, and others left alone", async (t) => {
   const base = await folder(t);
   const from = path.join(base, "package");

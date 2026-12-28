@@ -1,14 +1,14 @@
 # Easy setup: design
 
-Status: agreed on 2026-12-28. Built on the branch `setup`.
+Status: agreed on 2026-12-28. Changed on the same day: the user types the number, instead of comparing it. Built on the branch `setup`.
 
-**Goal:** a stranger can install Kavach with one command, by adding the extension and choosing a passphrase. No building, and no code to type.
+**Goal:** a stranger can install Kavach with one command, by adding the extension and choosing a passphrase. No building, and only 6 digits to type.
 
 ## What the user does
 
 1. Runs the setup command. It checks the computer, shows every change, and asks once.
 2. In `chrome://extensions`: turns on Developer mode, presses "Load unpacked", and chooses the folder that setup shows.
-3. Opens Kavach's panel, compares a number with the one in the terminal, presses "Connect", and chooses a passphrase.
+3. Opens Kavach's panel, presses "Connect", types the number that the terminal shows, and chooses a passphrase.
 
 Then `doctor` finds common problems, and `undo` removes what setup added.
 
@@ -20,19 +20,23 @@ Then `doctor` finds common problems, and `undo` removes what setup added.
 
 ## Decisions
 
-### Pairing: compare a number
+### Pairing: type a number
 
 | Way | Why not |
 |---|---|
-| Type a code (versions 1 and 2) | Most steps |
-| A key file in the extension's folder | The user has nothing to compare, so can't tell who made the key |
-| Chrome's native messaging | A new permission, a helper for each browser, and nothing to compare |
+| Type a 26-letter code (versions 1 and 2) | Long, and copying it puts it in the clipboard |
+| Compare a number in both places | Somebody may press "Connect" without comparing |
+| A key file in the extension's folder | Nothing shows who made the key |
+| Chrome's native messaging | A new permission, a helper for each browser, and nothing shows who asks |
 
-- Both sides make a one-time key pair and swap the public halves (Diffie-Hellman). From them, each works out the same secret key and the same 6 digits. Neither is ever sent.
-- The server first sends only a fingerprint of its half. So a program in between can't search for a half that gives matching digits: it has one try in a million.
+- Both sides make a one-time key pair and swap the public halves (Diffie-Hellman). From them, each works out the same secret key, which is never sent. The user types the terminal's 6 digits in the panel. The panel never gets the number.
+- The number is the sum of two parts: one that both sides work out from the keys, and random digits that only the server knows. The first shows that no program is in between. The second shows that somebody read the terminal, so a program that only says it is the extension can't pair.
+- Both halves are fixed before anybody can work out the number. The server first sends a fingerprint, which is a promise of its half. After "Connect" the extension sends its half, and only then the server shows the promised one. So a program in between can't search for a half that gives a matching number.
+- Each side also promises the digits before it sees the other's. So nobody can copy the answer. A program that doesn't know the number has at most two chances in a million: that both sides' numbers happen to be the same, or one guess. `shared/pairing.ts` lists the steps.
+- A number works once, for 2 minutes. The server shows one at a time and stops after 5, so connecting again and again doesn't help either.
 - An unpaired extension looks for setup only while its panel is open. A paired one ignores it, unless the user pressed "Pair again".
 - A pairing that exists stays valid. Only the way to make a new one changed.
-- **Price:** somebody may press "Connect" without comparing. An agent that ran the pairing could then pose as Kavach's server. It still couldn't unlock the vault, approve anything or get a password.
+- **Price:** somebody may type a number that an agent gives them. The agent's program could then pose as Kavach's server. It still couldn't unlock the vault, approve anything or get a password.
 
 ### Files
 
@@ -80,7 +84,7 @@ Nothing is published. The package is marked private, so that `npm publish` refus
 
 ## Pieces
 
-1. Pairing by number
+1. Pairing by number, first compared and then typed
 2. The package, and finding folders and programs on each system
 3. Settings, Claude Code and the record: add, and remove exactly that
 4. `setup`, `doctor` and `undo`, with a browser test from start to finish

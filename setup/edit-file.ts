@@ -1,6 +1,6 @@
 // Reads and changes a JSON file that belongs to the user, and backs it up first.
 import { constants } from "node:fs";
-import { copyFile, mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /** Gives null if there is no such file. Fails, with words for the user, if it isn't valid JSON. */
@@ -37,6 +37,7 @@ export async function writeJson(file: string, value: unknown): Promise<void> {
   const mode = old === null ? 0o600 : (await stat(real)).mode;
   await mkdir(path.dirname(real), { recursive: true });
   const next = `${real}.kavach-new`;
+  await rm(next, { force: true }); // one left by an interrupted setup would keep its own permissions
   await writeFile(next, `${JSON.stringify(value, null, indent)}\n`, { mode });
   await rename(next, real);
 }
@@ -45,7 +46,9 @@ async function readText(file: string): Promise<string | null> {
   try {
     return await readFile(file, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    const isLink = await lstat(file).then((found) => found.isSymbolicLink(), () => false);
+    if (isLink) throw new Error(`${file} is a link to a file that isn't there, so it stays as it is. Correct it first, then run this again.`);
+    return null;
   }
 }

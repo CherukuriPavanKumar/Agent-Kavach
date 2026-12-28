@@ -148,6 +148,26 @@ test("an entry of the user's own comes back after undo", async (t) => {
   assert.deepEqual((await settingsOf(me.places.claudeConfig)).mcpServers.kavach, own);
 });
 
+// Claude's command removes the old entry before it adds the new one. If setup is stopped in between, there is none.
+test("an entry of the user's own also comes back after an interrupted setup", async (t) => {
+  if (!claude) return t.skip("Claude Code isn't installed here");
+  const own = { type: "stdio", command: "node", args: ["/home/jo/AgentKavach/server/main.ts"], env: {} };
+  for (const runsAgain of [false, true]) {
+    const me = await person(t);
+    await writeFile(me.places.claudeConfig, JSON.stringify({ mcpServers: { kavach: own } }));
+    me.answers.push("recommended");
+    await install(me.terminal, me.computer);
+    await writeFile(me.places.claudeConfig, "{}");
+    if (runsAgain) {
+      me.answers.push("Install");
+      await install(me.terminal, me.computer);
+    }
+    me.answers.push("Remove");
+    await undo(me.terminal, me.computer);
+    assert.deepEqual((await settingsOf(me.places.claudeConfig)).mcpServers.kavach, own);
+  }
+});
+
 test("a No to undo removes nothing", async (t) => {
   const me = await person(t);
   me.answers.push("recommended", "Keep");

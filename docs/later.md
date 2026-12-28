@@ -9,3 +9,4 @@ Small problems that were found but not fixed, because they don't mislead the age
 - **A login that a page checks with its own script** gets no `invalid_form`. The agent has to read the page's own message.
 - **Sites in the middle of a redirect** after a click aren't in the receipt, only the last one. After `open_page`, the first and the last are.
 - **Opening a page while the pass ends** gives `pass_ended`, although the page may have loaded. Opening it again does no harm.
+- **Putting back an old Kavach entry in Claude Code** passes its text to Claude's command as a word. If that entry holds a token, other accounts on the computer may see it in the list of running programs for a moment. Claude's command refuses the other way, through its input, inside a Claude Code session.

@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { Page } from "@playwright/test";
 import type { PanelAnswer, PanelRequest } from "../../extension/panel-messages.ts";
 import { buildExtension } from "../../scripts/build-extension.ts";
 import { startServer } from "./agent.ts";
@@ -12,14 +13,14 @@ import { launchWithExtension, stopWorker } from "./browser.ts";
 
 export const PASSPHRASE = "maple-tiger-ocean-violin-desk";
 
-export async function startKavach() {
+export async function startKavach({ pairNumberMs }: { pairNumberMs?: number } = {}) {
   const base = await mkdtemp(path.join(tmpdir(), "kavach-e2e-"));
   const home = path.join(base, "home");
   const extensionDir = path.join(base, "extension");
   const port = await freePort();
   process.env.KAVACH_HOME = home; // for an ExtensionLink made inside a test
 
-  await buildExtension({ out: extensionDir, port, approvalMs: 6000, passAskMs: 15_000 });
+  await buildExtension({ out: extensionDir, port, approvalMs: 6000, passAskMs: 15_000, pairNumberMs });
   const profile = path.join(base, "profile"); // Chrome's own folder, where the vault is saved
   let browser = await launchWithExtension(extensionDir, profile);
   const { extensionId } = browser;
@@ -41,7 +42,7 @@ export async function startKavach() {
     const number = new Promise<string>((resolve, reject) => {
       const listen = (data: unknown) => {
         output += data;
-        const found = /Your number is (\d{3} \d{3})/.exec(output);
+        const found = /Your number is +(\d{3} \d{3})/.exec(output);
         if (found) resolve(found[1]!);
       };
       command.stdout.on("data", listen);
@@ -55,10 +56,8 @@ export async function startKavach() {
   async function pair() {
     const command = startPairCommand();
     const panel = await openPanel();
-    const shown = panel.locator("#number");
-    await shown.waitFor();
-    if ((await shown.innerText()) !== (await command.number)) throw new Error("The numbers are different");
     await panel.getByRole("button", { name: "Connect" }).click();
+    await typeNumber(panel, await command.number);
     if ((await command.finished) !== 0) throw new Error(`Pairing failed: ${command.output()}`);
     await panel.close();
   }
@@ -142,6 +141,12 @@ export async function startKavach() {
       await rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // Windows locks files for a moment
     },
   };
+}
+
+/** Types the terminal's number into the panel, as the user does after "Connect". */
+export async function typeNumber(panel: Page, number: string): Promise<void> {
+  await panel.getByLabel("Number in your terminal").fill(number);
+  await panel.getByRole("button", { name: "Confirm" }).click();
 }
 
 export async function freePort(): Promise<number> {

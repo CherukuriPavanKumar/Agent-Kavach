@@ -44,6 +44,12 @@ test("folders that the user moved are followed", () => {
   assert.equal(claude.claudeConfig, "/home/jo/work-claude/.claude.json");
 });
 
+test("a variable that is set but empty counts as not set", () => {
+  const env = { CLAUDE_CONFIG_DIR: "", KAVACH_HOME: "", CHROME_CONFIG_HOME: "", XDG_CONFIG_HOME: "" };
+  assert.deepEqual(findPlaces({ platform: "linux", env, home: "/home/jo" }), linux);
+  assert.deepEqual(findPlaces({ platform: "win32", env: { LOCALAPPDATA: "" }, home: "C:\\Users\\Jo Smith" }), windows);
+});
+
 test("other systems aren't supported", () => {
   assert.equal(findPlaces({ platform: "freebsd", env: {}, home: "/home/jo" }), null);
 });

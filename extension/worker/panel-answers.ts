@@ -51,7 +51,7 @@ export function createPanelAnswers(
         link.pairAgain();
         return {};
       case "answer_pairing":
-        link.answerPairing(request.number, request.yes);
+        link.answerPairing(request.id, request.yes, request.typed);
         return {};
       case "create_vault":
         await vault.create(request.passphrase);
@@ -122,7 +122,7 @@ export function createPanelAnswers(
       problem: error.message || "Something went wrong inside Kavach.",
     }));
     const held = (await heldTabs()).map(({ id, tab }) => ({ id, site: tab.url ? new URL(tab.url).origin : null }));
-    const now = { status: link.status(), pairingNumber: link.pairingNumber(), vault: await vault.state(), question: openQuestion() };
+    const now = { status: link.status(), pairing: link.pairing(), vault: await vault.state(), question: openQuestion() };
     const currentPass = (await pass.current()) ?? undefined; // first, because it ends one whose time is up
     const receipt = await receiptNow().catch(() => undefined); // one that can't be made mustn't take "Stop now" with it
     const stopped = await pass.isStopped();

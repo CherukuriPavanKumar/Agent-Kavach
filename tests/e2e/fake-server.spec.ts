@@ -3,8 +3,8 @@ import { test, expect } from "@playwright/test";
 import { WebSocketServer } from "ws";
 import { newNonce } from "../../shared/handshake.ts";
 import { parseLinkMessage, type LinkMessage } from "../../shared/messages.ts";
-import { fingerprint, newHalf } from "../../shared/pairing.ts";
-import { startKavach } from "./harness.ts";
+import { fingerprint, newHalf, newSecret, seal } from "../../shared/pairing.ts";
+import { startKavach, typeNumber } from "./harness.ts";
 
 let kavach: Awaited<ReturnType<typeof startKavach>>;
 let server: WebSocketServer | null = null;
@@ -55,7 +55,7 @@ test("a program that changes its half after seeing ours gets no number and no ke
     server = new WebSocketServer({ host: "127.0.0.1", port: kavach.port });
     server.on("connection", async (socket) => {
       const say = (message: LinkMessage) => socket.send(JSON.stringify(message));
-      say({ t: "pair_offer", fingerprint: await fingerprint(mine.half) });
+      say({ t: "pair_offer", fingerprint: await fingerprint(mine.half), sealed: newNonce() });
       socket.on("message", (data) => {
         received.push(parseLinkMessage(data.toString())!.t);
         say({ t: "pair_reveal", half: other.half });
@@ -64,9 +64,36 @@ test("a program that changes its half after seeing ours gets no number and no ke
     });
   });
   const panel = await kavach.openPanel();
+  const connect = panel.getByRole("button", { name: "Connect" });
+  await connect.waitFor();
+  expect(received).toEqual([]); // our half is sent only after "Connect"
+  await connect.click();
   await hungUp;
-  expect(new Set(received)).toEqual(new Set(["pair_answer"]));
-  await expect(panel.locator("#pairing")).toBeHidden();
+  expect(received).toEqual(["pair_answer"]);
+  await expect(panel.getByLabel("Number in your terminal")).toBeHidden();
   expect(await panel.evaluate(() => chrome.storage.local.get())).toEqual({});
   await expect(panel.locator("#status")).toHaveText("Not paired");
+});
+
+test("a program that didn't show the number that you type gets no key", async () => {
+  const received: string[] = [];
+  server = new WebSocketServer({ host: "127.0.0.1", port: kavach.port });
+  server.on("connection", async (socket) => {
+    const say = (message: LinkMessage) => socket.send(JSON.stringify(message));
+    const mine = await newHalf();
+    const secret = newSecret();
+    say({ t: "pair_offer", fingerprint: await fingerprint(mine.half), sealed: await seal("server", secret, mine.half) });
+    socket.on("message", (data) => {
+      const { t } = parseLinkMessage(data.toString())!;
+      received.push(t);
+      if (t === "pair_answer") say({ t: "pair_reveal", half: mine.half });
+      if (t === "pair_typed") say({ t: "pair_open", ...secret });
+    });
+  });
+  const panel = await kavach.openPanel();
+  await panel.getByRole("button", { name: "Connect" }).click();
+  await typeNumber(panel, "123 456");
+  await expect(panel.locator("#pairing")).toContainText("wasn't the number");
+  expect(received).toEqual(["pair_answer", "pair_typed"]);
+  expect(await panel.evaluate(() => chrome.storage.local.get())).toEqual({});
 });

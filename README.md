@@ -57,7 +57,7 @@ It checks your computer, shows every change, and asks once. Then it copies Kavac
 
 **3. Add the extension.** Setup shows the steps. Browsers don't let a program do this for you.
 
-**4. Compare the number.** Kavach's panel and your terminal show the same 6 digits. Press "Connect" in the panel, only if they are the same.
+**4. Type the number.** Press "Connect" in Kavach's panel. Your terminal then shows 6 digits, and you type them in the panel. You have one try and 2 minutes, then "Connect" gives a new number.
 
 **5. Choose a passphrase** in the panel, and keep it safe: it can't be recovered. Setup never asks for it. Add your logins and details, then press "Save a backup". Removing the extension deletes the vault.
 
@@ -82,7 +82,7 @@ To try Kavach without a real account, run `npm run site`. It starts a practice s
 ## What it doesn't protect against
 
 - **An agent with a terminal.** It can go around Kavach. The safety rules and the sandbox only make that harder.
-- **Pressing "Connect" without comparing the number.** Another program could then pose as Kavach's server. It still couldn't unlock your vault, approve anything or get a password.
+- **Typing a pairing number that isn't from your own terminal.** If an agent, a chat or a web page gives you one, another program could pose as Kavach's server. It still couldn't unlock your vault, approve anything or get a password.
 - **Personal data it doesn't know.** Kavach finds your saved details, emails, phone numbers, card numbers and secret-looking codes. Other people's names, unsaved addresses and most usernames get through.
 - **Altered passwords.** If a site shows your password encoded, split up or in an image, Kavach misses it.
 - **Every risky click.** A page can label a delete button "Continue". Inside a pass that allows ordinary forms, such a form is sent without a question.

@@ -1,6 +1,6 @@
 // Keeps the pairing key in a file that only your own user account can read.
 import { execFile } from "node:child_process";
-import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 const onWindows = process.platform === "win32";
 
 function folder(): string {
-  return process.env.KAVACH_HOME ?? path.join(homedir(), ".config", "kavach");
+  return process.env.KAVACH_HOME || path.join(homedir(), ".config", "kavach");
 }
 
 function file(): string {
@@ -25,12 +25,15 @@ export async function readKey(): Promise<string | null> {
   }
 }
 
+/** Replaces the key in one step, so that the old one stays if anything goes wrong. */
 export async function writeKey(key: string): Promise<void> {
   await mkdir(folder(), { recursive: true, mode: 0o700 });
   if (onWindows) await allowOnlyYou(folder());
   else await chmod(folder(), 0o700); // in case the folder already existed
-  await rm(file(), { force: true }); // a new file always gets the permissions below; an old one keeps its own
-  await writeFile(file(), key, { mode: 0o600 }); // on Windows it gets those of the folder
+  const next = `${file()}.new`;
+  await rm(next, { force: true }); // a new file always gets the permissions below; an old one keeps its own
+  await writeFile(next, key, { mode: 0o600 }); // on Windows it gets those of the folder
+  await rename(next, file());
 }
 
 /** Whether other accounts on this computer are kept out of the key file. */
