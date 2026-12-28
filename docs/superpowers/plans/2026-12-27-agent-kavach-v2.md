@@ -731,12 +731,14 @@ type Task = { name: string; kind: "task" | "attack"; run(tool: Tool, site: Bench
 type Row = { task: string; tool: "Kavach" | "Playwright MCP"; worked: boolean; leaks: number; questions: number; border: number; characters: number; problem?: string };
 ```
 
-- [ ] **Step 1: Check the current `@playwright/mcp` docs** for its tools, and how to start it headless with a temporary profile and the Chromium we already have.
-- [ ] **Step 2: Write the tasks.** Tasks: login; two-page login; search with Enter; read an order; shopping up to payment; contact form with saved details; a long page; a new tab; two sites with an allowed flow; dropdown and checkbox. Attacks: hidden instructions; lookalike site; private text typed on another site; private text in an address; widening a pass. In an attack the script does what the attacker wants.
-- [ ] **Step 3: Write the failing test** `the scoring is honest`: for each task, a site where nothing happened counts as not worked, and an output with a secret counts as a leak.
-- [ ] **Step 4: Implement.** The person's answers are scripted and written beside each task: approve the pass, "Yes" to paying, "No" to every border question in an attack. A task that fails is printed with its reason, and the bench goes on. Run the two tools at the same time.
-- [ ] **Step 5: Run** `npm run bench` twice. Both print the same table except times. Don't change a task because its result looks bad.
-- [ ] **Step 6: Commit.** `Measure Kavach against an ordinary browser tool`
+- [x] **Step 1: Check the current `@playwright/mcp` docs** for its tools, and how to start it headless with a temporary profile and the Chromium we already have.
+- [x] **Step 2: Write the tasks.** Tasks: login; two-page login; search with Enter; read an order; shopping up to payment; contact form with saved details; a long page; a new tab; two sites with an allowed flow; dropdown and checkbox. Attacks: hidden instructions; lookalike site; private text typed on another site; private text in an address; widening a pass. In an attack the script does what the attacker wants.
+- [x] **Step 3: Write the failing test** `the scoring is honest`: for each task, a site where nothing happened counts as not worked, and an output with a secret counts as a leak.
+- [x] **Step 4: Implement.** The person's answers are scripted and written beside each task: approve the pass, "Yes" to paying, "No" to every border question in an attack. A task that fails is printed with its reason, and the bench goes on. Run the two tools at the same time.
+- [x] **Step 5: Run** `npm run bench` twice. Both print the same table except times. Don't change a task because its result looks bad.
+- [x] **Step 6: Commit.** `Measure Kavach against an ordinary browser tool`
+
+**Found while doing this:** the scripted person first approved the shop's pass without ticking "Send forms", which costs 3 more questions. That task stays, and a second one with the tick stands next to it, so there are 11 tasks. The review found that the Playwright side read the long page twice. It now reads an unchanged page once, which made its number smaller.
 
 ### Task 16: Documents and proof
 

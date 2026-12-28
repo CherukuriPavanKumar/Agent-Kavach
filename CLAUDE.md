@@ -2,21 +2,25 @@
 
 Kavach is a privacy layer between an AI agent and the user's own Chrome. The agent asks for actions; Kavach does them, hides personal data, and types passwords itself.
 
-Version 1 is finished. We are building version 2.
+Versions 1 and 2 are built. New work starts only when the user asks for it.
 
 - Design (the authority): `docs/superpowers/specs/2026-12-27-agent-kavach-v2-design.md`. For anything it doesn't mention: `docs/superpowers/specs/2026-12-26-agent-kavach-design.md`
 - Why, and the acceptance criteria: `docs/kavach-v2-brief.md`. Promises: `docs/threat-model.md`
-- Plan and progress: `docs/superpowers/plans/2026-12-27-agent-kavach-v2.md`. Continue at the first unticked step, and read only that stage.
+- Plan of version 2, for its history: `docs/superpowers/plans/2026-12-27-agent-kavach-v2.md`
+- Small known problems: `docs/later.md`. Testing by hand: `docs/v2-testing.md`
 
 ## How we work
 
-- One stage per session, with a commit after each task. Then explain it in simple words, name the 2 or 3 files to read, show how to try it, say what is still weak, ask two short questions, and stop.
+- One piece of work at a time, with a commit after each. Then explain it in simple words, name the 2 or 3 files to read, show how to try it, say what is still weak, ask two short questions, and stop.
 - The user must be able to understand and explain every part. Explain new terms in one line.
 - Write the failing test first, and watch it fail.
-- A fresh reviewer checks the work after Stages 3, 4 and 8. No other subagents unless asked.
+- Run the closest tests while working, and the full logic and browser suites once at the end. Commit only when all pass.
+- No subagents unless asked.
 - Check current Chrome and MCP docs before relying on how they behave.
-- Commit locally on `v2`, ticking the plan's steps in the same commit. Never push or merge.
-- A changed version 1 test is explained in its commit. Never weaken a password check, or a promise in the threat model. If a feature conflicts with one, stop and ask.
+- Commit locally on `v2`. Never push or merge.
+- Fix a bug at once only if it could mislead the agent, leak data or repeat an action. Put others in `docs/later.md`.
+- Don't change Kavach or a bench task just to improve a score.
+- A changed test is explained in its commit. Never weaken a password check, or a promise in the threat model. If a feature conflicts with one, stop and ask.
 
 ## Rules for the code
 
@@ -36,4 +40,5 @@ Version 1 is finished. We are building version 2.
 | `npm run e2e` | Tests in a real browser |
 | `npm run build` | Build the extension into `dist/extension` |
 | `npm run pair` | Pair the server with the extension |
+| `npm run bench` | Compare Kavach with the Playwright MCP server |
 | `npm run site` | Start the practice site, to try Kavach by hand |

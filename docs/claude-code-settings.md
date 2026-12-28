@@ -58,6 +58,10 @@ Chrome and Claude Code run Kavach from its folder. An agent that changes the fil
   "Edit(//home/you/AgentKavach/**)"
   ```
 
+## Downloads
+
+A click can make Chrome save a file, and Kavach can't hide anything in it. If you don't need Claude to read your downloads, add `"Read(~/Downloads/**)"` to `deny`, and `{ "path": "~/Downloads", "mode": "deny" }` to the sandbox's `files`.
+
 ## What they can't do
 
 - They don't make it safe to give an agent your passwords in another way, such as in the chat or in a file.

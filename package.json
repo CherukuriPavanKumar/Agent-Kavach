@@ -9,11 +9,12 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "node --test \"shared/**/*.test.ts\" \"server/**/*.test.ts\" \"extension/**/*.test.ts\"",
+    "test": "node --test \"shared/**/*.test.ts\" \"server/**/*.test.ts\" \"extension/**/*.test.ts\" \"tests/bench/*.test.ts\"",
     "build": "node scripts/build-extension.ts",
     "e2e": "playwright test",
     "pair": "node server/pair.ts",
-    "site": "node tests/site/server.ts"
+    "site": "node tests/site/server.ts",
+    "bench": "node tests/bench/run.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
@@ -22,6 +23,7 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
+    "@playwright/mcp": "0.0.88",
     "@playwright/test": "^1.66.1",
     "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.12",

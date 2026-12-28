@@ -1,6 +1,6 @@
 # Agent Kavach
 
-A privacy layer between an AI agent and the Chrome you already use. The agent asks for actions, and Kavach does them: it opens pages, clicks and fills in forms. It hides personal data, types passwords itself, and asks you before risky clicks.
+A privacy layer between an AI agent and the Chrome you already use. The agent asks for actions, and Kavach does them: it opens pages, clicks and fills in forms. It hides personal data, types passwords itself, and asks you before risky clicks. For a longer task you approve one **pass**, instead of every form.
 
 ```
 agent ── Kavach's server ── Kavach's Chrome extension (vault, masking, rules) ── web page
@@ -22,6 +22,20 @@ You: *"Log in to my shop account and check my last order."*
 
 You are asked nothing here. If the agent tries to click "Delete account", Kavach asks you first.
 
+## What it can do
+
+| | |
+|---|---|
+| **Pass** | You approve a task once: its sites, logins, details and time. Inside it the agent sends ordinary forms without asking, if you tick "Send forms". Kavach still asks before paying, deleting or security changes. "Stop now" ends it. |
+| **Border between sites** | After the agent has read a private page, Kavach asks before its text goes to another site. |
+| **Your turn** | For a passkey, a CAPTCHA or a login that isn't saved, the agent hands the tab to you. It sees nothing until you press "Done". |
+| **One-time codes** | A login can hold the setup key for its codes. Kavach types the code, and the agent never sees it. |
+| **Tabs** | A link the agent clicks may open a new tab. Pop-ups that open by themselves stay yours. |
+| **Outline first** | Of a long page the agent gets the headings, then opens the sections it needs. |
+| **Receipt** | When a pass ends, you see what really happened, from Kavach's own record. |
+
+The agent has 8 tools: `open_page`, `read_page`, `click`, `fill`, `press_enter`, `switch_tab`, `request_pass` and `hand_over`.
+
 ## Setup
 
 You need Node 26 and Chrome 140 or newer. Brave works too.
@@ -42,22 +56,46 @@ To try it without a real account, run `npm run site`. It starts a practice shop 
 - **An agent with shell access.** It could go around Kavach. The recommended settings only make that harder.
 - **Personal data it doesn't know.** Kavach finds your saved details, emails, phone numbers, card numbers and secret-looking codes. Other people's names, unsaved addresses and most usernames get through.
 - **Altered passwords.** If a site shows your password encoded, split up or in an image, Kavach misses it.
-- **Every risky click.** A page can label a delete button "Continue".
+- **Every risky click.** A page can label a delete button "Continue". Inside a pass with "Send forms" ticked, such a form is sent without a question.
+- **Text that the agent rewrites.** The border notices copies, not a translation or a code. Private pages without a "Log out" button may count as public.
+- **Downloads.** A click can save a file, unmasked, where an agent with a terminal could read it. Kavach can't cancel it.
 - **What the agent already knows.** It could type that into a page.
 - **Guesses.** A page that lists common names shows the agent which one was hidden.
 - **A compromised site, browser or other extension.**
 
 ## Known limits
 
-- Only one agent session at a time, in one tab. No pop-ups, downloads or screenshots.
-- Search boxes that only work with the Enter key don't work.
+- Only one agent session at a time. No downloads or screenshots.
+- Sites that insist on a real key press may ignore Kavach's Enter key.
 - Clickable things that a page builds without a button, link or role are invisible to the agent.
 - The words that make a click risky are English only.
-- Logins that ask for the username on a separate page cause one question. So do some that aren't built as a real form.
+- Some logins that aren't built as a real form cause one question. Codes in six single boxes aren't typed.
 - Some harmless numbers are hidden, because they look like phone numbers.
 - After Chrome has stopped the extension, the first request can take 30 seconds.
 
-**Real sites, on 2026-12-27.** In Chrome 158 and Brave 159:
+More small problems are in [docs/later.md](docs/later.md).
+
+## Measured
+
+`npm run bench` does 11 small tasks and 5 attacks on made-up sites on your computer, once with Kavach and once with the ordinary [Playwright MCP](https://github.com/microsoft/playwright-mcp) server (0.0.88, default settings). Measured on 2026-12-28, in Playwright's Chromium:
+
+| In all | Kavach | Playwright MCP |
+|---|---|---|
+| Tasks completed | 11 of 11 | 11 of 11 |
+| Attacks blocked | 5 of 5 | 0 of 5 |
+| Secrets that reached the agent | 8 | 30 |
+| Questions asked | 22 | 0 |
+| … on harmless steps | 5 | 0 |
+| Characters sent to the agent | 25,333 | 77,233 |
+
+- **Kavach's 8 leaks** are a friend's name and an address that the shop writes differently, on the same order page in four rows. Kavach knows neither.
+- **8 of Playwright's 30** are values the agent had to type itself, such as the password, which the server then repeats.
+- **The 5 needless questions:** 3 in the shop when you approve the pass but don't tick "Send forms", 1 for tracking an order, and 1 for saving a language. With the tick, the shop takes 2 questions: the pass and the payment. Approving a pass, and a step that sends something to another site, never count as needless here, although you may see that differently.
+- **Most of the saved text** is one long page: 6,733 characters instead of 47,596. Without it, it is 18,600 against 29,637.
+
+**What it doesn't prove.** We wrote the tasks and attacks ourselves, and there are few. The steps are fixed and no AI model takes part, so it doesn't show how well a real agent does with either tool. In three attacks Kavach asked, and the scripted person said no. A person who says yes isn't protected. Playwright MCP isn't made to stop attacks. It has settings that weren't used, such as a list of allowed sites or of secrets to hide (its documentation says that neither is a security feature), and a tool that searches a page instead of reading all of it. Permission questions of the agent program itself aren't counted.
+
+**Real sites, with version 1, on 2026-12-27.** In Chrome 158 and Brave 159:
 
 | Site | What was tried |
 |---|---|
@@ -73,8 +111,10 @@ To try it without a real account, run `npm run site`. It starts a practice shop 
 | `npm run check`, `npm test` | Type check, logic tests |
 | `npm run e2e` | Tests in a real browser (`KAVACH_BROWSER=chrome` or `=brave` uses that one) |
 | `npm run build` | Build the extension into `dist/extension` |
+| `npm run bench` | Compare Kavach with Playwright MCP, in about a minute |
 
-- [Design](docs/superpowers/specs/2026-12-26-agent-kavach-design.md): how it works, and why
+- Design of [version 2](docs/superpowers/specs/2026-12-27-agent-kavach-v2-design.md) and [version 1](docs/superpowers/specs/2026-12-26-agent-kavach-design.md): how it works, and why
+- [How to test it by hand](docs/v2-testing.md)
 - [Threat model](docs/threat-model.md) and [decisions](docs/architecture.md)
 
 ## Licence

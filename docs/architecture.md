@@ -214,3 +214,46 @@ Status: decided on 2026-12-26.
 **Never cut:** masking, fill checks, locking, pairing and the password leak test.
 
 **Known limits:** search boxes that only work with the Enter key, logins that ask for the username on a separate page (one prompt), and English-only risky words.
+
+---
+
+The decisions for version 2. The [design](superpowers/specs/2026-12-27-agent-kavach-v2-design.md) has the details.
+
+## Decision 8: the pass
+
+Status: decided on 2026-12-27.
+
+- You approve one task: its sites, logins, details and time. Version 1's rules still run first. A pass can only skip a question that they would ask.
+- Forms and messages without asking are separate choices, off at first.
+- The agent can ask for more, but only you can add it. After a pass has ended, the agent can't act until you allow it.
+- **Rejected:** letting the agent say which steps are harmless. A tricked agent would lie.
+
+## Decision 9: the border between sites
+
+Status: decided on 2026-12-27.
+
+- Kavach remembers what the agent has read on each site, in memory only. Before text of the agent goes to another site, it compares.
+- After a private site it asks about any text. After a public one, only about copies.
+- **Rejected:** asking an AI model whether text is private. It costs money, and a page could trick it.
+
+## Decision 10: tabs and your turn
+
+Status: decided on 2026-12-27.
+
+- A tab that opens from the agent's own click is Kavach's. A pop-up window, and a tab that opens by itself, is yours until you press "Done".
+- During your turn every tool is refused, and Kavach doesn't look at what you type. A turn never ends by itself, because the agent could then get control while you type.
+
+## Decision 11: one-time codes in the vault
+
+Status: decided on 2026-12-27.
+
+- The setup key is encrypted with the login. The code is made in the extension with Chrome's own cryptography, so no package was added.
+- **The price:** password and code are then in one place, which is weaker than a second device. Adding a key is your choice for each login.
+
+## Decision 12: the receipt and the bench
+
+Status: decided on 2026-12-27.
+
+- The receipt is made from Kavach's log. The agent's words are only quoted in it.
+- The bench uses fixed steps and no AI model, so it is free and gives the same table each time. The website decides whether a task was done, and never the tool.
+- `@playwright/mcp` is the only new package, and only the bench uses it.
