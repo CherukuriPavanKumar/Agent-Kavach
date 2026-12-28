@@ -29,7 +29,7 @@ async function freePort(): Promise<number> {
 
 /** A real WebSocket client that stands in for the extension. */
 async function connect(t: TestContext, port: number) {
-  for (;;) {
+  for (const until = Date.now() + 3000; Date.now() < until; ) {
     const socket = new WebSocket(`ws://127.0.0.1:${port}`, { origin: `chrome-extension://${EXTENSION_ID}` });
     const waiting: LinkMessage[] = [];
     socket.on("message", (data) => waiting.push(parseLinkMessage(data.toString())!));
@@ -48,6 +48,7 @@ async function connect(t: TestContext, port: number) {
     }
     await sleep(20); // the server isn't listening yet
   }
+  throw new Error("The server isn't listening");
 }
 
 /** Does the extension's part, up to the moment when the user looks at the number. */
@@ -131,20 +132,35 @@ test("a port that is taken", async (t) => {
   assert.equal(await checkConnection({ port, waitMs: 100 }), "busy");
 });
 
+/** Connects and proves that it has this key, as a paired extension does. */
+async function knock(t: TestContext, port: number, key: string) {
+  const client = await connect(t, port);
+  const { nonce: serverNonce } = await client.next("hello");
+  const nonce = newNonce();
+  client.say({ t: "proof", nonce, proof: await prove(key, "extension", serverNonce, nonce) });
+  await once(client.socket, "close", { signal: AbortSignal.timeout(2000) }); // no welcome, so no agent session starts
+}
+
 test("the check: connected, wrong key, nobody there, no key", async (t) => {
   const key = newNonce();
   await writeKey(key);
   for (const [withKey, expected] of [[key, "connected"], [newNonce(), "wrong_key"]] as const) {
     const port = await freePort();
-    const result = checkConnection({ port, waitMs: 5000 });
-    const client = await connect(t, port);
-    const { nonce: serverNonce } = await client.next("hello");
-    const nonce = newNonce();
-    client.say({ t: "proof", nonce, proof: await prove(withKey, "extension", serverNonce, nonce) });
+    const result = checkConnection({ port, waitMs: 1000 });
+    await knock(t, port, withKey);
     assert.equal(await result, expected);
-    await once(client.socket, "close", { signal: AbortSignal.timeout(2000) }); // no welcome, so no agent session starts
   }
   assert.equal(await checkConnection({ port: await freePort(), waitMs: 100 }), "nobody");
   await rm(home, { recursive: true });
   assert.equal(await checkConnection({ port: await freePort(), waitMs: 100 }), "no_key");
+});
+
+test("another browser without the key can't hide the one that has it", async (t) => {
+  const key = newNonce();
+  await writeKey(key);
+  const port = await freePort();
+  const result = checkConnection({ port, waitMs: 5000 });
+  await knock(t, port, newNonce());
+  await knock(t, port, key);
+  assert.equal(await result, "connected");
 });

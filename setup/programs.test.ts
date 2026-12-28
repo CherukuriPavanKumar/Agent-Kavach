@@ -77,7 +77,7 @@ test("Windows browsers are recognised by their version folder, and never started
 
 test("the browsers of this computer", async (t) => {
   const browsers = await findBrowsers(here, process.env);
-  if (!process.env.CI && browsers.length === 0) return t.skip("there is no Chrome or Brave here");
+  if (!process.env.KAVACH_TEST_ALL && browsers.length === 0) return t.skip("there is no Chrome or Brave here");
   assert.ok(browsers.some(({ version }) => version !== null && version >= 140), JSON.stringify(browsers)); // GitHub's computers have Chrome
 });
 

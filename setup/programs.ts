@@ -7,9 +7,9 @@ import type { Places, System } from "./places.ts";
 
 const RUN_MS = 30_000;
 
-/** Looks in PATH, then where Claude Code's installer puts it. Gives the full path, or null. */
+/** Looks in PATH (Windows writes it "Path"), then where Claude Code's installer puts it. Gives the full path, or null. */
 export async function findProgram(name: string, { system, home }: Pick<Places, "system" | "home">, env: NodeJS.ProcessEnv): Promise<string | null> {
-  const folders = (env.PATH ?? "").split(path.delimiter).filter(Boolean);
+  const folders = (env.PATH ?? env.Path ?? "").split(path.delimiter).filter(Boolean);
   if (name === "claude") folders.push(path.join(home, ".local", "bin"));
   const names = system === "windows" ? [`${name}.exe`, `${name}.cmd`] : [name]; // npm makes a .cmd file
   for (const folder of folders) {

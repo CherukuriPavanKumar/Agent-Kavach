@@ -5,8 +5,8 @@ import { createInterface } from "node:readline";
 import { Client, type JSONRPCMessage, type Transport } from "@modelcontextprotocol/client";
 import { toolResultSchema, type ToolResult } from "../../shared/messages.ts";
 
-export async function startServer(env: { KAVACH_HOME: string; KAVACH_PORT: string }) {
-  const server = spawn(process.execPath, ["server/main.ts"], { env: { ...process.env, ...env } });
+export async function startServer(env: { KAVACH_HOME: string; KAVACH_PORT: string }, program = "server/main.ts") {
+  const server = spawn(process.execPath, [program], { env: { ...process.env, ...env } });
   let stdout = "";
   let stderr = "";
   server.stdout.on("data", (data) => (stdout += data));

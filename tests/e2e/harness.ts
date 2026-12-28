@@ -10,7 +10,7 @@ import { buildExtension } from "../../scripts/build-extension.ts";
 import { startServer } from "./agent.ts";
 import { launchWithExtension, stopWorker } from "./browser.ts";
 
-const PASSPHRASE = "maple-tiger-ocean-violin-desk";
+export const PASSPHRASE = "maple-tiger-ocean-violin-desk";
 
 export async function startKavach() {
   const base = await mkdtemp(path.join(tmpdir(), "kavach-e2e-"));
@@ -139,12 +139,12 @@ export async function startKavach() {
     stopWorker: () => stopWorker(browser.context, extensionId),
     async close() {
       await browser.close();
-      await rm(base, { recursive: true, force: true });
+      await rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // Windows locks files for a moment
     },
   };
 }
 
-async function freePort(): Promise<number> {
+export async function freePort(): Promise<number> {
   const server = createServer().listen(0, "127.0.0.1");
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;

@@ -13,7 +13,7 @@ const real = findPlaces({ platform: process.platform, env: process.env, home: ho
 let file: string | null = null;
 before(async () => {
   file = await findProgram("claude", real, process.env);
-  if (process.env.CI) assert.ok(file, "the workflow must install Claude Code");
+  if (process.env.KAVACH_TEST_ALL) assert.ok(file, "the workflow must install Claude Code");
 });
 
 async function claudeFor(t: TestContext): Promise<Claude | null> {
