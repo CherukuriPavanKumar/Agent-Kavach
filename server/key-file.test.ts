@@ -1,22 +1,34 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { readKey, writeKey } from "./key-file.ts";
+import { isKeyPrivate, readKey, writeKey } from "./key-file.ts";
 
 test("the key is kept in a file only you can read", async (t) => {
-  const base = await mkdtemp(path.join(tmpdir(), "kavach-key-"));
+  const base = await mkdtemp(path.join(tmpdir(), "kavach key "));
   t.after(() => rm(base, { recursive: true }));
   const home = path.join(base, "kavach");
   process.env.KAVACH_HOME = home;
 
   assert.equal(await readKey(), null);
+  await mkdir(home); // as others can read it at first
   await writeKey("first");
   await writeKey("second"); // pairing again replaces the key
   assert.equal(await readKey(), "second");
+  assert.equal(await isKeyPrivate(), true);
 
-  const mode = async (file: string) => (await stat(file)).mode & 0o777;
-  assert.equal(await mode(home), 0o700);
-  assert.equal(await mode(path.join(home, "pairing.key")), 0o600);
+  if (process.platform === "win32") {
+    // Windows has no modes. "icacls" lists who may use a file: one line, for one account.
+    const list = execFileSync("icacls", [path.join(home, "pairing.key")], { encoding: "utf8" });
+    assert.equal(list.match(/:\(/g)?.length, 1, list);
+    execFileSync("icacls", [path.join(home, "pairing.key"), "/grant", "*S-1-1-0:R"]); // everyone
+  } else {
+    const mode = async (file: string) => (await stat(file)).mode & 0o777;
+    assert.equal(await mode(home), 0o700);
+    assert.equal(await mode(path.join(home, "pairing.key")), 0o600);
+    execFileSync("chmod", ["644", path.join(home, "pairing.key")]);
+  }
+  assert.equal(await isKeyPrivate(), false);
 });

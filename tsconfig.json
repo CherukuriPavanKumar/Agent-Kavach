@@ -13,5 +13,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["shared", "server", "extension", "scripts", "tests", "playwright.config.ts"]
+  "include": ["shared", "server", "setup", "extension", "scripts", "tests", "playwright.config.ts"]
 }

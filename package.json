@@ -9,8 +9,9 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "node --test \"shared/**/*.test.ts\" \"server/**/*.test.ts\" \"extension/**/*.test.ts\" \"tests/bench/*.test.ts\"",
+    "test": "node --test \"shared/**/*.test.ts\" \"server/**/*.test.ts\" \"setup/**/*.test.ts\" \"extension/**/*.test.ts\" \"tests/bench/*.test.ts\"",
     "build": "node scripts/build-extension.ts",
+    "package": "node scripts/build-package.ts && npm pack ./dist/package --pack-destination dist",
     "e2e": "playwright test",
     "pair": "node scripts/pair.ts",
     "site": "node tests/site/server.ts",

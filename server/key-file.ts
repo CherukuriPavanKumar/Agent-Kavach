@@ -1,7 +1,11 @@
 // Keeps the pairing key in a file that only your own user account can read.
-import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
+
+const onWindows = process.platform === "win32";
 
 function folder(): string {
   return process.env.KAVACH_HOME ?? path.join(homedir(), ".config", "kavach");
@@ -23,7 +27,28 @@ export async function readKey(): Promise<string | null> {
 
 export async function writeKey(key: string): Promise<void> {
   await mkdir(folder(), { recursive: true, mode: 0o700 });
-  await chmod(folder(), 0o700); // in case the folder already existed
-  await rm(file(), { force: true }); // a new file always gets the mode below; an old one keeps its own
-  await writeFile(file(), key, { mode: 0o600 });
+  if (onWindows) await allowOnlyYou(folder());
+  else await chmod(folder(), 0o700); // in case the folder already existed
+  await rm(file(), { force: true }); // a new file always gets the permissions below; an old one keeps its own
+  await writeFile(file(), key, { mode: 0o600 }); // on Windows it gets those of the folder
+}
+
+/** Whether other accounts on this computer are kept out of the key file. */
+export async function isKeyPrivate(): Promise<boolean> {
+  if (!onWindows) return ((await stat(file())).mode & 0o077) === 0;
+  const list = await windowsTool("icacls.exe", [file()]); // one "account:(rights)" for each account that may use it
+  return list.match(/:\(/g)?.length === 1;
+}
+
+/** Node can't set Windows permissions, so its own tools do. New files in the folder get the same ones. */
+async function allowOnlyYou(folder: string): Promise<void> {
+  const you = /S-1-[\d-]+/.exec(await windowsTool("whoami.exe", ["/user", "/fo", "csv", "/nh"]))?.[0]; // your account's number
+  if (!you) throw new Error("Windows didn't say which account this is");
+  await windowsTool("icacls.exe", [folder, "/inheritance:r", "/grant:r", `*${you}:(OI)(CI)F`]);
+}
+
+/** By its full path, because Git for Windows has another "whoami". */
+async function windowsTool(name: string, args: string[]): Promise<string> {
+  const tool = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", name);
+  return (await promisify(execFile)(tool, args, { windowsHide: true })).stdout;
 }
