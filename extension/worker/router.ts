@@ -13,6 +13,7 @@ import type { PassKeeper } from "./pass.ts";
 import { read } from "./read-page.ts";
 import type { ActivityRecord, Done, RecordEntry } from "./record.ts";
 import { isPassWaiting, requestPass } from "./request-pass.ts";
+import { whyNotAnswering } from "./load-problem.ts";
 import { NotAnswering } from "./tab.ts";
 import type { Turn } from "./turn.ts";
 import type { Vault } from "./vault.ts";
@@ -35,7 +36,7 @@ export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKee
       sent = await prepare(result, vault, border, request.tool === "read_page" ? request : undefined, loggedIn);
     } catch (error) {
       if (!(error instanceof NotAnswering)) logPlace(error);
-      sent = refuse(error instanceof NotAnswering ? "not_answering" : "internal");
+      sent = refuse(error instanceof NotAnswering ? await whyNotAnswering() : "internal");
     }
     const asked = turn.asked.length > 0 ? turn.asked : undefined;
     return { time: Date.now(), tool: request.tool, asked, ...about, outcome: sent.ok ? "ok" : sent.code, sent };

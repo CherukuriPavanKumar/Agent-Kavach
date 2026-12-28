@@ -20,6 +20,13 @@ const FILLED_LOGINS = "filledLogins"; // in sessionStore: the logins typed since
  * "loggedIn" are the sites on it with a way to log out.
  */
 export async function prepare(result: ToolResult, vault: Vault, border: Border, wanted: Wanted = {}, loggedIn: string[] = []): Promise<ToolResult> {
+  if (!result.ok && result.stillOn) {
+    const input = await maskInput(vault);
+    const stillOn = maskAddress(result.stillOn, input);
+    if (stillOn) await border.noteRead(new URL(result.stillOn).origin, [pathOf(stillOn)], false);
+    await saveBook(input.book);
+    return { ...result, stillOn };
+  }
   if (!result.ok || (result.tool !== "open_page" && result.tool !== "switch_tab" && result.tool !== "read_page")) return result;
 
   const input = await maskInput(vault);

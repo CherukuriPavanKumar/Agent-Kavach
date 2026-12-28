@@ -1,5 +1,5 @@
 // Every reason Kavach can refuse a request, with the exact words the agent receives.
-// The text is fixed so that a refusal can never carry anything from a web page.
+// The text is fixed so that it can never carry anything from a web page. Only "stillOn" isn't: see below.
 
 const NOT_LOADED = "The page could not be loaded: ";
 const RETRY =
@@ -26,6 +26,11 @@ export const refusalTexts = {
   address_not_found: `${NOT_LOADED}there is no site with this address. Check how it is spelled.${RETRY}`,
   unsafe_site: `${NOT_LOADED}Chrome can't make a safe connection, for example because the site's certificate isn't trusted. Don't look for a way around it.${RETRY}`,
   too_slow: `${NOT_LOADED}the site took too long to answer.${RETRY}`,
+  cut_off: `The page didn't finish loading: the connection stopped halfway, so it can't be read.${RETRY}`,
+  nothing_opened:
+    "No page opened: the site sent a download or an empty answer. Chrome doesn't tell Kavach which. Kavach doesn't support downloads, so don't try again. " +
+    "Tell the user, because a file may have been saved. After a click or Enter, what was sent may have arrived. " +
+    "You are still on the page in stillOn. If that isn't there, use open_page with another address.",
   no_such_tab: "There is no such Kavach tab. Use read_page to see the open ones.",
   stale_id: "That item is no longer on the page as you saw it. Use read_page again.",
   wrong_kind: "That item can't be used that way.",
@@ -54,7 +59,12 @@ export const refusalTexts = {
 } as const;
 
 export type RefusalCode = keyof typeof refusalTexts;
-export type Refusal = { ok: false; code: RefusalCode; message: string };
+export type Refusal = {
+  ok: false;
+  code: RefusalCode;
+  message: string;
+  stillOn?: string; // only with nothing_opened: the address of the page that is still open, masked like any other address
+};
 
 export function refuse(code: RefusalCode): Refusal {
   return { ok: false, code, message: refusalTexts[code] };

@@ -56,8 +56,42 @@ test("a site that never answers is too slow", async () => {
   expect(shared.agent.rawOutput()).not.toContain("abc123");
 });
 
-test("a page that was cut off halfway did come, so it doesn't count as failed", async () => {
-  expect(await openPage(`${shared.site.home}/cut-off`)).toMatchObject({ ok: true });
+test("a page that was cut off halfway didn't finish loading, and nobody guesses about a message box", async () => {
+  expect(await openPage(`${shared.site.home}/cut-off`)).toEqual(refuse("cut_off"));
+  expect(await readAgain()).toEqual(refuse("cut_off"));
+  await open("/leads-nowhere");
+  expect(await click("Cut off")).toEqual(refuse("cut_off"));
+
+  await shared.kavach.stopWorker(); // then it has to find out again
+  await expect((await shared.kavach.openPanel()).locator("#status")).toHaveText("Connected");
+  expect(await readAgain()).toEqual(refuse("cut_off"));
+});
+
+test("a download or an empty answer opens no page, and the agent hears which page it is still on", async () => {
+  expect(await openPage(`${shared.site.home}/download`)).toEqual(refuse("nothing_opened")); // it had no page yet
+  const before = (await openPage(`${shared.site.home}/leads-nowhere?email=priya.sharma@example.com`)) as { address: string };
+  const stillThere = { ...refuse("nothing_opened"), stillOn: before.address };
+  expect(before.address).toContain("/leads-nowhere");
+
+  const started = Date.now();
+  expect(await openPage(`${shared.site.home}/download?token=abc123`)).toEqual(stillThere);
+  expect(await openPage(`${shared.site.home}/empty-answer?token=abc123`)).toEqual(stillThere);
+  expect(Date.now() - started).toBeLessThan(5000);
+
+  expect((await read()).title).toBe("Leads nowhere"); // it can go on there
+  expect(await click("Bill")).toEqual(stillThere);
+  await read();
+  await fill({ "Find here": "kettle" });
+  expect(await enter("Find here")).toEqual(stillThere);
+  expect(shared.agent.rawOutput()).not.toMatch(/abc123|priya\.sharma/);
+});
+
+test("after a new tab in which no page opened, the agent goes on in the page it came from", async () => {
+  const { address } = await open("/leads-nowhere");
+  for (const link of ["Bill in a new tab", "Empty in a new tab"]) {
+    expect(await click(link), link).toEqual({ ...refuse("nothing_opened"), stillOn: address });
+    expect((await read()).title).toBe("Leads nowhere");
+  }
 });
 
 test("the reason is still known after the worker has stopped", async () => {

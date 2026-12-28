@@ -1,8 +1,10 @@
 // The tools that bring the agent to a page: open_page and switch_tab.
-import { refuse, type RefusalCode } from "../../shared/refusals.ts";
+import { refuse, type Refusal, type RefusalCode } from "../../shared/refusals.ts";
 import { checkAddress } from "./address.ts";
 import { isFrontPage, saysMore } from "./border-rules.ts";
 import { askAtBorder, sendingAddress } from "./cross.ts";
+import { hasFailed } from "./load-problem.ts";
+import type { LoadProblem } from "./load-reasons.ts";
 import { noteWritten } from "./outgoing.ts";
 import type { Done } from "./record.ts";
 import { openInKavachTab } from "./tab.ts";
@@ -17,8 +19,16 @@ export async function openPage(wanted: string, turn: Turn): Promise<Done> {
   if (problem) return { result: refuse(problem), site };
   await noteWritten(saysMore(address), turn);
   const failed = await openInKavachTab(address);
-  if (failed) return { result: refuse(failed), site };
+  if (failed) return { result: await notOpened(failed, turn), site };
   return arrive("open_page", checkAddress((await kavachTab())?.url ?? "") ?? address, turn); // it may have moved on
+}
+
+/** The refusal for a page that didn't open. If the tab kept its page, the agent hears which one, unless the pass doesn't cover it. */
+export async function notOpened(why: LoadProblem, turn: Turn): Promise<Refusal> {
+  const address = (await kavachTab())?.url;
+  if (why !== "nothing_opened" || !address || (await hasFailed())) return refuse(why);
+  const pass = await turn.pass.current();
+  return pass && !pass.sites.includes(new URL(address).origin) ? refuse(why) : { ...refuse(why), stillOn: address };
 }
 
 /** Asks you if the address may carry text from another site. */

@@ -6,6 +6,8 @@ import { askAboutLink } from "./cross.ts";
 import { lastFill } from "./fill.ts";
 import { isKavachLogin } from "./fill-rules.ts";
 import { findItem, siteOf, type ItemRef } from "./items.ts";
+import { expectLoad } from "./load-problem.ts";
+import { notOpened } from "./navigate.ts";
 import { clickInPass, decideInPass, type PassDecision } from "./pass-rules.ts";
 import type { Done } from "./record.ts";
 import { askContent, ifGone, kavachSite, lookAtPage, waitUntilSettled, whyNotLoaded } from "./tab.ts";
@@ -56,8 +58,10 @@ export async function act(
   const stopped = await whyStopped(turn);
   if (stopped) return no(stopped);
   const started = Date.now();
+  const tabId = (await kavachTab())?.id;
+  expectLoad(tabId);
   // The page's script compares everything once more, right before it acts.
-  const { result: done, newTab } = await whileClicking(async () => {
+  const { result: done, opened, newTab } = await whileClicking(async () => {
     const message = { do: tool, localId: item.localId, expected: target };
     const done = await askContent<boolean>(item.documentId, message).catch(ifGone(false));
     if (done) await waitUntilSettled(item.documentId);
@@ -66,10 +70,10 @@ export async function act(
   if (!done) return no("stale_id");
 
   const sent = { site, button, unasked: decision.ask ? undefined : decision.unasked };
-  const failed = await whyNotLoaded(started);
+  const failed = await whyNotLoaded(started, opened ?? tabId);
   if (failed) {
     if (newTab) await useTab(newTab.from); // the page it came from is still there
-    return { result: refuse(failed), ...sent };
+    return { result: await notOpened(failed, turn), ...sent };
   }
   const stillLoading = (await kavachTab())?.status === "loading";
   // A page that doesn't answer now shows a message box, most likely because of this click.

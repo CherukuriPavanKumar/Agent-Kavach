@@ -19,7 +19,7 @@ const BOOK = "tabs"; // in sessionStore, so locking the vault forgets them
 const NEXT_ID = "nextTabId"; // in localStore, because locking the vault must not start it again
 
 const inTurn = createQueue(); // two windows can open at almost the same time
-let click: { newTab?: NewTab } | null = null; // the agent's click that is happening now
+let click: { opened?: number; newTab?: NewTab } | null = null; // the agent's click that is happening now
 
 /** The tab the agent uses, or null. If it was closed, the agent goes on in the one that opened it, or in another. */
 export async function kavachTab(): Promise<chrome.tabs.Tab | null> {
@@ -55,19 +55,20 @@ export function noteOpened(sourceId: number, chromeId: number): Promise<void> {
     const source = (await loadBook()).tabs.find((tab) => tab.chromeId === sourceId);
     if (!source) return; // one of your own tabs
     const inClick = click !== null && !source.held && (await kavachTab())?.id === sourceId;
+    if (inClick) click = { opened: chromeId }; // before the next line, because Chrome closes a download's tab at once
     const byAgent = inClick && !(await isPopUp(chromeId));
     const id = await add({ chromeId, openedBy: source.id, held: !byAgent });
-    if (byAgent) click = { newTab: { id, from: source.id } };
+    if (byAgent) click = { opened: chromeId, newTab: { id, from: source.id } };
   });
 }
 
-/** A tab that opens during this is the agent's own. */
-export async function whileClicking<T>(work: () => Promise<T>): Promise<{ result: T; newTab?: NewTab }> {
+/** A tab that opens during this is the agent's own. "opened" is Chrome's number for it, also if it is held or closed again. */
+export async function whileClicking<T>(work: () => Promise<T>): Promise<{ result: T; opened?: number; newTab?: NewTab }> {
   click = {};
   try {
     const result = await work();
     await inTurn(async () => {}); // a tab may be about to be noted
-    return { result, newTab: click.newTab };
+    return { result, opened: click.opened, newTab: click.newTab };
   } finally {
     click = null;
   }

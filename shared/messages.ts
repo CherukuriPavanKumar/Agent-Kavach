@@ -159,6 +159,7 @@ const refusalSchema = z.strictObject({
   ok: z.literal(false),
   code: z.enum(Object.keys(refusalTexts) as RefusalCode[]),
   message: z.string(),
+  stillOn: z.string().optional(),
 });
 
 export const toolResultSchema = z.discriminatedUnion("ok", [successSchema, refusalSchema]);

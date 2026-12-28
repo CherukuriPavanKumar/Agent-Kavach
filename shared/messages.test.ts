@@ -62,7 +62,7 @@ test("a field can't carry its contents", () => {
 
 test("every refusal is a valid result with its fixed text", () => {
   const codes = Object.keys(refusalTexts) as RefusalCode[];
-  assert.equal(codes.length, 30); // so that nobody adds one by accident
+  assert.equal(codes.length, 32); // so that nobody adds one by accident
   for (const code of codes) {
     assert.deepEqual(toolResultSchema.parse(refuse(code)), { ok: false, code, message: refusalTexts[code] });
   }

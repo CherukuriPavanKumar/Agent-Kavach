@@ -67,6 +67,14 @@ export async function startSite(port = 0) {
       response.writeHead(302, { location: `${sites.down}/account?token=abc123` }).end();
       return;
     }
+    if (path === "/download") {
+      response.writeHead(200, { "content-type": "application/zip", "content-disposition": "attachment; filename=bill.zip" }).end("abc");
+      return;
+    }
+    if (path === "/empty-answer") {
+      response.writeHead(204).end();
+      return;
+    }
     if (path === "/cut-off") {
       response.writeHead(200, { "content-type": "text/html" }).write(`<title>Cut off</title><p>The first half</p>${" ".repeat(2000)}`);
       setTimeout(() => request.socket.destroy(), 200);

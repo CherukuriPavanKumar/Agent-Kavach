@@ -584,9 +584,17 @@ sectionOf(page: MarkedPage, start: Place): MarkedPage | null    // from its head
 - [x] **Step 2: Run them.** FAIL. **Step 3: Implement.** To a tab, Chrome's error page is a page like any other, so the reason comes from `webNavigation.onErrorOccurred`. A site that never answers gives no event: then the tab still has a `pendingUrl` after 15 seconds.
 - [x] **Step 4: Run everything.** PASS. **Step 5: Commit.** `Say why a page can't be loaded`
 
-**Found while doing this,** and not changed
-- After `open_page` with the address of a download, or one that answers with nothing (204), Kavach waits 15 seconds and still says `ok`, with the address of the page before it.
-- A page that was cut off halfway can't be read: `not_answering`, although no message box is open.
+### Task 11c: Downloads, empty answers and pages cut off halfway
+
+**Files:**
+- Modify: `shared/refusals.ts`, `shared/messages.ts` (`stillOn`), `extension/worker/load-problem.ts`, `load-reasons.ts`, `tab.ts`, `tabs.ts`, `navigate.ts`, `click.ts`, `outgoing.ts`, `router.ts`, `tests/site/server.ts`, `pages.ts`
+- Test: `tests/e2e/load-problem.spec.ts`, `shared/messages.test.ts`
+
+- [x] **Step 1: Write the failing tests:** `open_page`, click and Enter that get a download or an empty answer, also in a new tab: no `ok`, and the masked address of the page the agent is still on. A page cut off halfway: `cut_off`, also after the worker has stopped.
+- [x] **Step 2: Run them.** FAIL. **Step 3: Implement.** Chrome gives the same event (`ERR_ABORTED`) for a download and an empty answer, so the text names both.
+- [x] **Step 4: Run them, and the files that use the same code.** PASS. **Step 5: Commit.** `Say when no page opened, or only half of one`
+
+**Not possible without a new permission:** telling a download from an empty answer, and cancelling a download. Both need `downloads` ("Manage your downloads") or `webRequest`.
 
 ---
 

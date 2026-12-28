@@ -1,7 +1,7 @@
 // Opens pages in the tab the agent uses, and talks to the script inside them. See tabs.ts for which tab that is.
 import { SETTLE_MS } from "../../shared/config.ts";
 import type { ContentMessage, DocumentRead, Timed } from "../content-messages.ts";
-import { forgetProblem, loadProblem } from "./load-problem.ts";
+import { expectLoad, loadProblem, wasCalledOff } from "./load-problem.ts";
 import type { LoadProblem } from "./load-reasons.ts";
 import { addOwnTab, kavachTab } from "./tabs.ts";
 
@@ -20,28 +20,42 @@ export async function openInKavachTab(address: string): Promise<LoadProblem | nu
   };
   chrome.tabs.onUpdated.addListener(onUpdated); // before opening, so a fast page isn't missed
   const giveUp = setTimeout(loaded.resolve, LOAD_WAIT_MS);
+  const lookForNothing = setInterval(async () => {
+    if (await openedNothing(tabId)) loaded.resolve(); // the tab itself tells nothing then
+  }, 100);
+  expectLoad(tabId);
   try {
     if (tabId === undefined) {
       tabId = (await chrome.tabs.create({ url: address })).id!;
       await addOwnTab(tabId);
     } else {
-      forgetProblem(tabId);
       await chrome.tabs.update(tabId, { url: address });
     }
     await loaded.promise;
   } finally {
     clearTimeout(giveUp);
+    clearInterval(lookForNothing);
     chrome.tabs.onUpdated.removeListener(onUpdated);
   }
-  return whyNotLoaded(started);
+  return whyNotLoaded(started, tabId);
 }
 
-/** Why the page that the tab was sent to can't be loaded, or null if it was. A site gets 15 seconds to send something. */
-export async function whyNotLoaded(started: number): Promise<LoadProblem | null> {
+/** Whether the load was called off, and no other one has taken its place. */
+async function openedNothing(tabId?: number): Promise<boolean> {
+  if (!wasCalledOff(tabId)) return false;
+  const tab = await chrome.tabs.get(tabId!).catch(() => null); // Chrome closes a new tab that got only a download
+  return tab?.status !== "loading" && wasCalledOff(tabId);
+}
+
+/** Why no page opened in this tab, or null if there is nothing wrong. A site gets 15 seconds to send something. */
+export async function whyNotLoaded(started: number, tabId?: number): Promise<LoadProblem | null> {
   // Chrome tells the next address like this only until the site answers. Until then the tab still shows the last page.
   const isWaiting = async () => (await kavachTab())?.pendingUrl !== undefined;
   while ((await isWaiting()) && Date.now() < started + LOAD_WAIT_MS) await new Promise((resolve) => setTimeout(resolve, 100));
-  return (await loadProblem()) ?? ((await isWaiting()) ? "too_slow" : null);
+  const problem = await loadProblem();
+  if (problem) return problem;
+  if (await isWaiting()) return "too_slow";
+  return (await openedNothing(tabId)) ? "nothing_opened" : null;
 }
 
 /** The site the Kavach tab shows, or null if there is no tab, or it shows one of Chrome's own pages. */
@@ -101,7 +115,7 @@ export async function waitUntilSettled(clickedDocument: string): Promise<void> {
   const deadline = Date.now() + SETTLE_MS;
   const timeLeft = () => Math.max(1, deadline - Date.now());
   while (Date.now() < deadline) {
-    if (await loadProblem()) return;
+    if ((await loadProblem()) || (await openedNothing((await kavachTab())?.id))) return;
     if ((await kavachTab())?.status === "complete" && (await isStill(clickedDocument, timeLeft))) return;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }

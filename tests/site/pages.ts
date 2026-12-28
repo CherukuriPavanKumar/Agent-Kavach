@@ -313,6 +313,9 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
   // It leads to pages that can't be loaded.
   "/leads-nowhere": ({ down }) => `<title>Leads nowhere</title>
     <a href="${down}/account?token=abc123">Down</a> <a href="${down}/" target="_blank">Down in a new tab</a> <a href="/never-answers">Too slow</a>
+    <a href="/cut-off">Cut off</a> <a href="/download">Bill</a> <a href="/download" target="_blank">Bill in a new tab</a>
+    <a href="/empty-answer" target="_blank">Empty in a new tab</a>
+    <form action="/empty-answer" role="search"><label>Find here <input type="search" name="q"></label></form>
     <form action="${down}/find" role="search"><label>Search <input type="search" name="q"></label><button>Find</button></form>
     <form method="post" action="${down}/continue"><label>City <input name="city"></label><button>Continue</button></form>`,
 

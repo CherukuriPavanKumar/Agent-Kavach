@@ -176,7 +176,9 @@ Every form and message sent without asking is written in the record, and later l
 - `read_page` lists the open Kavach tabs only when there is more than one.
 - A form that would open a new tab still opens in the same one, as in version 1 **[call]**.
 
-**A page that can't be loaded.** `open_page`, `click`, `press_enter` and `read_page` give one of four reasons: the site can't be reached, there is no such address, no safe connection, or too slow (15 seconds). The text is fixed, with nothing from the address, and says to try once more at most. After a click or Enter a form may have arrived although no page came back, so the agent is told to ask you before it does that again. If it was a new tab, the agent goes on in the one it came from.
+**A page that can't be loaded.** `open_page`, `click`, `press_enter` and `read_page` give one of four reasons: the site can't be reached, there is no such address, no safe connection, or too slow (15 seconds). The text is fixed, with nothing from the address, and says to try once more at most. After a click or Enter a form may have arrived although no page came back, so the agent is told to ask you before it does that again. If it was a new tab, the agent goes on in the one it came from. A page cut off halfway gets `cut_off`.
+
+**No page at all.** A download or an empty answer gets `nothing_opened`. Its text is fixed too and names both, because Chrome doesn't tell Kavach which it was. `stillOn` beside it is the address of the page that is still open, masked like every address, and left out if the pass doesn't cover its site. Kavach can't cancel a download without the `downloads` permission, so it tells the agent that a file may have been saved.
 
 **Your turn: `hand_over`.** For passkeys, CAPTCHAs, codes by SMS or email, and anything you prefer to do yourself.
 - From then on every request is refused, and Kavach doesn't read the page.
