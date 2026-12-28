@@ -19,6 +19,7 @@ test.beforeEach(async () => {
 
 async function answer(name: "Yes" | "No") {
   const window = await approvalWindow(shared.kavach);
+  await expect(window.locator("#question")).toBeVisible(); // the window opens a moment before it knows the question
   const text = await window.locator("#question").innerText();
   await press(window, name);
   await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);

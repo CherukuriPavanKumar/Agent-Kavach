@@ -78,8 +78,9 @@ Each change counts from the moment its feature is built. Until then, version 1's
 
 - **Finding rewritten text.** Text from a public page that the agent rewrites, translates or encodes isn't noticed.
 - **Recognising every private site.** The signs are a login by Kavach, a finished handoff, a saved detail or hidden password on a page, and a "Log out" or "Sign out" button. A private page without them counts as public.
+- **Keeping a pass's agent from visiting any other site.** If a page sends it on, the other site has already loaded when Kavach asks. The agent learns nothing about it until you say yes. And a frame from another site is read as part of the page it is in.
 - **Closing every way out.** Which link is clicked or which option is chosen can carry information. So can a page's own scripts.
-- **Remembering across agent sessions.** If a conversation is continued in a new session, Kavach doesn't know what it read before.
+- **Remembering across agent sessions.** If a conversation is continued in a new session, Kavach doesn't know what it read before, or that its pass has ended. An agent with shell access could start a new session itself.
 - **Hiding what the user types in a handoff, if the page shows it afterwards.** Only the normal masking applies then.
 - **Two separate factors.** One-time codes in the same vault as the passwords are weaker than codes on another device.
 - **A complete receipt.** It says what Kavach did, not what the agent did elsewhere or does with what it read.

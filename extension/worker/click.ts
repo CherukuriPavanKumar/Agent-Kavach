@@ -1,17 +1,17 @@
 // The click tool, and the part of it that pressing Enter shares.
 import { refuse, type RefusalCode } from "../../shared/refusals.ts";
 import type { ClickTarget } from "../content-messages.ts";
-import { askUser } from "./approvals.ts";
 import { decideClick } from "./click-rules.ts";
 import { lastFill } from "./fill.ts";
 import { isKavachLogin } from "./fill-rules.ts";
-import { findItem, type ItemRef } from "./items.ts";
+import { findItem, siteOf, type ItemRef } from "./items.ts";
+import { clickInPass, decideInPass, type PassDecision } from "./pass-rules.ts";
 import type { Done } from "./record.ts";
 import { askContent, ifGone, kavachSite, lookAtPage, waitUntilSettled } from "./tab.ts";
 import { kavachTab, whileClicking } from "./tabs.ts";
-import type { Vault } from "./vault.ts";
+import { allow, ask, whyStopped, type Turn } from "./turn.ts";
 
-export async function click(id: number, vault: Vault, signal: AbortSignal): Promise<Done> {
+export async function click(id: number, turn: Turn): Promise<Done> {
   const pageSite = await kavachSite();
   if (!pageSite) return { result: refuse("no_page"), site: null };
   const item = await findItem(id);
@@ -19,42 +19,38 @@ export async function click(id: number, vault: Vault, signal: AbortSignal): Prom
 
   const no = (code: RefusalCode): Done => ({ result: refuse(code), site: siteOf(item, pageSite) });
   if (item.type !== "link" && item.type !== "button") return no("wrong_kind");
+  const problem = await allow({ sites: [pageSite, siteOf(item, pageSite)] }, turn);
+  if (problem) return no(problem);
   const target = await describe(item);
   if (!target || target.label !== item.label || target.kind !== item.type) return no("stale_id");
-  return act("click", item, target, pageSite, vault, signal);
-}
-
-/** A sandboxed frame has no site of its own, so it counts as part of the page that shows it. */
-export function siteOf(item: ItemRef, pageSite: string): string {
-  return item.frameOrigin === "null" ? pageSite : item.frameOrigin;
+  return act("click", item, target, pageSite, turn);
 }
 
 /** Asks you if the rules say so, clicks or presses Enter once, and waits to see whether anything changed. */
 export async function act(
-  tool: "click" | "press_enter", item: ItemRef, target: ClickTarget, pageSite: string, vault: Vault, signal: AbortSignal,
+  tool: "click" | "press_enter", item: ItemRef, target: ClickTarget, pageSite: string, turn: Turn,
 ): Promise<Done> {
   const site = siteOf(item, pageSite);
-  const no = (code: RefusalCode, approval?: Done["approval"]): Done => ({ result: refuse(code), site, approval });
+  const button = target.label || target.words;
+  const no = (code: RefusalCode): Done => ({ result: refuse(code), site, button });
   if (target.disabled) return no("wrong_kind");
 
-  let approval: Done["approval"];
-  const decision = decideClick({
+  const first = decideClick({
     ...target,
     kavachLogin: isKavachLogin({ ...target, documentId: item.documentId }, await lastFill()),
   });
+  const pass = await turn.pass.current();
+  const decision: PassDecision = pass ? decideInPass(first, clickInPass(target, item.frameOrigin), pass) : first;
   if (decision.ask) {
     const sendsTo = target.submitsTo === site ? null : target.submitsTo;
-    const label = target.label || target.words;
     const inSandbox = item.frameOrigin === "null";
-    const answer = await askUser({ kind: "click", by: tool, site, inSandbox, sendsTo, label, why: decision.why }, signal);
-    if (answer === "cancelled") return no("cancelled");
-    if (answer !== "yes") return no(answer === "no" ? "declined" : "no_answer", answer);
-    approval = answer;
+    const problem = await ask({ kind: "click", by: tool, site, inSandbox, sendsTo, label: button, why: decision.why }, turn);
+    if (problem) return no(problem);
   }
 
   const before = await lookAtPage();
-  if (signal.aborted) return no("cancelled", approval);
-  if ((await vault.state()) !== "unlocked") return no("locked", approval);
+  const stopped = await whyStopped(turn);
+  if (stopped) return no(stopped);
   // The page's script compares everything once more, right before it acts.
   const { result: done, newTab } = await whileClicking(async () => {
     const message = { do: tool, localId: item.localId, expected: target };
@@ -62,15 +58,16 @@ export async function act(
     if (done) await waitUntilSettled(item.documentId);
     return done;
   });
-  if (!done) return no("stale_id", approval);
+  if (!done) return no("stale_id");
 
+  const sent = { site, button, unasked: decision.ask ? undefined : decision.unasked };
   const stillLoading = (await kavachTab())?.status === "loading";
   // A page that doesn't answer now shows a message box, most likely because of this click.
   const changed = stillLoading || (await lookAtPage().catch(() => "stuck")) !== before;
   // The browser shows its reason in a small bubble, which isn't part of the page, so the agent can't read it.
-  if (!changed && target.invalidForm) return no("invalid_form", approval);
-  const approved = approval === "yes" || undefined;
-  return { result: { ok: true, tool, changed, approved, newTab }, site, approval };
+  if (!changed && target.invalidForm) return no("invalid_form"); // so nothing was sent
+  const approved = turn.asked.length > 0 || undefined;
+  return { result: { ok: true, tool, changed, approved, newTab }, ...sent };
 }
 
 /** Null if the page it was on has been left. */

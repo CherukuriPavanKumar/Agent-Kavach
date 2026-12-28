@@ -3,13 +3,13 @@
 import type { ToolRequest, ToolResult } from "../../shared/messages.ts";
 import { refuse, type RefusalCode } from "../../shared/refusals.ts";
 import type { FieldAnswer, FieldTarget } from "../content-messages.ts";
-import { askUser } from "./approvals.ts";
 import { checkLabelFill, checkVaultFill, parseValue, type LastFill } from "./fill-rules.ts";
-import { findItem, type ItemRef } from "./items.ts";
+import { findItem, siteOf, type ItemRef } from "./items.ts";
 import { knownLabel, maskOptions, noteFilledLogin } from "./outgoing.ts";
 import type { Done } from "./record.ts";
 import { sessionStore } from "./store.ts";
 import { askContent, ifGone, kavachSite } from "./tab.ts";
+import { allow, ask, whyStopped, type Turn } from "./turn.ts";
 import type { LoginInfo, Vault } from "./vault.ts";
 
 type FillRequest = Extract<ToolRequest, { tool: "fill" }>;
@@ -23,60 +23,86 @@ const APPROVED = "approvedDetails"; // in sessionStore, so locking the vault for
 
 /** What will be typed. A login stays closed until the moment it is needed. */
 type Source =
-  | { value: string | boolean | number; isPrivate: boolean; askFirst?: Approved }
+  | { value: string | boolean | number; isPrivate: boolean; label?: string; askFirst?: Approved }
   | { login: LoginInfo; part: "username" | "password" };
 type Planned = { item: ItemRef; field: FieldTarget; source: Source };
 
-export async function fill(request: FillRequest, vault: Vault, signal: AbortSignal): Promise<Done> {
+export async function fill(request: FillRequest, turn: Turn): Promise<Done> {
+  const { vault } = turn;
   const pageSite = await kavachSite();
   if (!pageSite) return { result: refuse("no_page"), site: null };
   let site = pageSite;
+  const no = (code: RefusalCode): Done => ({ result: refuse(code), site });
 
-  const plans: Planned[] = [];
+  const fields: { item: ItemRef; value: Value }[] = [];
   for (const { id, value } of request.fields) {
     const item = await findItem(id);
-    if (item && item.frameOrigin !== "null") site = item.frameOrigin;
-    const plan = item ? await planField(item, value, vault) : "stale_id";
-    if (typeof plan === "string") return { result: refuse(plan), site };
+    if (!item) return no("stale_id");
+    site = siteOf(item, pageSite);
+    fields.push({ item, value });
+  }
+  const outside = await allow({ sites: [pageSite, ...fields.map(({ item }) => siteOf(item, pageSite))] }, turn);
+  if (outside) return no(outside);
+
+  const plans: Planned[] = [];
+  for (const { item, value } of fields) {
+    const plan = await planField(item, value, turn);
+    if (typeof plan === "string") return no(plan);
     plans.push(plan);
   }
+  const problem = await askForValues(plans, turn);
+  if (problem) return no(problem);
 
-  const { approval, problem } = await askForDetails(plans, vault, signal);
-  if (problem) return { result: refuse(problem), site, approval };
-
-  const login = plans.flatMap(({ source }) => ("login" in source ? [source.login.name] : []))[0];
-  const done = (result: ToolResult): Done => ({ result, site, approval, login });
+  const [login] = loginsIn(plans);
+  const details = labelsIn(plans);
+  const done = (result: ToolResult): Done => ({ result, site, login, details: details.length > 0 ? details : undefined });
   for (const plan of plans) {
-    if (signal.aborted) return done(refuse("cancelled"));
-    if ((await vault.state()) !== "unlocked") return done(refuse("locked"));
+    const stopped = await whyStopped(turn);
+    if (stopped) return done(refuse(stopped));
     // The page may react to the first field by changing the next. Then the rest is not typed.
     const problem = await typeInto(plan, vault);
     if (problem) return done(refuse(problem));
     await noteTyped(plan);
   }
-  return done({ ok: true, tool: "fill", filled: plans.length, approved: approval === "yes" || undefined });
+  return done({ ok: true, tool: "fill", filled: plans.length, approved: turn.asked.length > 0 || undefined });
 }
 
-/** Asks you once about all values that are new to this site. Does nothing if there are none. */
-async function askForDetails(
-  plans: Planned[], vault: Vault, signal: AbortSignal,
-): Promise<{ approval?: Done["approval"]; problem?: RefusalCode }> {
-  const questions = plans.flatMap(({ source }) => ("askFirst" in source && source.askFirst ? [source.askFirst] : []));
-  if (questions.length === 0) return {};
-  // Each value is shown once, even if it goes into two fields.
-  const values = [...new Map(questions.map(({ label, value }) => [label, { label, value }])).values()];
-  const answer = await askUser({ kind: "details", site: questions[0]!.site, values }, signal);
-  if (answer === "cancelled") return { problem: "cancelled" };
-  if (answer !== "yes") return { approval: answer, problem: answer === "no" ? "declined" : "no_answer" };
-  if ((await vault.state()) !== "unlocked") return { approval: answer, problem: "locked" };
-  await sessionStore.set(APPROVED, [...(await approved()), ...questions]);
+/** Asks you about logins and details that aren't in the pass, and then about other values. Does nothing if there are none. */
+async function askForValues(plans: Planned[], turn: Turn): Promise<RefusalCode | null> {
+  const before = turn.asked.length;
+  const problem = (await allow({ logins: loginsIn(plans), details: labelsIn(plans).filter(isDetail) }, turn)) ?? (await askForNewSite(plans, turn));
+  if (problem || turn.asked.length === before) return problem;
 
   // The page had time to change meanwhile, and then none of it should be typed.
   for (const { item, field } of plans) {
     const now = await describe(item, "");
-    if (JSON.stringify(now?.field) !== JSON.stringify(field)) return { approval: answer, problem: "stale_id" };
+    if (JSON.stringify(now?.field) !== JSON.stringify(field)) return "stale_id";
   }
-  return { approval: answer };
+  return null;
+}
+
+/** Asks you once about all values that are new to this site. */
+async function askForNewSite(plans: Planned[], turn: Turn): Promise<RefusalCode | null> {
+  const questions = plans.flatMap(({ source }) => ("askFirst" in source && source.askFirst ? [source.askFirst] : []));
+  if (questions.length === 0) return null;
+  // Each value is shown once, even if it goes into two fields.
+  const values = [...new Map(questions.map(({ label, value }) => [label, { label, value }])).values()];
+  const problem = (await ask({ kind: "details", site: questions[0]!.site, values }, turn)) ?? (await whyStopped(turn));
+  if (!problem) await sessionStore.set(APPROVED, [...(await approved()), ...questions]);
+  return problem;
+}
+
+function loginsIn(plans: Planned[]): string[] {
+  return plans.flatMap(({ source }) => ("login" in source ? [source.login.name] : []));
+}
+
+function labelsIn(plans: Planned[]): string[] {
+  return plans.flatMap(({ source }) => ("label" in source && source.label ? [source.label] : []));
+}
+
+/** Whether a label stands for one of your saved details, and not for something found on a page. */
+function isDetail(label: string): boolean {
+  return label.startsWith("MY_");
 }
 
 /** The last login that was typed, to recognise the click that sends it. */
@@ -84,11 +110,11 @@ export async function lastFill(): Promise<LastFill | null> {
   return ((await sessionStore.get(LAST_FILL)) as LastFill | undefined) ?? null;
 }
 
-async function planField(item: ItemRef, value: Value, vault: Vault): Promise<Planned | RefusalCode> {
+async function planField(item: ItemRef, value: Value, turn: Turn): Promise<Planned | RefusalCode> {
   if (item.type === "link" || item.type === "button") return "wrong_kind";
   const answer = await describe(item, typeof value === "string" ? value : "");
   if (!answer || answer.field.type !== item.type || answer.label !== item.label) return "stale_id";
-  const source = await chooseSource(answer, value, vault);
+  const source = await chooseSource(answer, value, turn);
   return typeof source === "string" ? source : { item, field: answer.field, source };
 }
 
@@ -97,7 +123,7 @@ function describe({ documentId, localId }: ItemRef, text: string): Promise<Field
   return askContent<FieldAnswer | null>(documentId, { do: "describe_field", localId, text }).catch(ifGone(null));
 }
 
-async function chooseSource({ field, takesText }: FieldAnswer, value: Value, vault: Vault): Promise<Source | RefusalCode> {
+async function chooseSource({ field, takesText }: FieldAnswer, value: Value, { vault, pass }: Turn): Promise<Source | RefusalCode> {
   if (field.type === "checkbox") {
     const fits = typeof value === "boolean" && (value || field.inputType !== "radio"); // a radio can't be turned off
     return fits && field.editable ? { value, isPrivate: false } : "wrong_kind";
@@ -125,11 +151,13 @@ async function chooseSource({ field, takesText }: FieldAnswer, value: Value, vau
       if (!known) return "unknown_secret";
       const { value } = known;
       const problem = checkLabelFill(known.seenOn, field);
-      if (problem !== "new_site") return problem ?? { value, isPrivate: true };
       const { label } = wanted;
+      if (problem && problem !== "new_site") return problem;
+      // In a pass, a detail is allowed on all its sites. One that isn't in it yet is asked for later.
+      if (!problem || (isDetail(label) && (await pass.current()))) return { value, isPrivate: true, label };
       const site = field.frameOrigin;
       const saidYes = (await approved()).some((one) => one.label === label && one.value === value && one.site === site);
-      return { value, isPrivate: true, askFirst: saidYes ? undefined : { label, value, site } };
+      return { value, isPrivate: true, label, askFirst: saidYes ? undefined : { label, value, site } };
     }
   }
 }

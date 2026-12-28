@@ -9,6 +9,7 @@ import { clearBackup, onRestore } from "./backup.ts";
 import { ask, onSecondPress, onSubmit, problemOf } from "./ask.ts";
 import { clearEntries, loadEntries } from "./entries.ts";
 import { showHeld } from "./held.ts";
+import { showPass } from "./pass.ts";
 import { clearRecord, loadRecord } from "./record.ts";
 import { words } from "./words.ts";
 
@@ -35,6 +36,7 @@ let lockPressed = false;
 function show(answer: PanelAnswer): void {
   if (answer.vault !== screen) showScreen(answer.vault);
   showQuestion(answer.question);
+  showPass(answer);
   showHeld(answer.held ?? []);
 
   statusText.textContent = statusWords[answer.status];

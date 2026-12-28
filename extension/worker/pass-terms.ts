@@ -4,7 +4,7 @@ import type { PassTerms, ToolRequest } from "../../shared/messages.ts";
 import type { RefusalCode } from "../../shared/refusals.ts";
 import { siteFrom } from "./address.ts";
 
-export type PassRequest = Omit<Extract<ToolRequest, { tool: "request_pass" }>, "tool">;
+export type PassRequest = Extract<ToolRequest, { tool: "request_pass" }>;
 
 /** The full terms of a request, or why it can't be shown to you. "known" is what your vault has. */
 export function termsWanted(request: PassRequest, known: { logins: string[]; details: string[] }): PassTerms | RefusalCode {

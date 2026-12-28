@@ -32,6 +32,11 @@ export async function findItem(id: number): Promise<ItemRef | null> {
   return (await savedItems()).find((item) => item.id === id) ?? null;
 }
 
+/** A sandboxed frame has no site of its own, so it counts as part of the page that shows it. */
+export function siteOf(item: ItemRef, pageSite: string): string {
+  return item.frameOrigin === "null" ? pageSite : item.frameOrigin;
+}
+
 /** For a new agent session, which hasn't seen any numbers yet. */
 export async function forgetItems(): Promise<void> {
   await sessionStore.remove(ITEMS);

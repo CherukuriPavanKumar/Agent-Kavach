@@ -2,19 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toolRequestSchema } from "../../shared/messages.ts";
 import type { PassTerms } from "../../shared/messages.ts";
-import { asClaim, checkTerms, termsWanted } from "./pass-terms.ts";
+import { asClaim, checkTerms, termsWanted, type PassRequest } from "./pass-terms.ts";
 
+const tool = "request_pass";
 const known = { logins: ["shop"], details: ["MY_NAME", "MY_EMAIL"] };
 const wanted: PassTerms = {
   sites: ["https://shop.example", "https://maps.example"], logins: ["shop"], details: ["MY_NAME"], forms: true, messages: false, minutes: 30,
 };
 
 test("a request becomes full terms", () => {
-  assert.deepEqual(termsWanted({ goal: "x", sites: ["https://shop.example"] }, known), {
+  assert.deepEqual(termsWanted({ tool, goal: "x", sites: ["https://shop.example"] }, known), {
     sites: ["https://shop.example"], logins: [], details: [], forms: false, messages: false, minutes: 30,
   });
-  const request = {
-    goal: "x", sites: ["https://shop.example/cart?a=1", "https://SHOP.example", "http://localhost:47900/"],
+  const request: PassRequest = {
+    tool, goal: "x", sites: ["https://shop.example/cart?a=1", "https://SHOP.example", "http://localhost:47900/"],
     logins: ["shop", "shop"], details: ["MY_NAME", "[MY_NAME]"], forms: true, messages: true, minutes: 5,
   };
   assert.deepEqual(termsWanted(request, known), {
@@ -24,12 +25,12 @@ test("a request becomes full terms", () => {
 
 test("a request with a bad address, or something you don't have, is refused", () => {
   for (const site of ["shop.example", "", "https://*.example", "file:///etc/passwd", "https://[MY_NAME].example", "javascript:alert(1)", "https://me:pw@shop.example"]) {
-    assert.equal(termsWanted({ goal: "x", sites: ["https://shop.example", site] }, known), "bad_pass", site);
+    assert.equal(termsWanted({ tool, goal: "x", sites: ["https://shop.example", site] }, known), "bad_pass", site);
   }
-  assert.equal(termsWanted({ goal: " \n\u200B", sites: ["https://shop.example"] }, known), "bad_pass");
-  assert.equal(termsWanted({ goal: "x", sites: ["https://shop.example"], logins: ["bank"] }, known), "unknown_secret");
-  assert.equal(termsWanted({ goal: "x", sites: ["https://shop.example"], details: ["MY_PHONE"] }, known), "unknown_secret");
-  assert.equal(termsWanted({ goal: "x", sites: ["https://shop.example"], details: ["EMAIL_1"] }, known), "unknown_secret");
+  assert.equal(termsWanted({ tool, goal: " \n\u200B", sites: ["https://shop.example"] }, known), "bad_pass");
+  assert.equal(termsWanted({ tool, goal: "x", sites: ["https://shop.example"], logins: ["bank"] }, known), "unknown_secret");
+  assert.equal(termsWanted({ tool, goal: "x", sites: ["https://shop.example"], details: ["MY_PHONE"] }, known), "unknown_secret");
+  assert.equal(termsWanted({ tool, goal: "x", sites: ["https://shop.example"], details: ["EMAIL_1"] }, known), "unknown_secret");
 });
 
 test("the size of a request is limited", () => {

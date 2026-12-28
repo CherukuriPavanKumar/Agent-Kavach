@@ -90,14 +90,21 @@ li button {
   overflow-wrap: anywhere;
 }
 
+#pass:not([hidden]),
 #question:not([hidden]),
 #held:not([hidden]) {
+  margin-bottom: 16px;
   padding: 4px 16px 16px;
   border: 2px solid light-dark(#b3261e, #f2b8b5);
   border-radius: 8px;
   overflow-wrap: anywhere;
 }
 
+#pass.running {
+  border-color: light-dark(#1e6b3a, #a8dab5);
+}
+
+#pass h2,
 #question h2,
 #held h2 {
   margin-top: 8px;

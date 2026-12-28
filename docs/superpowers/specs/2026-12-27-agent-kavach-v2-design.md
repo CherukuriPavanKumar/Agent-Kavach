@@ -73,7 +73,9 @@ A refusal in step 5 is never turned into a question. A password on the wrong sit
 
 **Outside it, Kavach asks** and shows only what would be added: one site, one login or one detail. A yes adds only that. A site added later is not covered by the forms and messages choices, because you made those for the first list **[call]**.
 
-**The agent can't widen its pass.** A second `request_pass` during a pass is a question that lists only the additions.
+**The agent can't widen its pass.** A second `request_pass` during a pass is a question that lists only the additions. Those can be sites, logins and details. Forms, messages and more time can't be added: for that, you stop the pass and approve a new one.
+
+**Frames.** A frame from another site is read as part of the page it is in, also if that site isn't in the pass. Clicking or typing in it asks to add its site.
 
 **A pass ends** at its time limit, with "Stop now", when the vault locks, when the browser restarts, or when a new agent session starts. An action that is under way is cancelled if it hasn't happened yet.
 
@@ -96,7 +98,7 @@ Version 1's rules decide first. If they don't ask, Kavach asks only for a button
 |---|---|---|---|
 | Paying | pay, payment, buy, purchase, order, donate, subscribe, transfer | pay, payment, transfer, card number, cvv, cvc | card number, card code |
 | Deleting | delete, remove, deactivate, erase, close account | the same, and "can't be undone", "permanently" | |
-| Security | change, update, new or reset, near password, email, phone number or security | the same, and two-factor, 2FA, passkey, recovery | any password field, unless it is a login Kavach filled |
+| Security | change, update, new or reset, near password, email, phone number or security | the same, and two-factor, 2FA, passkey, recovery | any password field, unless it is a login Kavach filled and version 1 doesn't ask |
 
 **A message** is a click whose words include send, post, publish, reply, share or invite, or a form with a large text box **[call]**. It needs the "Send messages" choice.
 

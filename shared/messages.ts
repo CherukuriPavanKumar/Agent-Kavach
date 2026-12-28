@@ -94,8 +94,10 @@ export const pageSchema = z.strictObject({
   vault: z.array(z.string()), // names of logins allowed on this site
   part: z.int().positive(),
   parts: z.int().positive(),
-  // Only there if the agent has more than one tab.
-  tabs: z.array(z.strictObject({ id: z.int(), address: z.string(), current: z.boolean() })).optional(),
+  // Only there if the agent has more than one tab. One on a site outside the pass is listed without its address.
+  tabs: z
+    .array(z.strictObject({ id: z.int(), address: z.string(), outsidePass: z.literal(true).optional(), current: z.boolean() }))
+    .optional(),
   items: z.array(pageItemSchema),
 });
 export type Page = z.infer<typeof pageSchema>;

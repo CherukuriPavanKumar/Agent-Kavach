@@ -252,6 +252,8 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
   "/shop/address": shopPage("Delivery address", `<form method="post" action="/shop/address">
     <label>Full name <input id="name" name="name"></label><button>Continue</button></form>`),
   "/shop/payment": shopPage("Payment", `<form method="post" action="/shop/order"><button>Place order</button></form>`),
+  "/slow-form": `<title>Slow form</title><form method="post" action="/slow"><button>Go on</button></form>`,
+  "/leaves": ({ otherSite }) => `<title>Leaves</title><a href="${otherSite}/orders?token=abc123" target="_blank">Other site</a>`,
   "/shop/done": shopPage("Thank you", "<p>Your kettle is on its way.</p>"),
 
   // About 200,000 characters, with a button after every paragraph.

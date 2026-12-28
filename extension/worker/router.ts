@@ -1,22 +1,22 @@
 // Decides what happens to each request from the agent. Runs them one at a time.
 import type { ToolRequest, ToolResult } from "../../shared/messages.ts";
 import { refuse } from "../../shared/refusals.ts";
-import { checkAddress } from "./address.ts";
 import { click } from "./click.ts";
 import { pressEnter } from "./enter.ts";
 import { fill } from "./fill.ts";
 import { createQueue } from "./in-turn.ts";
-import { prepare } from "./outgoing.ts";
+import { openPage, switchTab } from "./navigate.ts";
+import { maskOptions, prepare } from "./outgoing.ts";
+import type { PassLog } from "./pass-log.ts";
 import type { PassKeeper } from "./pass.ts";
-import { readPage } from "./read-page.ts";
+import { read } from "./read-page.ts";
 import type { ActivityRecord, Done, RecordEntry } from "./record.ts";
 import { isPassWaiting, requestPass } from "./request-pass.ts";
-import { NotAnswering, openInKavachTab } from "./tab.ts";
-import { kavachTab, useTab } from "./tabs.ts";
+import { NotAnswering } from "./tab.ts";
 import type { Turn } from "./turn.ts";
 import type { Vault } from "./vault.ts";
 
-export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKeeper) {
+export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKeeper, passLog: PassLog) {
   const inTurn = createQueue();
 
   async function perform(request: ToolRequest, signal: AbortSignal): Promise<RecordEntry> {
@@ -25,14 +25,17 @@ export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKee
     const turn: Turn = { vault, pass, signal, asked: [] };
     try {
       const { result, ...rest } = await run(request, turn);
+      const { button, site } = rest;
+      // The words on a button come from the page, so they are masked before they are kept.
+      if (button !== undefined) rest.button = (await maskOptions([button], site ?? "", vault))[0]!;
       about = rest;
       sent = await prepare(result, vault, request.tool === "read_page" ? request.part : undefined);
     } catch (error) {
       if (!(error instanceof NotAnswering)) logPlace(error);
       sent = refuse(error instanceof NotAnswering ? "not_answering" : "internal");
     }
-    const approval = turn.asked.at(-1)?.answer;
-    return { time: Date.now(), tool: request.tool, approval, ...about, outcome: sent.ok ? "ok" : sent.code, sent };
+    const asked = turn.asked.length > 0 ? turn.asked : undefined;
+    return { time: Date.now(), tool: request.tool, asked, ...about, outcome: sent.ok ? "ok" : sent.code, sent };
   }
 
   return {
@@ -42,8 +45,15 @@ export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKee
         const untilLock = vault.untilLock(); // before the check, so that no lock is missed
         if ((await vault.state()) !== "unlocked") return refuse("locked");
         await vault.touch();
-        const entry = await perform(request, AbortSignal.any([signal, untilLock]));
-        if (!untilLock.aborted) await record.addEntry(entry);
+        const passBefore = await pass.current(); // before the next line, because it can end one whose time is up
+        const untilEnd = pass.untilEnd();
+        const entry = await perform(request, AbortSignal.any([signal, untilLock, untilEnd]));
+        if (untilEnd.aborted) Object.assign(entry, { outcome: "pass_ended", sent: refuse("pass_ended") });
+        if (!untilLock.aborted) {
+          await record.addEntry(entry);
+          const inPass = passBefore ?? (await pass.current()); // it may have begun with this request
+          if (inPass) await passLog.add(entry, inPass.id);
+        }
         if (!untilLock.aborted) return entry.sent;
         // Locking made Kavach forget which passwords to hide, so this result can't be trusted, even if you have
         // unlocked again. What the request has remembered since then goes too.
@@ -60,37 +70,25 @@ export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKee
 }
 
 async function run(request: ToolRequest, turn: Turn): Promise<Done> {
-  const { vault, signal } = turn;
-  if (request.tool !== "request_pass" && isPassWaiting()) return { result: refuse("pass_waiting"), site: null };
+  if (request.tool !== "request_pass") {
+    if (isPassWaiting()) return { result: refuse("pass_waiting"), site: null };
+    if (await turn.pass.isStopped()) return { result: refuse("pass_ended"), site: null };
+  }
   switch (request.tool) {
-    case "request_pass": {
-      const { tool, ...wanted } = request;
-      return { result: await requestPass(wanted, turn), site: null };
-    }
-    case "open_page": {
-      const address = checkAddress(request.address);
-      if (!address) return { result: refuse("bad_address"), site: null };
-      await openInKavachTab(address);
-      const arrived = checkAddress((await kavachTab())?.url ?? "") ?? address; // it may have moved on
-      return { result: { ok: true, tool: "open_page", address: arrived }, site: new URL(arrived).origin };
-    }
-    case "read_page": {
-      const page = await readPage(vault);
-      if (!page) return { result: refuse("no_page"), site: null };
-      return { result: { ok: true, tool: "read_page", page }, site: new URL(page.address).origin };
-    }
+    case "open_page":
+      return openPage(request.address, turn);
+    case "read_page":
+      return read(turn);
     case "click":
-      return click(request.id, vault, signal);
-    case "switch_tab": {
-      const tab = await useTab(request.id);
-      if (!tab) return { result: refuse("no_such_tab"), site: null };
-      const address = tab.url ?? ""; // Chrome only tells it for web pages
-      return { result: { ok: true, tool: "switch_tab", address }, site: address ? new URL(address).origin : null };
-    }
+      return click(request.id, turn);
     case "press_enter":
-      return pressEnter(request.id, vault, signal);
+      return pressEnter(request.id, turn);
     case "fill":
-      return fill(request, vault, signal);
+      return fill(request, turn);
+    case "switch_tab":
+      return switchTab(request.id, turn);
+    case "request_pass":
+      return { result: await requestPass(request, turn), site: null };
   }
 }
 

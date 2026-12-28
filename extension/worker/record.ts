@@ -3,6 +3,7 @@
 import type { ToolResult } from "../../shared/messages.ts";
 import type { RefusalCode } from "../../shared/refusals.ts";
 import type { Store } from "./store.ts";
+import type { Asked } from "./turn.ts";
 
 export const RECORD = "record"; // in session storage
 /** Chrome allows 10 MB in session storage, for everything together. */
@@ -12,13 +13,16 @@ export const MAX_CHARS = 4_000_000;
 export type Done = {
   result: ToolResult;
   site: string | null; // where it happened
-  approval?: "yes" | "no" | "no_answer"; // if you were asked
   login?: string; // the name of the login that was used, never what is in it
+  details?: string[]; // the labels of the values that were used
+  button?: string; // what was clicked
+  unasked?: "form" | "message"; // sent without a question, because the pass allows it
 };
 
 export type RecordEntry = Omit<Done, "result"> & {
   time: number;
   tool: string;
+  asked?: Asked[]; // what you were asked, and what you answered
   outcome: "ok" | RefusalCode;
   sent: ToolResult; // exactly what the agent got
 };

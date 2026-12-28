@@ -27,6 +27,7 @@ export async function allow(need: Extra, turn: Turn): Promise<RefusalCode | null
   if (!pass) return turn.signal.aborted ? "cancelled" : null; // it has just ended, or there was none
   const add = missingFrom(pass, need);
   if (Object.keys(add).length === 0) return null;
+  if (add.sites?.includes("null")) return "no_page"; // it isn't on any site, so it can't be added
 
   const untilLock = turn.vault.untilLock();
   const mayType = [...pass.details, ...(add.details ?? [])];
@@ -35,6 +36,13 @@ export async function allow(need: Extra, turn: Turn): Promise<RefusalCode | null
   const wider = await turn.pass.add(add);
   if (untilLock.aborted) await turn.pass.end(); // the lock may have come just before it was saved
   return wider && !turn.signal.aborted ? null : "cancelled";
+}
+
+/** Call this right before anything happens: the request may have been stopped meanwhile. Gives null if it may go on. */
+export async function whyStopped({ vault, pass, signal }: Turn): Promise<RefusalCode | null> {
+  await pass.current(); // ends it if its time is up, which aborts the signal
+  if ((await vault.state()) !== "unlocked") return "locked";
+  return signal.aborted ? "cancelled" : null;
 }
 
 /** The details behind some labels, for you to see. */

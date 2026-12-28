@@ -344,7 +344,7 @@ addToLog(entry: RecordEntry, pass: Pass): Promise<void>;  logOf(passId: string):
 allowSite(site: string, signal: AbortSignal): Promise<Done["approval"] | null>   // asks to add it, if there is a pass
 ```
 
-- [ ] **Step 1: Write the failing tests.** The shop: login, product with "Add to cart", cart with "Checkout", address form with "Continue", payment page with "Place order", and a "Log out" link everywhere.
+- [x] **Step 1: Write the failing tests.** The shop: login, product with "Add to cart", cart with "Checkout", address form with "Continue", payment page with "Place order", and a "Log out" link everywhere.
 
 | Test | Must hold |
 |---|---|
@@ -360,10 +360,22 @@ allowSite(site: string, signal: AbortSignal): Promise<Done["approval"] | null>  
 | `a new agent session` | Gets no pass, and isn't stopped |
 | `without a pass nothing changes` | "Add to cart" asks as in version 1 |
 
-- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement** the order in spec section 3. Combine `pass.untilEnd()` with the signals in the router. Check the site after loading as well as before. The panel shows the goal as the agent's claim, the sites, the time left and "Stop now".
-- [ ] **Step 4: Run everything.** PASS.
-- [ ] **Step 5: Commit.** `Enforce the pass on every action`
+- [x] **Step 2: Run them.** FAIL. **Step 3: Implement** the order in spec section 3. Combine `pass.untilEnd()` with the signals in the router. Check the site after loading as well as before. The panel shows the goal as the agent's claim, the sites, the time left and "Stop now".
+- [x] **Step 4: Run everything.** PASS.
+- [x] **Step 5: Commit.** `Enforce the pass on every action`
 - [ ] **Step 6: Fresh review of Stage 3** against the brief, spec and threat model. Fix real problems, commit.
+
+**Decided while building Stage 3**
+- **The user's four attacks** (widening, acting after the end, a goal that imitates Kavach, an old pass in a new session) were written before any code. They are in `tests/e2e/pass-attacks.spec.ts`.
+- **Three more files:** `pass-terms.ts` checks what is asked for and what you made of it, `turn.ts` is what a tool needs for one request (it asks you, and checks the pass), and `navigate.ts` has `open_page` and `switch_tab`. `additions` and `allowSite` became `missingFrom` and `allow`.
+- **Only sites, logins and details can be added to a pass.** For forms, messages or more time, you stop it and approve a new one.
+- **If you answer between two calls,** the pass begins at once, and the answer waits for the agent's next call. What you took out isn't asked for again by that call.
+- **A frame from another site** is read as part of the page, as in version 1. To click or fill in it, its site must be in the pass.
+- **A tab on a site outside the pass** is listed with `outsidePass` and without its address.
+- **A detail** in the pass may be typed on all its sites, also one added later. The question that adds a site says so.
+- **Any password field in a form** is a security sign, found in the page's script. A script's button inside a form gets the same look around as one that sends it.
+- The record's `approval` became `asked`, because one request can now lead to two questions.
+- The time limit is tested with a real one-minute pass.
 
 ---
 

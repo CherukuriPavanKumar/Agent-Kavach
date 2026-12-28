@@ -4,6 +4,7 @@ import { forgetItems } from "./items.ts";
 import { startLink } from "./link.ts";
 import { forgetLabels } from "./outgoing.ts";
 import { createPanelAnswers } from "./panel-answers.ts";
+import { createPassLog } from "./pass-log.ts";
 import { createPassKeeper } from "./pass.ts";
 import { createRecord } from "./record.ts";
 import { dropPassRequest } from "./request-pass.ts";
@@ -21,7 +22,7 @@ const vault = createVault({ local: localStore, session: sessionStore, now: Date.
 const record = createRecord(sessionStore);
 const agent = createAgentSession({ local: localStore, session: sessionStore });
 const pass = createPassKeeper({ session: sessionStore, agent, now: Date.now, setAlarm: setPassAlarm });
-const router = createRouter(vault, record, pass);
+const router = createRouter(vault, record, pass, createPassLog(sessionStore));
 const link = startLink(router.handleRequest, (id) => agent.arrive(id, () => router.startSession(forgetSession)));
 const answer = createPanelAnswers(vault, link, record, pass);
 

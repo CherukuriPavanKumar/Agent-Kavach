@@ -18,7 +18,8 @@ type Pending = {
 let pending: Pending | null = null; // also after your answer, until the agent has got it
 
 export async function requestPass(request: PassRequest, turn: Turn): Promise<ToolResult> {
-  if (pending?.isOpen || pending?.request === JSON.stringify(request)) return waitForAnswer(pending, turn);
+  const written = JSON.stringify(request);
+  if (pending?.isOpen || pending?.request === written) return waitForAnswer(pending, turn);
 
   const logins = (await turn.vault.logins()).map(({ name }) => name);
   const details = (await turn.vault.details()).map(({ label }) => label);
@@ -32,7 +33,7 @@ export async function requestPass(request: PassRequest, turn: Turn): Promise<Too
   }
   const question = { kind: "pass" as const, goal: asClaim(request.goal), wanted, values: await valuesOf(wanted.details, turn.vault) };
   const drop = new AbortController();
-  const mine: Pending = { request: JSON.stringify(request), isOpen: true, drop, outcome: Promise.resolve("internal") };
+  const mine: Pending = { request: written, isOpen: true, drop, outcome: Promise.resolve("internal") };
   mine.outcome = askAndBegin(mine, question, turn).catch(() => "internal");
   pending = mine;
   return waitForAnswer(mine, turn);

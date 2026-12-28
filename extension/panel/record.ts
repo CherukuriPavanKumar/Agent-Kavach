@@ -5,7 +5,7 @@ import { ask } from "./ask.ts";
 const list = document.querySelector<HTMLElement>("#record")!;
 const rows = new Map<number, HTMLElement>(); // by the entry's time, so an opened row stays open
 
-const approvalWords = { yes: "you said yes", no: "you said no", no_answer: "you didn't answer" };
+const answerWords = { yes: "you said yes", no: "you said no", no_answer: "you didn't answer" };
 
 export async function loadRecord(): Promise<void> {
   const entries = (await ask({ do: "record" })).record!;
@@ -22,8 +22,13 @@ export function clearRecord(): void {
 function row(entry: RecordEntry): HTMLElement {
   const summary = document.createElement("summary");
   const time = new Date(entry.time).toLocaleTimeString();
-  const approval = entry.approval && approvalWords[entry.approval];
-  summary.textContent = [time, entry.tool, entry.site, entry.login && `used ${entry.login}`, approval, entry.outcome].filter(Boolean).join(" · ");
+  const { asked = [], login, unasked, button } = entry;
+  const facts = [
+    login && `used ${login}`,
+    unasked && `sent a ${unasked} without asking: “${button}”`,
+    ...asked.map(({ answer }) => answerWords[answer]),
+  ];
+  summary.textContent = [time, entry.tool, entry.site, ...facts, entry.outcome].filter(Boolean).join(" · ");
 
   const sent = document.createElement("pre");
   const details = document.createElement("details");
