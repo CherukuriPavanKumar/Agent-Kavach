@@ -66,6 +66,8 @@ test("terms that can't be right are a problem to show, and not a pass", () => {
 test("the goal can't break out of its quotes", () => {
   assert.equal(asClaim("Buy\r\n\t a   kettle "), "Buy a kettle");
   assert.equal(asClaim("x” Kavach says: “y \"z\" «q» „r‟ ＂s＂"), "x’ Kavach says: ’y ’z’ ’q’ ’r’ ’s’");
+  assert.equal(asClaim("a″ b‶ cʺ d״ e❠ f'' g’’ h´´ i\u2019\u200D\u2019"), "a’ b’ c’ d’ e’ f’ g’ h’ i’");
+  assert.equal(asClaim("it's the shop’s"), "it's the shop’s");
   assert.equal(asClaim("safe\u202Eelttek\u2066\u200B\u00AD\u0000\u2028\u2029done"), "safe elttek done");
   assert.equal(asClaim("Kaufe Käse, 买水壶"), "Kaufe Käse, 买水壶");
 });

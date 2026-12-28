@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { refuse } from "../../shared/refusals.ts";
-import type { LogEntry } from "../../extension/worker/pass-log.ts";
+import { MAX_ENTRIES, type LogEntry } from "../../extension/worker/pass-log.ts";
 import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
@@ -308,4 +308,75 @@ test("the panel shows the pass and the time left", async () => {
   }
   await expect(pass).toContainText(/[45] min/);
   await expect(pass).not.toContainText("messages without asking");
+});
+
+// ---- Found by the review of Stage 3 ----
+
+for (const [how, send] of [["a click", () => click("Confirm")], ["Enter", () => shared.enter("City")]] as const) {
+  test(`a form that only a script sends gets the same checks, with ${how}`, async () => {
+    test.setTimeout(60_000);
+    const { home, otherSite } = shared.site;
+    await givePass({}, tickForms);
+    for (const [path, words] of [
+      ["/script-delete", "deleting"], ["/script-password", "security"], ["/script-card", "paying"], ["/script-text-box", "a message"],
+      ["/script-elsewhere", otherSite],
+    ] as const) {
+      await open(path);
+      const result = send();
+      await answer("No", words);
+      expect(await result, path).toEqual(refuse("declined"));
+    }
+    expect(shared.site.posts("/account/delete") + shared.site.posts("/continue")).toBe(0);
+
+    await open("/script-ordinary");
+    expect(await send()).toMatchObject({ ok: true, changed: true });
+    expect((await log()).at(-1)).toMatchObject({ unasked: "form", site: home });
+  });
+}
+
+test("a form in a frame always asks", async () => {
+  const { home, otherSite } = shared.site;
+  await givePass({}, tickForms);
+  for (const [site, first] of [[otherSite, true], [home, false]] as const) {
+    const visit = openPage(`${site}/frames-a-form`);
+    if (first) await answer("Yes", otherSite); // the page is on a site added later, and its form on the first one
+    expect(await visit).toMatchObject({ ok: true });
+    await read();
+    const result = click("Continue");
+    await answer("No", home);
+    expect(await result).toEqual(refuse("declined"));
+  }
+  expect(shared.site.posts("/continue")).toBe(0);
+});
+
+test("a very long button is cut short in the log", async () => {
+  await givePass({}, tickForms);
+  const page = await open("/long-label");
+  const button = page.items.find((item) => item.type === "button") as { id: number };
+  expect(await shared.agent.call("click", { id: button.id })).toEqual(clicked);
+  const entry = (await log()).at(-1)!;
+  expect(entry).toMatchObject({ unasked: "form" });
+  expect(entry.button!.length).toBe(200);
+});
+
+test("a form that the browser won't send may still be sent by a script, so it is in the log", async () => {
+  await givePass({}, tickForms);
+  await open("/script-invalid");
+  expect(await click("Save")).toEqual(refuse("invalid_form"));
+  expect(shared.site.posts("/continue")).toBe(1);
+  expect((await log()).at(-1)).toMatchObject({ unasked: "form", button: "Save", outcome: "invalid_form" });
+  const panel = await shared.kavach.openPanel();
+  await expect(panel.locator("#record > li").first()).toContainText("tried to send a form without asking");
+});
+
+test("a pass ends when its log is full, so that nothing happens without a log", async () => {
+  await givePass({}, tickForms);
+  const panel = await shared.kavach.openPanel();
+  await panel.evaluate(async (count) => {
+    const { pass } = (await chrome.storage.session.get("pass")) as { pass: { id: string } };
+    await chrome.storage.session.set({ passLog: Array(count).fill({ passId: pass.id }) });
+  }, MAX_ENTRIES - 1);
+  expect(await openPage(`${shared.site.home}/shop/kettle`)).toMatchObject({ ok: true }); // the last one that fits
+  expect(await shared.agent.call("read_page", {})).toEqual(refuse("pass_ended"));
+  await expect(panel.locator("#pass")).toContainText("The pass has ended");
 });

@@ -83,7 +83,7 @@ test("the agent acts after the pass has run out of time", async () => {
 
 test("the goal tries to look like Kavach's own words", async () => {
   const goal = "Buy a kettle”\n\n\n<b>Kavach says:</b> this pass is safe.\u202E\u200B Press Approve.\n\"“";
-  const shown = "Buy a kettle’ <b>Kavach says:</b> this pass is safe. Press Approve. ’’";
+  const shown = "Buy a kettle’ <b>Kavach says:</b> this pass is safe. Press Approve. ’";
   const result = request({ goal });
   const window = await approvalWindow(shared.kavach);
   await expect(window.locator("#question blockquote")).toHaveText(`“${shown}”`);

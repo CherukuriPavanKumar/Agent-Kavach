@@ -23,9 +23,10 @@ function row(entry: RecordEntry): HTMLElement {
   const summary = document.createElement("summary");
   const time = new Date(entry.time).toLocaleTimeString();
   const { asked = [], login, unasked, button } = entry;
+  const tried = entry.outcome === "invalid_form"; // the browser didn't send it, but the page's script may have
   const facts = [
     login && `used ${login}`,
-    unasked && `sent a ${unasked} without asking: “${button}”`,
+    unasked && `${tried ? "tried to send" : "sent"} a ${unasked} without asking: “${button}”`,
     ...asked.map(({ answer }) => answerWords[answer]),
   ];
   summary.textContent = [time, entry.tool, entry.site, ...facts, entry.outcome].filter(Boolean).join(" · ");

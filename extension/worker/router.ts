@@ -16,6 +16,8 @@ import { NotAnswering } from "./tab.ts";
 import type { Turn } from "./turn.ts";
 import type { Vault } from "./vault.ts";
 
+const MAX_BUTTON = 200; // characters kept in the record and the log, so that a page can't fill them
+
 export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKeeper, passLog: PassLog) {
   const inTurn = createQueue();
 
@@ -27,7 +29,7 @@ export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKee
       const { result, ...rest } = await run(request, turn);
       const { button, site } = rest;
       // The words on a button come from the page, so they are masked before they are kept.
-      if (button !== undefined) rest.button = (await maskOptions([button], site ?? "", vault))[0]!;
+      if (button !== undefined) rest.button = (await maskOptions([button], site ?? "", vault))[0]!.slice(0, MAX_BUTTON);
       about = rest;
       sent = await prepare(result, vault, request.tool === "read_page" ? request.part : undefined);
     } catch (error) {
@@ -50,9 +52,9 @@ export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKee
         const entry = await perform(request, AbortSignal.any([signal, untilLock, untilEnd]));
         if (untilEnd.aborted) Object.assign(entry, { outcome: "pass_ended", sent: refuse("pass_ended") });
         if (!untilLock.aborted) {
-          await record.addEntry(entry);
           const inPass = passBefore ?? (await pass.current()); // it may have begun with this request
-          if (inPass) await passLog.add(entry, inPass.id);
+          if (inPass && !(await passLog.add(entry, inPass.id))) await pass.end(); // nothing may happen without a log
+          await record.addEntry(entry);
         }
         if (!untilLock.aborted) return entry.sent;
         // Locking made Kavach forget which passwords to hide, so this result can't be trusted, even if you have

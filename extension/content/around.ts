@@ -1,7 +1,7 @@
 // Looks around a button for signs that it does something serious: in the title, headings, nearby text, and its form.
 import { dangersAround, dangersInAddress, type Danger } from "../worker/danger.ts";
 import { isField } from "./describe.ts";
-import { headingsAbove, submitterOf } from "./forms.ts";
+import { headingsAbove, type Submitter } from "./forms.ts";
 import { isLike, own } from "./own.ts";
 import { isTextVisible, isVisible } from "./visible.ts";
 
@@ -31,9 +31,10 @@ export function hasTextBox(element: Element, form: HTMLFormElement | null): bool
   return boxes.some((box) => box.matches(TEXT_BOX) && isVisible(box));
 }
 
-/** The form around something to click, also if only the page's script knows that they belong together. */
+/** The form that a button or field belongs to, also if only the page's script would send it. */
 export function formAround(element: Element): HTMLFormElement | null {
-  return submitterOf(element)?.form ?? element.closest("form");
+  const owner = element.closest<Submitter | HTMLSelectElement | HTMLTextAreaElement>("button, input, select, textarea");
+  return owner?.form ?? element.closest("form");
 }
 
 function isCardField(field: Element): boolean {

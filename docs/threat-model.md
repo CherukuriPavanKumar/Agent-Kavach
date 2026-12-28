@@ -63,7 +63,8 @@ Each change counts from the moment its feature is built. Until then, version 1's
   - Version 1 asks before every form it can't judge. Inside a pass, Kavach doesn't ask if the user turned on "Send forms without asking" for that pass.
   - The choice is separate, off at first, and covers only the sites approved with that pass.
   - Kavach still asks if it sees signs of paying, deleting or a security change on the button, in the title, headings, nearby text or fields, or in the form's address. It also asks if the button has no readable label.
-  - **What can go wrong:** a harmful form without any such sign is sent without a question. Account settings that aren't about security, such as a display name, are changed without a question.
+  - **What can go wrong:** a harmful form without any such sign is sent without a question. Account settings that aren't about security, such as a display name, are changed without a question. A page's own script can also send something other than what its button and form show.
+  - A form in a frame always asks.
   - The receipt lists every form sent this way.
 - **Login exception, one more case:** the first page of a two-page login. Kavach filled the username on that login's own site, it is the only field to fill in, the form has no password field and goes to an allowed site, the button only says something like "Next", and nothing around it is a danger sign.
 

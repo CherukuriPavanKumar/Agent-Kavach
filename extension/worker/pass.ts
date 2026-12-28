@@ -78,7 +78,9 @@ export function createPassKeeper({ session, agent, now, setAlarm }: Parts) {
 
   /** You let the agent go on under the rules for no pass. */
   function continueWithout(): Promise<void> {
-    return agent.note("hadPass", false);
+    return inTurn(async () => {
+      if (!(await saved())) await agent.note("hadPass", false); // a new pass may have begun just before you pressed it
+    });
   }
 
   /** Aborted when the pass ends, so that whatever is under way can stop. */

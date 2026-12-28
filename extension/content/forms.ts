@@ -86,6 +86,11 @@ export function headingsAbove(element: Element): string {
   return [titleOfPage(), ...above.map(visibleText)].join(" · ");
 }
 
-function originOf(address: string): string {
+/** Where a form goes if nothing else is said. Null without a form. */
+export function addressOf(form: HTMLFormElement | null): string | null {
+  return form && own(form, "action");
+}
+
+export function originOf(address: string): string {
   return URL.canParse(address) ? new URL(address).origin : "null";
 }

@@ -32,11 +32,12 @@ export function checkTerms(terms: PassTerms | undefined, wanted: PassTerms): Pas
   return { ...terms, sites: unique(sites) };
 }
 
-/** The agent's words as one plain line that can't look like Kavach's own: no line breaks, nothing invisible, no closing quote. */
+/** The agent's words as one plain line that can't look like Kavach's own: no line breaks, nothing invisible, no double quotes. */
 export function asClaim(text: string): string {
   return text
-    .replace(/["“”„‟«»＂〝〞〟❝❞]/g, "’")
+    .replace(/["“”„‟«»＂〝〞〟❝❞❠″‴‶‷⁗ʺ״]/g, "’")
     .replace(/(?:(?![\u200C\u200D])[\p{C}\p{Z}\s])+/gu, " ") // but Hindi, for example, needs these two invisible letters
+    .replace(/['’‘‛`´ʹʼ′‵＇](?:[\u200C\u200D]*['’‘‛`´ʹʼ′‵＇])+/g, "’") // two single quotes look like a double one
     .trim();
 }
 

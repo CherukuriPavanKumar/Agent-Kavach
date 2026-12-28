@@ -363,7 +363,7 @@ allowSite(site: string, signal: AbortSignal): Promise<Done["approval"] | null>  
 - [x] **Step 2: Run them.** FAIL. **Step 3: Implement** the order in spec section 3. Combine `pass.untilEnd()` with the signals in the router. Check the site after loading as well as before. The panel shows the goal as the agent's claim, the sites, the time left and "Stop now".
 - [x] **Step 4: Run everything.** PASS.
 - [x] **Step 5: Commit.** `Enforce the pass on every action`
-- [ ] **Step 6: Fresh review of Stage 3** against the brief, spec and threat model. Fix real problems, commit.
+- [x] **Step 6: Fresh review of Stage 3** against the brief, spec and threat model. Fix real problems, commit.
 
 **Decided while building Stage 3**
 - **The user's four attacks** (widening, acting after the end, a goal that imitates Kavach, an old pass in a new session) were written before any code. They are in `tests/e2e/pass-attacks.spec.ts`.
@@ -376,6 +376,8 @@ allowSite(site: string, signal: AbortSignal): Promise<Done["approval"] | null>  
 - **Any password field in a form** is a security sign, found in the page's script. A script's button inside a form gets the same look around as one that sends it.
 - The record's `approval` became `asked`, because one request can now lead to two questions.
 - The time limit is tested with a real one-minute pass.
+- **Found by the fresh review, and fixed:** Enter, and buttons that only a script gives a meaning, skipped some checks of the form around them. A form in a frame could go out without a question on a site added later, so a form in a frame now always asks. A page with huge button texts could fill the log, so button texts are cut at 200 characters, and a pass whose log is full ends (1000 requests). A form the browser refused, but a script may have sent, is now logged. "Continue without a pass" does nothing during a pass.
+- **Known and left:** if Chrome's 10 MB for session storage are used up at the very moment a form is sent, that one form is missing from the log. The pass then ends.
 
 ---
 

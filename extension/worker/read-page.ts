@@ -38,7 +38,7 @@ async function readPage(vault: Vault, pass: Pass | null): Promise<Page | null> {
   const refs = placed.flatMap(({ item, frame }): Omit<ItemRef, "id">[] => {
     if (!("localId" in item)) return [];
     const { localId, label, type } = item;
-    return [{ documentId: frame.documentId, frameOrigin: frame.origin, localId, label, type }];
+    return [{ documentId: frame.documentId, frameOrigin: frame.origin, inFrame: frame.path.length > 0, localId, label, type }];
   });
   const ids = (await rememberItems(refs)).values();
 

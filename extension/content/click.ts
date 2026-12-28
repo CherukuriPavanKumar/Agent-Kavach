@@ -2,7 +2,7 @@
 import type { ClickTarget } from "../content-messages.ts";
 import { allText, describe, elementOf, isSame, tidy, visibleText } from "./describe.ts";
 import { dangersNear, formAround, hasTextBox } from "./around.ts";
-import { formFacts, submitterOf } from "./forms.ts";
+import { addressOf, formFacts, originOf, submitterOf } from "./forms.ts";
 import { own } from "./own.ts";
 
 /** Gives null if it is gone, can't be seen, or is no longer something to click. */
@@ -11,6 +11,8 @@ export function describeClick(localId: number): ClickTarget | null {
   const item = element && describe(element);
   if (!item || (item.type !== "link" && item.type !== "button")) return null;
   const form = formFacts(element);
+  const around = formAround(element);
+  const formAddress = form.goesTo ?? addressOf(around);
   const goesTo = form.goesTo ?? element.closest("a, area")?.getAttribute("href") ?? null;
   return {
     kind: item.type,
@@ -19,8 +21,9 @@ export function describeClick(localId: number): ClickTarget | null {
     disabled: item.disabled ?? false,
     ...form,
     goesTo,
-    around: dangersNear(element, formAround(element), form.goesTo),
-    message: hasTextBox(element, formAround(element)),
+    formSite: formAddress && originOf(formAddress),
+    around: dangersNear(element, around, formAddress),
+    message: hasTextBox(element, around),
   };
 }
 

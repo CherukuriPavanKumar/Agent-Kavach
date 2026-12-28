@@ -44,6 +44,7 @@ export type ClickTarget = Omit<ClickFacts, "kavachLogin"> & {
   disabled: boolean;
   formId: number | null; // the form it would send
   submitsTo: string | null; // the site that form goes to
+  formSite: string | null; // the site that the form around it goes to, also if only the page's script would send it
   invalidForm: boolean; // the browser itself won't send it as it is now
   passwordFields: number;
   choices: number[]; // the fields in the form that a person could fill in

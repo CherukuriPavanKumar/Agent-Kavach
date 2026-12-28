@@ -10,6 +10,7 @@ export type ItemRef = {
   id: number;
   documentId: string; // Chrome's name for one loaded document. Loading the page again gives a new one.
   frameOrigin: string;
+  inFrame: boolean; // not in the page itself
   localId: number; // the element's number inside that document
   label: string; // the real one, not masked
   type: PageItem["type"];

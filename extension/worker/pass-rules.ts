@@ -17,7 +17,8 @@ export type Pass = PassTerms & {
 export type PassClick = {
   kind: "link" | "button";
   site: string; // of the page or frame it is on. "null" for a frame without a site of its own.
-  submitsTo: string | null; // null if it sends no form, or if only the page's script knows
+  submitsTo: string | null; // null if there is no form around it. Then only the page's script knows.
+  inFrame: boolean;
   hasLabel: boolean;
   buttonWords: string;
   around: Danger[];
@@ -38,17 +39,19 @@ export function decideInPass(first: ClickDecision, click: PassClick, pass: Pass)
 
   const isMessage = click.message || readings(click.buttonWords).some((text) => MESSAGE_WORD.test(text));
   const isAllowed = isMessage ? pass.messages : pass.forms;
-  const isCovered = [click.site, click.submitsTo ?? click.site].every((site) => pass.startSites.includes(site));
+  // The page around a frame could say what the form in it really does, and the frame can't see that. So it always asks.
+  const isCovered = !click.inFrame && [click.site, click.submitsTo ?? click.site].every((site) => pass.startSites.includes(site));
   if (!isAllowed || !isCovered) return { ask: true, why: isMessage ? "message" : first.why };
   return { ask: false, unasked: isMessage ? "message" : "form" };
 }
 
 /** What the rules need to know about a click, from what the page's script has found. */
-export function clickInPass(target: ClickTarget, site: string): PassClick {
+export function clickInPass(target: ClickTarget, place: { site: string; inFrame: boolean }): PassClick {
+  const kind = leadsToPage(target) ? "link" : "button";
   return {
-    kind: leadsToPage(target) ? "link" : "button",
-    site,
-    submitsTo: target.submitsTo,
+    ...place,
+    kind,
+    submitsTo: target.submitsTo ?? (kind === "button" ? target.formSite : null),
     hasLabel: /[\p{L}\p{N}]/u.test(target.label),
     buttonWords: `${target.label} · ${target.words}`,
     around: target.around,

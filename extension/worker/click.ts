@@ -40,9 +40,10 @@ export async function act(
     kavachLogin: isKavachLogin({ ...target, documentId: item.documentId }, await lastFill()),
   });
   const pass = await turn.pass.current();
-  const decision: PassDecision = pass ? decideInPass(first, clickInPass(target, item.frameOrigin), pass) : first;
+  const facts = clickInPass(target, { site: item.frameOrigin, inFrame: item.inFrame });
+  const decision: PassDecision = pass ? decideInPass(first, facts, pass) : first;
   if (decision.ask) {
-    const sendsTo = target.submitsTo === site ? null : target.submitsTo;
+    const sendsTo = facts.submitsTo === site ? null : facts.submitsTo;
     const inSandbox = item.frameOrigin === "null";
     const problem = await ask({ kind: "click", by: tool, site, inSandbox, sendsTo, label: button, why: decision.why }, turn);
     if (problem) return no(problem);
@@ -65,7 +66,8 @@ export async function act(
   // A page that doesn't answer now shows a message box, most likely because of this click.
   const changed = stillLoading || (await lookAtPage().catch(() => "stuck")) !== before;
   // The browser shows its reason in a small bubble, which isn't part of the page, so the agent can't read it.
-  if (!changed && target.invalidForm) return no("invalid_form"); // so nothing was sent
+  // The page's script could still have sent the form, so the log keeps that nobody was asked.
+  if (!changed && target.invalidForm) return { result: refuse("invalid_form"), ...sent };
   const approved = turn.asked.length > 0 || undefined;
   return { result: { ok: true, tool, changed, approved, newTab }, ...sent };
 }

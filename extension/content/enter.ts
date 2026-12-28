@@ -1,10 +1,10 @@
 // Presses Enter in a field. A browser ignores a script's Enter key, except that the page's own scripts hear it.
 // So the page hears it first, and then Kavach sends the form itself, as the browser would for a person.
 import type { ClickTarget, EnterAnswer } from "../content-messages.ts";
-import { dangersNear, hasTextBox } from "./around.ts";
+import { dangersNear, formAround, hasTextBox } from "./around.ts";
 import { inRightTab, wordsOn } from "./click.ts";
 import { describe, elementOf, isSame, labelOf } from "./describe.ts";
-import { isInSearch, isSearchField, NO_FORM, sendingFacts, type Submitter } from "./forms.ts";
+import { addressOf, isInSearch, isSearchField, NO_FORM, originOf, sendingFacts, type Submitter } from "./forms.ts";
 import { own } from "./own.ts";
 
 /** What Enter would send: a form, with its button if it has one. */
@@ -17,9 +17,11 @@ export function describeEnter(localId: number): EnterAnswer | null {
   if (!item || item.type !== "field") return null;
   const sending = whatIsSent(element);
   const { button } = sending ?? {};
-  // Without a form, only the page's script knows what Enter does. So it counts as sending something.
+  // If the browser would send nothing, only the page's script knows what Enter does. So it counts as sending something.
   const unknown = { ...NO_FORM, submits: true, plainSearch: isSearchBox(element) };
   const facts = sending ? sendingFacts(sending.form, button ?? null) : unknown;
+  const around = sending?.form ?? formAround(element);
+  const formAddress = facts.goesTo ?? addressOf(around);
   return {
     field: item.label,
     target: {
@@ -28,8 +30,9 @@ export function describeEnter(localId: number): EnterAnswer | null {
       words: `${button ? wordsOn(button) : ""} (Enter)`.trim(), // never empty, because a key needs no label
       disabled: element.matches(":disabled, [aria-disabled=true]"),
       ...facts,
-      around: dangersNear(element, sending?.form ?? null, facts.goesTo),
-      message: hasTextBox(element, sending?.form ?? null),
+      formSite: formAddress && originOf(formAddress),
+      around: dangersNear(element, around, formAddress),
+      message: hasTextBox(element, around),
     },
   };
 }

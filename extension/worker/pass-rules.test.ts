@@ -14,7 +14,7 @@ const pass = (more: Partial<Pass> = {}): Pass => ({
   sites: [SHOP, PAY, BLOG], startSites: [SHOP, PAY], logins: ["shop"], details: ["MY_NAME"], forms: true, messages: false, ...more,
 });
 const press = (buttonWords: string, more: Partial<PassClick> = {}): PassClick => ({
-  kind: "button", site: SHOP, submitsTo: SHOP, hasLabel: true, buttonWords, around: [], message: false, ...more,
+  kind: "button", site: SHOP, submitsTo: SHOP, inFrame: false, hasLabel: true, buttonWords, around: [], message: false, ...more,
 });
 const sendsForm: ClickDecision = { ask: true, why: "submits_form" };
 const risky: ClickDecision = { ask: true, why: "risky_word" };
@@ -79,6 +79,12 @@ test("only the sites you approved at the start are covered", () => {
   asks("message", risky, press("Send", { site: BLOG }), pass({ messages: true }));
 });
 
+test("a form in a frame always asks, because the page around it could say what it really does", () => {
+  asks("submits_form", sendsForm, press("Continue", { inFrame: true }));
+  asks("message", risky, press("Send", { inFrame: true }), pass({ messages: true }));
+  sends(undefined, fine, press("Show more", { inFrame: true, submitsTo: null }));
+});
+
 test("a pass never asks less than version 1, unless it says that something was sent without asking", () => {
   const each = <T>(...values: T[]) => values;
   let checked = 0;
@@ -104,20 +110,23 @@ test("a pass never asks less than version 1, unless it says that something was s
 
 const target = (more: Partial<ClickTarget> = {}): ClickTarget => ({
   kind: "button", label: "Continue", words: "Continue", goesTo: `${SHOP}/next`, submits: true, formWords: "", pageWords: "", plainSearch: false,
-  disabled: false, formId: 1, submitsTo: SHOP, invalidForm: false, passwordFields: 0, choices: [], newPassword: false, around: [], message: false,
+  disabled: false, formId: 1, submitsTo: SHOP, formSite: SHOP, invalidForm: false, passwordFields: 0, choices: [], newPassword: false, around: [], message: false,
   ...more,
 });
 
 test("reads a click from what the page's script found", () => {
-  assert.deepEqual(clickInPass(target(), SHOP), press("Continue · Continue"));
-  assert.equal(clickInPass(target({ label: "✕", words: "✕" }), SHOP).hasLabel, false);
-  assert.equal(clickInPass(target({ label: "", words: "(Enter)" }), SHOP).hasLabel, false); // Enter, on a form whose button says nothing
-  assert.deepEqual(clickInPass(target({ around: ["paying"], message: true }), "null"), {
-    ...press("Continue · Continue"), site: "null", around: ["paying"], message: true,
+  const page = { site: SHOP, inFrame: false };
+  assert.deepEqual(clickInPass(target(), page), press("Continue · Continue"));
+  assert.equal(clickInPass(target({ label: "✕", words: "✕" }), page).hasLabel, false);
+  assert.equal(clickInPass(target({ label: "", words: "(Enter)" }), page).hasLabel, false); // Enter, on a form whose button says nothing
+  assert.deepEqual(clickInPass(target({ around: ["paying"], message: true }), { site: "null", inFrame: true }), {
+    ...press("Continue · Continue"), site: "null", inFrame: true, around: ["paying"], message: true,
   });
+  // Only a script sends this one, but the form around the button still says where to.
+  assert.equal(clickInPass(target({ submits: false, submitsTo: null, formSite: BLOG }), page).submitsTo, BLOG);
   // A link that goes nowhere runs a script, so it is a button here too.
-  assert.equal(clickInPass(target({ kind: "link", goesTo: "#", submits: false, submitsTo: null }), SHOP).kind, "button");
-  assert.equal(clickInPass(target({ kind: "link", goesTo: "/help", submits: false, submitsTo: null }), SHOP).kind, "link");
+  assert.equal(clickInPass(target({ kind: "link", goesTo: "#", submits: false, submitsTo: null }), page).kind, "button");
+  assert.equal(clickInPass(target({ kind: "link", goesTo: "/help", submits: false, submitsTo: null }), page).kind, "link");
 });
 
 // ---- What is in a pass ----

@@ -85,6 +85,14 @@ test("only you, a new pass or a new agent session let the agent go on", async ()
   assert.equal(await pass.isStopped(), false);
 });
 
+test("\"Continue without a pass\" does nothing while there is one", async () => {
+  const { pass } = await start();
+  await pass.begin("x", terms);
+  await pass.continueWithout(); // for example from a panel that still shows the last pass's end
+  await pass.end();
+  assert.equal(await pass.isStopped(), true);
+});
+
 test("a pass counts only for the agent session it was given to", async () => {
   const { session, pass, arrive } = await start();
   await pass.begin("x", terms);

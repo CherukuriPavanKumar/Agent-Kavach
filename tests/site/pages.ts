@@ -15,6 +15,11 @@ const userPage = (more = "") => `<title>Log in</title>
       <button>Next</button>
     </form>`;
 
+/** A form without a submit button. Its script sends it, for a click and for Enter. */
+const scriptForm = (address: string, inside = "") => `<title>Step</title>
+  <form method="post" action="${address}" onkeydown="if (event.key === 'Enter') this.submit()">${inside}<label>City <input name="city"></label>
+    <label>Street <input name="street"></label><button type="button" onclick="this.form.submit()">Confirm</button></form>`;
+
 /** A page of the small shop. Every one has a "Log out" link, as pages do once you are logged in. */
 const shopPage = (title: string, rest: string) => `<title>${title}</title><a href="/shop/login">Log out</a><h1>${title}</h1>${rest}`;
 
@@ -252,6 +257,18 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
   "/shop/address": shopPage("Delivery address", `<form method="post" action="/shop/address">
     <label>Full name <input id="name" name="name"></label><button>Continue</button></form>`),
   "/shop/payment": shopPage("Payment", `<form method="post" action="/shop/order"><button>Place order</button></form>`),
+  // Forms that only the page's script sends. The browser itself wouldn't.
+  "/script-delete": scriptForm("/account/delete"),
+  "/script-elsewhere": ({ otherSite }) => scriptForm(`${otherSite}/continue`),
+  "/script-ordinary": scriptForm("/continue"),
+  "/script-password": scriptForm("/continue", '<input type="password" aria-label="Secret"><input type="password" aria-label="Again">'),
+  "/script-card": scriptForm("/continue", '<input autocomplete="cc-number" aria-label="Number">'),
+  "/script-text-box": scriptForm("/continue", '<textarea aria-label="Your words"></textarea>'),
+  "/frames-a-form": ({ home }) => `<title>Delete your account</title><h1>Delete your account</h1>
+    <iframe src="${home}/signs-link" width="400" height="200"></iframe>`,
+  "/long-label": `<title>Long</title><form method="post" action="/shop/cart-add"><button>${"Add to cart ".repeat(100)}</button></form>`,
+  "/script-invalid": `<title>Invalid</title><form method="post" action="/continue"><label>City <input required></label>
+    <button onclick="fetch('/continue', { method: 'POST' })">Save</button></form>`,
   "/slow-form": `<title>Slow form</title><form method="post" action="/slow"><button>Go on</button></form>`,
   "/leaves": ({ otherSite }) => `<title>Leaves</title><a href="${otherSite}/orders?token=abc123" target="_blank">Other site</a>`,
   "/shop/done": shopPage("Thank you", "<p>Your kettle is on its way.</p>"),

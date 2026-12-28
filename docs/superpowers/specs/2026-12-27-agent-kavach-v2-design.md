@@ -89,8 +89,11 @@ Version 1's rules decide first. If they don't ask, Kavach asks only for a button
 
 - you turned on "Send forms" (or "Send messages", for a message)
 - the page and the place the form goes to are both among the sites you approved at the start
+- it isn't in a frame, because the page around the frame could say what it really does, and the frame can't see that
 - the button has a readable label
 - there is no danger sign
+
+A form that only the page's script sends gets the same checks, if the button or field stands in it.
 
 **Danger signs** are looked for in the button's words, the page's title, the headings above and in the form, the text in the form and up to 300 characters before it **[call]**, the form's address, and its fields.
 
@@ -102,7 +105,7 @@ Version 1's rules decide first. If they don't ask, Kavach asks only for a button
 
 **A message** is a click whose words include send, post, publish, reply, share or invite, or a form with a large text box **[call]**. It needs the "Send messages" choice.
 
-Every form and message sent without asking is written in the record, and later listed in the receipt.
+Every form and message sent without asking is written in the record, and later listed in the receipt. If nothing more can be logged, the pass ends.
 
 **What this costs.** Version 1 would ask before a delete button labelled "Continue" in a form. Inside a pass with forms on, Kavach asks only if something around it gives it away. In the other direction, "Continue to payment" asks although it doesn't pay yet.
 
