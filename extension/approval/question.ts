@@ -27,13 +27,17 @@ export function showQuestion(open: OpenQuestion | undefined): void {
   if (open?.id === shown) return;
   shown = open?.id;
   box.hidden = !open;
-  if (!open) return box.replaceChildren();
-  const { id, question } = open;
-  if (question.kind === "pass") return box.replaceChildren(passForm(id, question, () => showQuestion(undefined)));
+  box.replaceChildren(...(open ? contentOf(open) : []));
+  if (open) box.scrollIntoView(); // you may have scrolled down in the panel
+}
+
+function contentOf({ id, question }: OpenQuestion): HTMLElement[] {
+  if (question.kind === "pass") return [passForm(id, question, () => showQuestion(undefined))];
   if (question.kind === "widen") {
     const { parts, spots } = widenForm(question);
-    box.replaceChildren(...parts, buttons(id, { spots }));
-  } else box.replaceChildren(...describe(question), buttons(id, { atBorder: question.kind === "border" ? question : undefined }));
+    return [...parts, buttons(id, { spots })];
+  }
+  return [...describe(question), buttons(id, { atBorder: question.kind === "border" ? question : undefined })];
 }
 
 function describe(question: Exclude<Question, { kind: "pass" | "widen" }>): HTMLElement[] {

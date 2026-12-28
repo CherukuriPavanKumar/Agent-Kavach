@@ -499,6 +499,14 @@ FieldTarget gains sendsTo: string | null         // the site the field's form go
 - **Two causes for too many passes.** The instructions said to ask for one before any task with several steps. And after "Stop now", which counts for later sessions too, the refusal said "use request_pass", also for a single search.
 - **Tried with real Claude Code** (Sonnet 5.6 and Opus 5.6) on the practice site, a few runs each. Log in, open the orders and search: asked for a pass in 4 of 4 runs before, 0 of 5 after. Shopping with three forms: still asked in 5 of 5. A first wording made it skip the pass for shopping too, so the instructions now name "several forms".
 
+### Task 10c: A new question comes into view
+
+**Files:** Modify: `extension/approval/question.ts`. Test: `tests/e2e/approval.spec.ts`
+
+- [x] **Step 1: Write the failing test** `a new question comes into view, also if you have scrolled down in the panel`: a click and a pass request. The panel refreshes every second, and that must not scroll you back.
+- [x] **Step 2: Run it.** FAIL. **Step 3: Implement.** Scroll only when the question is a new one.
+- [x] **Step 4: Run the approval and pass request tests.** PASS. **Step 5: Commit.** `Bring a new question into view in the side panel`
+
 ---
 
 # Stage 5: outline first

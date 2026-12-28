@@ -25,6 +25,31 @@ test("approve in the panel", async () => {
   await expect(panel.locator("#record > li").first()).toContainText("you said yes");
 });
 
+test("a new question comes into view, also if you have scrolled down in the panel", async () => {
+  await open("/click");
+  const panel = await shared.kavach.openPanel();
+  await panel.setViewportSize({ width: 360, height: 420 });
+  const toTheEnd = () => panel.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  const heading = panel.locator("#question h2").first();
+
+  await toTheEnd();
+  const result = click("Delete account");
+  await expect(heading).toHaveText("Let the agent click this?");
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await toTheEnd(); // you may still look at something else, although the panel refreshes every second
+  await panel.waitForTimeout(2500);
+  await expect(heading).not.toBeInViewport();
+  await panel.locator("#question").getByRole("button", { name: "No" }).click();
+  expect(await result).toEqual(refuse("declined"));
+
+  await toTheEnd();
+  const pass = shared.agent.call("request_pass", { goal: "Buy the blue kettle", sites: [shared.site.home] });
+  await expect(heading).toHaveText("The agent asks for a pass");
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await panel.getByRole("button", { name: "Refuse" }).click();
+  expect(await pass).toEqual(refuse("declined"));
+});
+
 test("approve in a window when the panel is closed", async () => {
   await open("/click");
   const result = click("Continue");
