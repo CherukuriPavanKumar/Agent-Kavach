@@ -21,7 +21,7 @@ export type Flow = z.infer<typeof flow>;
 /** What each tool takes. The server shows these to the agent. */
 export const toolInputs = {
   open_page: z.strictObject({ address: z.string() }),
-  read_page: z.strictObject({ part: z.int().positive().optional() }),
+  read_page: z.strictObject({ section: itemId.optional(), part: z.int().positive().optional() }),
   click: z.strictObject({ id: itemId }),
   press_enter: z.strictObject({ id: itemId }),
   switch_tab: z.strictObject({ id: z.int().positive() }),
@@ -91,6 +91,23 @@ export const pageItemSchema = z.discriminatedUnion("type", [
 ]);
 export type PageItem = z.infer<typeof pageItemSchema>;
 
+const count = z.int().positive().optional(); // not there if there are none
+
+/** One line of an outline: a section, or one part of a page without useful headings. */
+const outlineEntrySchema = z.strictObject({
+  id: itemId.optional(), // opens this section
+  part: z.int().positive().optional(), // opens this part
+  heading: z.string(), // or the first words, if it doesn't start with a heading
+  level: z.int().optional(), // of the heading, 1 for the biggest
+  characters: z.int(),
+  links: count,
+  buttons: count,
+  fields: count,
+  forms: count,
+  frame,
+});
+export type OutlineEntry = z.infer<typeof outlineEntrySchema>;
+
 export const pageSchema = z.strictObject({
   address: z.string(),
   title: z.string(),
@@ -102,6 +119,7 @@ export const pageSchema = z.strictObject({
   tabs: z
     .array(z.strictObject({ id: z.int(), address: z.string(), outsidePass: z.literal(true).optional(), current: z.boolean() }))
     .optional(),
+  outline: z.array(outlineEntrySchema).optional(), // of a long page. Then there are no items.
   items: z.array(pageItemSchema),
 });
 export type Page = z.infer<typeof pageSchema>;

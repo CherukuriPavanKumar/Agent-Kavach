@@ -18,5 +18,6 @@ export function originOfFrame(frame: string): string {
 
 /** The page as the agent gets it. */
 export function withPlainFrames(page: Page): Page {
-  return { ...page, items: page.items.map((item) => (item.frame ? { ...item, frame: originOfFrame(item.frame) } : item)) };
+  const plain = <T extends { frame?: string }>(one: T) => (one.frame ? { ...one, frame: originOfFrame(one.frame) } : one);
+  return { ...page, ...(page.outline && { outline: page.outline.map(plain) }), items: page.items.map(plain) };
 }

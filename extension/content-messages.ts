@@ -25,7 +25,9 @@ export type Timed = { until: number };
 
 /** An item as the page's script sees it: with a number of its own, and not knowing which frame it is in. */
 type InPage<T> = T extends { id: number } ? Omit<T, "id" | "frame"> & { localId: number } : Omit<T, "frame">;
-export type RawItem = InPage<PageItem>;
+export type RawItem = InPage<PageItem> & { mark?: RawMark };
+/** For an outline: the heading that the item is or is in, and the form that a field or button is in. Never sent. */
+export type RawMark = { heading?: { localId: number; level: number }; form?: number };
 
 /** Marks where a visible frame stands on the page. The number is its position in window.frames. */
 export type FramePlace = { type: "frame"; index: number };

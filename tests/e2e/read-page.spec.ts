@@ -105,7 +105,8 @@ test("puts visible frames where they are, and marks the ones from another site",
 });
 
 test("long pages come in parts, and IDs stay the same", async () => {
-  const first = await open("/long");
+  await open("/long"); // gives an outline: see outline.spec.ts
+  const first = await read(1);
   expect(first.parts).toBeGreaterThan(5);
   const all: Page[] = [];
   for (let part = 1; part <= first.parts; part++) {
@@ -122,7 +123,8 @@ test("long pages come in parts, and IDs stay the same", async () => {
 });
 
 test("one very long text and a very long list still fit", async () => {
-  const { parts } = await open("/one-long-text");
+  await open("/one-long-text");
+  const { parts } = await read(1);
   let text = "";
   for (let part = 1; part <= parts; part++) {
     const page = await read(part);

@@ -194,6 +194,16 @@ Every form and message sent without asking is written in the record, and later l
 - Without headings: one entry for each part, with its first words and the same counts. `read_page` with `part` works as in version 1.
 - The outline is made from the page after masking, so nothing new can slip through.
 
+Settled while building it, on 2026-12-28 **[call]**
+- **Kavach still checks the whole page.** A "Log out" button, one of your details or a hidden password in an unopened section makes the site private, and danger signs there count for a click by the same rules as in section 5. But only what was really sent counts as read: the outline's own words do, an unopened section doesn't.
+- An outline is at most half as long as the page, and at most 12,000 characters. With too many headings, the smallest are left out, and their text belongs to the bigger heading above them.
+- If the headings say less than the parts would, for example one heading over a very long page, the outline is by part.
+- If the outline would have only one entry, the page comes back whole, because an outline would only cost an extra call. So a page of up to 30,000 characters without useful headings comes whole.
+- Only the page's own headings make sections. What is in a frame belongs to the section it stands in.
+- A heading that stands in a line of text counts only at the start of that line, as on Wikipedia. In the middle it doesn't make a section, because splitting the line could hide half an email address from the masking.
+
+What this costs: the agent may not see a warning in a section it didn't open. Kavach's own checks don't depend on that. On a long page, the agent also has to open a section again after a click changed it.
+
 ## 9. The receipt
 
 When a pass ends, the panel shows a short summary: the goal, marked as the agent's claim; the sites; where logins and details were used; what was hidden, as counts; what you approved or refused; **every form and message sent without asking**; flows between sites; and what was blocked.

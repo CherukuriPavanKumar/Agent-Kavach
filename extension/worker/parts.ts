@@ -1,13 +1,13 @@
 // Splits a long page into parts. Claude Code saves results over 50,000 characters in a file on disk,
 // and a page should not end up there. Works on the masked page, so that no value is cut in half before masking.
 import { PART_CHARS } from "../../shared/config.ts";
-import type { Page, PageItem } from "../../shared/messages.ts";
+import type { MarkedItem, MarkedPage } from "./marks.ts";
 
 const TEXT_CHARS = 8000; // the longest text in one item
 const LABEL_CHARS = 1000; // the longest label, title or address
 
-export function splitPage(page: Page): Page[] {
-  const parts: PageItem[][] = [[]];
+export function splitPage(page: MarkedPage): MarkedPage[] {
+  const parts: MarkedItem[][] = [[]];
   let used = 0;
   for (const item of page.items.flatMap(fitItem)) {
     const size = sizeOf(item) + 1;
@@ -25,7 +25,7 @@ export function splitPage(page: Page): Page[] {
 }
 
 /** Makes sure that no item is too long for a part. */
-function fitItem(item: PageItem): PageItem[] {
+function fitItem(item: MarkedItem): MarkedItem[] {
   switch (item.type) {
     case "text":
       return splitText(item.text).map((text) => ({ ...item, text }));
@@ -66,7 +66,7 @@ function shorten(text: string): string {
   return short === text ? text : `${short}…`;
 }
 
-/** Its length once written as JSON, where some characters take up to six. */
-function sizeOf(value: unknown): number {
-  return JSON.stringify(value).length;
+/** Its length once written as JSON, where some characters take up to six. Kavach's own marks aren't sent, so they don't count. */
+export function sizeOf(value: unknown): number {
+  return JSON.stringify(value, (name, inside) => (name === "mark" ? undefined : inside)).length;
 }

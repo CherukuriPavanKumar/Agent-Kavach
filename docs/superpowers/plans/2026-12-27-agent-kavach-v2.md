@@ -514,8 +514,8 @@ FieldTarget gains sendsTo: string | null         // the site the field's form go
 ### Task 11: The outline
 
 **Files:**
-- Create: `extension/worker/outline.ts`
-- Modify: `extension/content/describe.ts`, `read.ts`, `extension/content-messages.ts`, `extension/worker/read-page.ts`, `outgoing.ts`, `items.ts`, `shared/messages.ts`, `shared/config.ts`, `server/tools.ts`, `tests/site/pages.ts`
+- Create: `extension/worker/outline.ts`, `page-choice.ts` (whole, outline, section or part), `marks.ts` (headings and forms, noted for the outline and never sent)
+- Modify: `extension/content/read.ts`, `look.ts`, `extension/content-messages.ts`, `extension/worker/read-page.ts`, `outgoing.ts`, `items.ts`, `masking.ts`, `parts.ts`, `sandbox.ts`, `fill.ts`, `router.ts`, `shared/messages.ts`, `shared/config.ts`, `server/tools.ts`, `tests/site/pages.ts`
 - Test: `extension/worker/outline.test.ts`, `tests/e2e/outline.spec.ts`, `tests/e2e/read-page.spec.ts` (two tests)
 
 **Interfaces:**
@@ -523,15 +523,16 @@ FieldTarget gains sendsTo: string | null         // the site the field's form go
 
 ```ts
 // messages.ts: read_page { part?, section? }
-type OutlineEntry = { id?: number /* a section */; part?: number /* without headings */; heading: string; level?: number;
-                      characters: number; links: number; buttons: number; fields: number; forms: number };
+type OutlineEntry = { id?: number /* a section */; part?: number /* without headings */; heading: string; level?: number; frame?: string;
+                      characters: number; links?: number; buttons?: number; fields?: number; forms?: number };  // no count of 0
 Page gains outline?: OutlineEntry[]              // then items is []
-// Inside the extension only, removed before sending: heading items carry { localId, level }, fields and buttons { form }
-outlineOf(page: MarkedPage): OutlineEntry[]
-sectionOf(page: MarkedPage, id: number): MarkedPage | null    // from its heading to the next one
+// Inside the extension only, removed before sending: an item's mark has the heading it is in, and its form
+type Place = { documentId: string; localId: number }
+outlineOf(page: MarkedPage): { entry: OutlineEntry; start?: Place }[] | null   // null: send the page whole
+sectionOf(page: MarkedPage, start: Place): MarkedPage | null    // from its heading to the next one in the outline
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 | Test | Must hold |
 |---|---|
@@ -543,12 +544,30 @@ sectionOf(page: MarkedPage, id: number): MarkedPage | null    // from its headin
 | `masking in an outline` | A password, a saved name across heading and `<b>`, and an email in headings → labels |
 | `a section that is gone` | `stale_id`; using a section's ID in `click` or `fill` → `wrong_kind` |
 | `a fake outline` | Page text that looks like an entry stays text |
-| `a private page behind an outline` | "Log out" in an unopened section still makes the site private |
+| `a private page behind an outline` | "Log out", or a saved detail, in an unopened section still makes the site private |
+| `an outline counts as read` | Its headings are compared at the border; text of an unopened section isn't, until it is opened |
+| `danger signs in an unopened section` | A heading above, and text before the form, still make a click ask inside a pass. Without them it doesn't ask. |
 
-- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** Mask the whole page first, then outline it.
-- [ ] **Step 4: Change two version 1 tests** (`long pages come in parts…`, `one very long text…`): ask for part 1 instead of using the first read. All their checks stay.
-- [ ] **Step 5: Run everything.** PASS.
-- [ ] **Step 6: Commit.** `Send an outline of long pages first`
+- [x] **Step 2: Run them.** FAIL. **Step 3: Implement.** Mask the whole page first, then outline it.
+- [x] **Step 4: Change two version 1 tests** (`long pages come in parts…`, `one very long text…`): ask for part 1 instead of using the first read. All their checks stay.
+- [x] **Step 5: Run everything.** PASS.
+- [x] **Step 6: Commit.** `Send an outline of long pages first`
+
+**Found while doing this**
+- **The IDs of sections are given after masking,** only when there is an outline. Otherwise the headings of small pages would use up numbers, and version 1's results would change.
+- **The three safety tests were checked by breaking the code** in a copy: privacy judged only by what was sent, headings not remembered as read, and danger signs looked for only inside the form. Each time the test for it failed.
+- The danger signs needed no change: the page's own script looks for them at the moment of the click, and never depended on what the agent was sent.
+- **Wikipedia's headings stand in a line of text** (`display: inline`), so a first version missed all of them. Found by trying real pages, and now in the test for headings of every kind.
+- **Measured on 2026-12-28,** in characters sent. "One section" is the one in the middle of the outline.
+
+| Page | Whole, in parts | Outline | One section | Less text |
+|---|---|---|---|---|
+| Practice site, `/guide` | 48,048 | together 4,546 | | 91% |
+| Wikipedia, "Kettle" | 31,813 | 1,447 | 1,936 | 89% |
+| Wikipedia, "India" | 545,188 | 3,828 | 6,333 | 98% |
+| MDN, `<input>` | 145,708 | 3,404 | 350 | 97% |
+| Project Gutenberg, "Alice" | 164,945 | 1,792 | 13,739 | 91% |
+| Hacker News, front page | 15,296 | sent whole, because its headings don't divide it | | 0% |
 
 ---
 

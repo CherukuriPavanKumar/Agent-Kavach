@@ -33,7 +33,9 @@ export function createServer(link: ExtensionLink): McpServer {
     {
       description:
         "Reads the page in the Kavach tab, with personal data hidden. Lists its text, links, buttons and fields, " +
-        "and the names of the user's saved logins for this site. A long page comes in parts.",
+        "and the names of the user's saved logins for this site. A long page comes back as an outline: the heading or first words " +
+        "of each section, how long it is, and what is in it. Open the one you need by giving its \"id\" as \"section\", or its \"part\". " +
+        "If the answer says that there are more \"parts\", \"part\" gives the next one, also of a section.",
       inputSchema: toolInputs.read_page,
     },
     (input, ctx) => pass({ tool: "read_page", ...input }, ctx.mcpReq.signal),

@@ -1,10 +1,12 @@
 // The only way out: every result passes through here on its way to the agent, and is masked.
-import type { Page, PageItem, ToolResult } from "../../shared/messages.ts";
+import type { ToolResult } from "../../shared/messages.ts";
+import { refuse } from "../../shared/refusals.ts";
 import { readableAddress, showsPrivate } from "./border-rules.ts";
 import type { Border } from "./border.ts";
 import { emptyBook, findLabel, type LabelBook } from "./labels.ts";
 import { hidePasswords, maskAddress, maskPage, maskTexts, stringsOf, type MaskInput } from "./masking.ts";
-import { splitPage } from "./parts.ts";
+import { withoutMarks, type MarkedPage } from "./marks.ts";
+import { choose, type Wanted } from "./page-choice.ts";
 import { siteInSandbox, withPlainFrames } from "./sandbox.ts";
 import { localStore, sessionStore } from "./store.ts";
 import type { FilledLogin, Vault } from "./vault.ts";
@@ -14,10 +16,10 @@ const NEXT_LABELS = "nextLabels"; // in localStore, so that a label's number is 
 const FILLED_LOGINS = "filledLogins"; // in sessionStore: the logins typed since the vault was unlocked
 
 /**
- * Masks a result. A page is also split, and only the part that was asked for is kept. Remembers which site it is from.
+ * Masks a result. Of a page, the agent gets only what "wanted" says, or an outline. Remembers which site it is from.
  * "loggedIn" are the sites on it with a way to log out.
  */
-export async function prepare(result: ToolResult, vault: Vault, border: Border, part = 1, loggedIn: string[] = []): Promise<ToolResult> {
+export async function prepare(result: ToolResult, vault: Vault, border: Border, wanted: Wanted = {}, loggedIn: string[] = []): Promise<ToolResult> {
   if (!result.ok || (result.tool !== "open_page" && result.tool !== "switch_tab" && result.tool !== "read_page")) return result;
 
   const input = await maskInput(vault);
@@ -28,33 +30,36 @@ export async function prepare(result: ToolResult, vault: Vault, border: Border, 
     if (address) await border.noteRead(new URL(result.address).origin, [pathOf(address)], false);
   } else {
     const whole = maskPage(result.page, input);
-    const parts = splitPage(whole);
-    const page = parts[part - 1] ?? parts.at(-1)!;
-    masked = { ...result, page: withPlainFrames(page) };
+    const page = await choose(whole, wanted, new URL(result.page.address).origin);
+    if (typeof page === "string") return refuse(page);
+    masked = { ...result, page: withPlainFrames(withoutMarks(page)) };
     await notePage(result.page, whole, page, border, loggedIn);
   }
   await saveBook(input.book);
   return masked;
 }
 
-/** Notes each text under the site it came from. "whole" has all parts, because a sign of a private page can be in another one. */
-async function notePage(unmasked: Page, whole: Page, sent: Page, border: Border, loggedIn: string[]): Promise<void> {
+/** Notes each text under the site it came from. A sign of a private page counts anywhere in "whole", also if it wasn't sent. */
+async function notePage(unmasked: MarkedPage, whole: MarkedPage, sent: MarkedPage, border: Border, loggedIn: string[]): Promise<void> {
   const pageSite = new URL(unmasked.address).origin;
   // Text that the page itself has put into a sandboxed frame is part of the page. Other frames are apart from it.
   // If a frame's name itself was masked, nothing matches it, so Kavach only asks more.
-  const siteOf = (item: PageItem) => (item.frame === undefined || item.frame === "null" ? pageSite : siteInSandbox(item.frame) ?? item.frame);
+  const siteOf = (item: { frame?: string }) => (item.frame === undefined || item.frame === "null" ? pageSite : siteInSandbox(item.frame) ?? item.frame);
+  const textsFrom = (site: string) => [
+    ...(sent.outline ?? []).filter((entry) => siteOf(entry) === site).map(({ heading }) => heading),
+    ...sent.items.filter((item) => siteOf(item) === site).flatMap(stringsOf),
+  ];
   const frames = new Set(whole.items.map(siteOf)).difference(new Set([pageSite]));
   for (const site of frames) {
-    const itemsOf = ({ items }: Page) => items.filter((item) => siteOf(item) === site);
-    const isPrivate = loggedIn.includes(site) || showsPrivate({ title: "", address: "", items: itemsOf(whole) });
-    await border.noteRead(site, itemsOf(sent).flatMap(stringsOf), isPrivate);
+    const items = whole.items.filter((item) => siteOf(item) === site);
+    const isPrivate = loggedIn.includes(site) || showsPrivate({ title: "", address: "", items });
+    await border.noteRead(site, textsFrom(site), isPrivate);
   }
   for (const [i, tab] of (sent.tabs ?? []).entries()) {
     if (tab.address) await border.noteRead(new URL(unmasked.tabs![i]!.address).origin, [pathOf(tab.address)], false);
   }
-  const texts = sent.items.filter((item) => siteOf(item) === pageSite).flatMap(stringsOf);
   const isPrivate = loggedIn.includes(pageSite) || showsPrivate(whole);
-  await border.noteRead(pageSite, [sent.title, pathOf(sent.address), ...texts], isPrivate); // last, as the site read last
+  await border.noteRead(pageSite, [sent.title, pathOf(sent.address), ...textsFrom(pageSite)], isPrivate); // last, as the site read last
 }
 
 /** Remembers what the agent types or opens, to find links that a page makes of it. Never with a password that Kavach typed. */

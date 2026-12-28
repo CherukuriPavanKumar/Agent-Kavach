@@ -4,9 +4,9 @@
 // A found value is first replaced by a placeholder, made of "private use" characters: ones that have no
 // meaning, and that are removed from the page's own text beforehand. The placeholders become labels only
 // at the very end, so a later step can't mistake Kavach's own labels for the page's text.
-import type { Page, PageItem } from "../../shared/messages.ts";
 import { EDGE } from "../content-messages.ts";
 import { labelFor, LABEL, noteDetail, VAULT_REFERENCE, type LabelBook } from "./labels.ts";
+import type { MarkedItem, MarkedPage } from "./marks.ts";
 import { findPatterns, type Pattern, type Span } from "./patterns.ts";
 import { originOfFrame } from "./sandbox.ts";
 import type { Detail } from "./vault.ts";
@@ -78,9 +78,9 @@ export function maskAddress(address: string, input: MaskInput): string {
 }
 
 /** Masks every string on the page that comes from the website. */
-export function maskPage(page: Page, input: MaskInput): Page {
+export function maskPage(page: MarkedPage, input: MaskInput): MarkedPage {
   const pageSite = new URL(page.address).origin;
-  const siteOf = (item: PageItem) => (item.frame ? originOfFrame(item.frame) : pageSite);
+  const siteOf = (item: MarkedItem) => (item.frame ? originOfFrame(item.frame) : pageSite);
 
   // Each site's texts are masked together, so a value is remembered under the site that showed it.
   const bySite = new Map<string, string[]>([[pageSite, [page.title]]]);
@@ -111,7 +111,7 @@ function maskFrame(site: string, input: MaskInput): string {
 }
 
 /** The strings in an item that come from the website, in the order replaceStrings asks for them. */
-export function stringsOf(item: PageItem): string[] {
+export function stringsOf(item: MarkedItem): string[] {
   const strings: string[] = [];
   replaceStrings(item, (text) => {
     strings.push(text);
@@ -120,7 +120,7 @@ export function stringsOf(item: PageItem): string[] {
   return strings;
 }
 
-function replaceStrings(item: PageItem, replace: (text: string) => string): PageItem {
+function replaceStrings(item: MarkedItem, replace: (text: string) => string): MarkedItem {
   switch (item.type) {
     case "text":
     case "image":

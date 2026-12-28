@@ -10,7 +10,8 @@ const STATES = ["aria-checked", "aria-pressed", "aria-selected", "aria-expanded"
 export async function look(): Promise<number | null> {
   const page = await readDocument();
   if (!page) return null;
-  return numberFor(JSON.stringify([page.address, page.title, page.items, page.items.map(stateOf)]));
+  const seen = [page.address, page.title, page.items, page.items.map(stateOf)];
+  return numberFor(JSON.stringify(seen, (name, value) => (name === "mark" ? undefined : value))); // nobody can see a mark
 }
 
 function stateOf(item: DocumentRead["items"][number]): unknown {

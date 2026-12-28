@@ -32,7 +32,7 @@ export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKee
       // The words on a button come from the page, so they are masked before they are kept.
       if (button !== undefined) rest.button = (await maskOptions([button], site ?? "", vault))[0]!.slice(0, MAX_BUTTON);
       about = rest;
-      sent = await prepare(result, vault, border, request.tool === "read_page" ? request.part : undefined, loggedIn);
+      sent = await prepare(result, vault, border, request.tool === "read_page" ? request : undefined, loggedIn);
     } catch (error) {
       if (!(error instanceof NotAnswering)) logPlace(error);
       sent = refuse(error instanceof NotAnswering ? "not_answering" : "internal");

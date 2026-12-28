@@ -124,7 +124,7 @@ export async function lastFill(): Promise<LastFill | null> {
 }
 
 async function planField(item: ItemRef, value: Value, turn: Turn): Promise<Planned | RefusalCode> {
-  if (item.type === "link" || item.type === "button") return "wrong_kind";
+  if (item.type === "link" || item.type === "button" || item.type === "section") return "wrong_kind";
   const answer = await describe(item, typeof value === "string" ? value : "");
   if (!answer || answer.field.type !== item.type || answer.label !== item.label) return "stale_id";
   const source = await chooseSource(answer, value, turn);

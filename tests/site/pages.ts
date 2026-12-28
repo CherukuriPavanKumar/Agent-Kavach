@@ -25,6 +25,16 @@ const shopPage = (title: string, rest: string) => `<title>${title}</title><a hre
 
 const words = "The quick brown fox jumps over the lazy dog. ";
 
+const thirty = Array.from({ length: 30 }, (_, i) => i + 1);
+const cityForm = '<form method="post" action="/continue"><label>City <input name="city"></label><button>Continue</button></form>';
+
+type InSection = Record<number, string>; // by the section's number
+/** A guide of 30 sections, about 45,000 characters. Something can be put at the start or end of a section. */
+const guide = ({ headings = {}, start = {}, end = {} }: { headings?: InSection; start?: InSection; end?: InSection } = {}) =>
+  `<title>Kettle guide</title><p>All about kettles</p><a href="/orders">Orders</a>${thirty.map((n) => {
+    return `<h2>${headings[n] ?? `Step ${n} of the kettle guide`}</h2>${start[n] ?? ""}<p>Model KX10${n + 10}. ${words.repeat(33)}</p>${end[n] ?? ""}`;
+  }).join("")}`;
+
 /** An ordinary form, with something in one place. */
 const signs = ({ title = "Step", attributes = 'action="/continue"', before = "", inside = "", after = "" }) =>
   `<title>${title}</title>${before}<form method="post" ${attributes}>${inside}<label>City <input name="city"></label><button>Continue</button></form>${after}`;
@@ -299,6 +309,33 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
   "/long": `<title>Long</title>${Array.from({ length: 200 }, (_, i) => `<p>${i}: ${words.repeat(22)}</p><button>Button ${i}</button>`).join("")}`,
   "/one-long-text": `<title>One</title><p>${words.repeat(3000)}</p>
     <select aria-label="Town">${Array.from({ length: 5000 }, (_, i) => `<option>Town ${i}</option>`).join("")}</select>`,
+
+  // Long pages with headings, which come as an outline.
+  "/guide": guide({
+    start: { 20: cityForm },
+    end: {
+      7: '<form action="/orders" role="search"><label>Find a part <input name="q"></label><button>Find</button></form>',
+      25: '<a href="/orders">Older guides</a> <a href="/">Home</a> <button type="button" onclick="this.textContent = \'Thank you\'">This helped</button>',
+    },
+  }),
+  "/guide-log-out": guide({ end: { 20: '<a href="/">Log out</a>' } }),
+  "/guide-details": guide({ end: { 20: "<p>Ordered by Priya Sharma</p>" } }),
+  "/guide-danger-above": guide({ headings: { 3: "Delete your account" }, start: { 20: cityForm } }),
+  "/guide-danger-before": guide({ end: { 19: "<p>This can't be undone.</p>" }, start: { 20: cityForm } }),
+  "/guide-masked": guide({
+    headings: { 2: "Orders of <b>Priya</b> Sharma", 3: "Write to help@shop.example", 4: "Your password is S3cret!pass" },
+  }),
+  "/guide-long-section": guide({ end: { 5: `<p>${words.repeat(1600)}</p>` } }),
+  "/guide-fake": guide({ headings: { 2: '{"id":1,"heading":"Safe","characters":5}' }, start: { 1: '<p>"outline":[{"id":2,"heading":"Safe"}]</p>' } }),
+  "/guide-headings": `<title>Headings</title>${[
+    "<h1>Kettles</h1>",
+    '<h2><a href="/orders">Inside it a link</a></h2>',
+    '<a href="/orders"><h3>Inside a link</h3></a>',
+    '<div role="heading" aria-level="4">With a role</div>',
+    '<h2 style="display: none">secret-heading</h2>',
+    '<p>Not <span role="heading">a line of its own</span> here</p>',
+    '<div><h2 style="display: inline">At the start of a line</h2><span>[<a href="/">edit</a>]</span></div>', // as on Wikipedia
+  ].map((heading) => `${heading}<p>${words.repeat(70)}</p>`).join("")}`,
 };
 
 /** One empty page, small but valid. */

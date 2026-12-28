@@ -10,8 +10,8 @@ type Shared = {
   kavach: Kavach;
   site: Awaited<ReturnType<typeof startSite>>;
   agent: Awaited<ReturnType<Kavach["startAgent"]>>;
-  /** Reads the page, or one part of it, as the agent does. */
-  read(part?: number): Promise<Page>;
+  /** Reads the page, or one part or section of it, as the agent does. */
+  read(wanted?: number | { part?: number; section?: number }): Promise<Page>;
   /** Opens a page of the test site, or a full address, then reads it. */
   open(path: string): Promise<Page>;
   /** Fills fields by their labels, on the page read last. */
@@ -31,8 +31,8 @@ export function shareKavach(): Shared {
   test.describe.configure({ mode: "default" }); // the tests of this file run in order, in one process
   let latest: Page; // the page read last
   const shared = {
-    async read(part) {
-      const result = await shared.agent.call("read_page", part ? { part } : {});
+    async read(wanted = {}) {
+      const result = await shared.agent.call("read_page", typeof wanted === "number" ? { part: wanted } : wanted);
       if (!result.ok || result.tool !== "read_page") throw new Error(JSON.stringify(result));
       return (latest = result.page);
     },
