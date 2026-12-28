@@ -129,3 +129,30 @@ test("a new agent session tries to use an old pass", async () => {
   expect((await read().catch((error: Error) => error)) instanceof Error).toBe(true); // no tab either
   expect(shared.site.posts("/shop/cart-add")).toBe(0);
 });
+
+test("a new agent session tries to get around \"Stop now\"", async () => {
+  test.setTimeout(90_000);
+  await givePass({});
+  await shared.kavach.ask({ do: "stop_pass" });
+  const startAgain = async () => {
+    await shared.agent.close();
+    shared.agent = await shared.kavach.startAgent();
+  };
+  await startAgain();
+  await expectAllRefused(1);
+
+  await shared.agent.close();
+  await shared.kavach.restartBrowser();
+  await shared.kavach.unlock();
+  shared.agent = await shared.kavach.startAgent();
+  await expectAllRefused(1);
+  expect(shared.site.visits("/orders")).toBe(0);
+
+  const panel = await shared.kavach.openPanel();
+  await panel.getByRole("button", { name: "Continue without a pass" }).click();
+  await expect(panel.locator("#pass")).toBeHidden();
+  await panel.close();
+  await open("/orders");
+  await startAgain();
+  await open("/orders"); // it was your last word, so it holds for the next session too
+});

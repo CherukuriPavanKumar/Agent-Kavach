@@ -45,11 +45,11 @@ export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLi
         return {};
       }
       case "answer": {
-        const problem = answerQuestion(request.id, request.yes, request.terms);
+        const problem = answerQuestion(request);
         return problem ? { problem } : {};
       }
       case "stop_pass":
-        await pass.end();
+        await pass.stop();
         return {};
       case "continue_without_pass":
         await pass.continueWithout();

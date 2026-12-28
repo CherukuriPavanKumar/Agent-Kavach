@@ -3,6 +3,7 @@ import { MAX_PASS_MINUTES } from "../../shared/config.ts";
 import { ask, onSubmit, timeToRead } from "../panel/ask.ts";
 import { claim, element } from "../panel/element.ts";
 import type { Question } from "../worker/approvals.ts";
+import { checkbox, group, isTicked, ticked } from "./checkbox.ts";
 
 export function passForm(id: string, question: Extract<Question, { kind: "pass" }>, onDone: () => void): HTMLFormElement {
   const { goal, wanted, values } = question;
@@ -80,28 +81,8 @@ export function passForm(id: string, question: Extract<Question, { kind: "pass" 
   return form;
 }
 
-function group(title: string, ...inside: Node[]): HTMLFieldSetElement {
-  return element("fieldset", "", element("legend", title), ...inside);
-}
-
 function input(type: string): HTMLInputElement {
   const made = element("input");
   made.type = type;
   return made;
-}
-
-/** The value is what is approved. The text beside it is for you. */
-function checkbox(value: string, isOn: boolean, text: string): HTMLLabelElement {
-  const box = input("checkbox");
-  box.value = value;
-  box.checked = isOn;
-  return element("label", "", box, document.createTextNode(` ${text}`));
-}
-
-function isTicked(label: HTMLLabelElement): boolean {
-  return label.querySelector("input")!.checked;
-}
-
-function ticked(labels: HTMLLabelElement[]): string[] {
-  return labels.filter(isTicked).map((label) => label.querySelector("input")!.value);
 }

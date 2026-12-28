@@ -2,7 +2,7 @@
 // Questions are only in memory. If Chrome stops the worker, the question is gone and nothing happens.
 import type { PassTerms } from "../../shared/messages.ts";
 import type { AskReason } from "./click-rules.ts";
-import type { Extra } from "./pass-rules.ts";
+import type { Extra, Spot } from "./pass-rules.ts";
 import { checkTerms } from "./pass-terms.ts";
 
 export type Question =
@@ -17,7 +17,7 @@ export type Question =
     }
   | { kind: "details"; site: string; values: { label: string; value: string }[] }
   | { kind: "pass"; goal: string; wanted: PassTerms; values: Values }
-  | { kind: "widen"; add: Extra; values: Values; mayType: string[] }; // the labels that may be typed on a site it adds
+  | { kind: "widen"; add: Extra; values: Values; mayType: string[] }; // what could be typed on a site it adds
 /** Your details written out, by label, so that you know which one is meant. */
 export type Values = Record<string, string>;
 export type OpenQuestion = { id: string; question: Question };
@@ -28,10 +28,10 @@ const WINDOW = "approval/approval.html";
 const PANEL_CHECK_MS = 500;
 
 // The agent's requests run one at a time, and wait while you look at one for a pass. So there is never more than one question.
-let open: (OpenQuestion & { finish: (answer: Answer | PassTerms) => void }) | null = null;
+let open: (OpenQuestion & { finish: (answer: Answer | PassTerms | Spot[]) => void }) | null = null;
 
 /** For a question that one request waits for. */
-export async function askUser(question: Exclude<Question, { kind: "pass" }>, signal: AbortSignal): Promise<Answer> {
+export async function askUser(question: Exclude<Question, { kind: "pass" | "widen" }>, signal: AbortSignal): Promise<Answer> {
   return (await ask(question, signal, KAVACH_APPROVAL_MS)) as Answer;
 }
 
@@ -40,9 +40,14 @@ export async function askForPass(question: Extract<Question, { kind: "pass" }>, 
   return (await ask(question, signal, KAVACH_PASS_ASK_MS)) as Exclude<Answer, "yes"> | PassTerms;
 }
 
-async function ask(question: Question, signal: AbortSignal, ms: number): Promise<Answer | PassTerms> {
+/** A yes gives the details that you left ticked for each site it adds. */
+export async function askToWiden(question: Extract<Question, { kind: "widen" }>, signal: AbortSignal): Promise<Exclude<Answer, "yes"> | Spot[]> {
+  return (await ask(question, signal, KAVACH_APPROVAL_MS)) as Exclude<Answer, "yes"> | Spot[];
+}
+
+async function ask(question: Question, signal: AbortSignal, ms: number): Promise<Answer | PassTerms | Spot[]> {
   if (signal.aborted) return "cancelled";
-  const { promise, resolve } = Promise.withResolvers<Answer | PassTerms>();
+  const { promise, resolve } = Promise.withResolvers<Answer | PassTerms | Spot[]>();
   const done = new AbortController();
   const mine = { id: crypto.randomUUID(), question, finish: resolve };
   open = mine;
@@ -63,12 +68,14 @@ export function openQuestion(): OpenQuestion | undefined {
 }
 
 /** Gives a problem to show if a pass can't be like that. Does nothing if that question is no longer open. */
-export function answerQuestion(id: string, yes: boolean, terms?: PassTerms): string | null {
+export function answerQuestion({ id, yes, terms, spots = [] }: { id: string; yes: boolean; terms?: PassTerms; spots?: Spot[] }): string | null {
   if (open?.id !== id) return null;
   if (yes && open.question.kind === "pass") {
     const checked = checkTerms(terms, open.question.wanted);
     if (typeof checked === "string") return checked;
     open.finish(checked);
+  } else if (yes && open.question.kind === "widen") {
+    open.finish(spots); // none, if it doesn't say
   } else {
     open.finish(yes ? "yes" : "no");
   }

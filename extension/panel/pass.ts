@@ -20,7 +20,7 @@ export function showPass({ pass, stopped, vault }: PanelAnswer): void {
 }
 
 function describe(pass: Pass): HTMLElement[] {
-  const { goal, sites, logins, details, forms, messages, startSites } = pass;
+  const { goal, sites, logins, details, forms, messages, startSites, withheld } = pass;
   const unasked = [forms && "forms", messages && "messages"].filter(Boolean).join(" and ");
   return [
     element("h2", "The agent has a pass"),
@@ -29,6 +29,7 @@ function describe(pass: Pass): HTMLElement[] {
     element("p", `Sites: ${sites.join(", ")}`),
     ...(logins.length > 0 ? [element("p", `Logins: ${logins.join(", ")}`)] : []),
     ...(details.length > 0 ? [element("p", `Details: ${details.map((label) => `[${label}]`).join(", ")}`)] : []),
+    ...withheld.map(({ label, site }) => element("p", `Asks before typing [${label}] on ${site}`)),
     ...(unasked ? [element("p", `Sends ${unasked} without asking on: ${startSites.join(", ")}`)] : []),
     timeLeft,
     button("Stop now", { do: "stop_pass" }),
@@ -41,7 +42,7 @@ function describeEnd(): HTMLElement[] {
   void timeToRead().then(() => (goOn.disabled = false));
   return [
     element("h2", "The pass has ended"),
-    element("p", "The agent can't do anything now, except ask for a new pass. Without a pass, it can open any site, and Kavach asks before each form."),
+    element("p", "The agent can't do anything now, except ask for a new pass. After “Stop now”, that goes for every new agent session too. Without a pass, it can open any site, and Kavach asks before each form."),
     goOn,
   ];
 }

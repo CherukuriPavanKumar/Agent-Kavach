@@ -1,7 +1,7 @@
 // What a tool needs while it handles one request: the vault, the pass, and a way to ask you something.
 import type { RefusalCode } from "../../shared/refusals.ts";
-import { askUser, type Answer, type Question, type Values } from "./approvals.ts";
-import { missingFrom, type Extra } from "./pass-rules.ts";
+import { askToWiden, askUser, type Answer, type Question, type Values } from "./approvals.ts";
+import { isSameSpot, missingFrom, type Extra } from "./pass-rules.ts";
 import type { PassKeeper } from "./pass.ts";
 import type { Vault } from "./vault.ts";
 
@@ -15,9 +15,12 @@ export type Asked = { kind: Question["kind"]; answer: Exclude<Answer, "cancelled
 
 /** Gives null for a yes, and otherwise why the request must stop. */
 export async function ask(question: Parameters<typeof askUser>[0], turn: Turn): Promise<RefusalCode | null> {
-  const answer = await askUser(question, turn.signal);
+  return heard(question.kind, await askUser(question, turn.signal), turn);
+}
+
+function heard(kind: Question["kind"], answer: Answer, turn: Turn): RefusalCode | null {
   if (answer === "cancelled") return "cancelled";
-  turn.asked.push({ kind: question.kind, answer });
+  turn.asked.push({ kind, answer });
   return answer === "yes" ? null : answer === "no" ? "declined" : "no_answer";
 }
 
@@ -30,10 +33,15 @@ export async function allow(need: Extra, turn: Turn): Promise<RefusalCode | null
   if (add.sites?.includes("null")) return "no_page"; // it isn't on any site, so it can't be added
 
   const untilLock = turn.vault.untilLock();
-  const mayType = [...pass.details, ...(add.details ?? [])];
-  const problem = await ask({ kind: "widen", add, mayType, values: await valuesOf(add.details, turn.vault) }, turn);
-  if (problem) return problem;
-  const wider = await turn.pass.add(add);
+  const { sites = [], details = [], spots = [] } = add;
+  const mayType = sites.length > 0 ? [...pass.details, ...details] : [];
+  const values = await valuesOf([...mayType, ...details, ...spots.map(({ label }) => label)], turn.vault);
+  const answer = await askToWiden({ kind: "widen", add, mayType, values }, turn.signal);
+  const problem = heard("widen", typeof answer === "string" ? answer : "yes", turn);
+  if (problem || typeof answer === "string") return problem;
+  const shown = sites.flatMap((site) => mayType.map((label) => ({ label, site })));
+  const unticked = shown.filter((spot) => !answer.some((kept) => isSameSpot(kept, spot)));
+  const wider = await turn.pass.add(add, unticked);
   if (untilLock.aborted) await turn.pass.end(); // the lock may have come just before it was saved
   return wider && !turn.signal.aborted ? null : "cancelled";
 }

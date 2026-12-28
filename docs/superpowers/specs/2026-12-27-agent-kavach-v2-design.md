@@ -73,13 +73,17 @@ A refusal in step 5 is never turned into a question. A password on the wrong sit
 
 **Outside it, Kavach asks** and shows only what would be added: one site, one login or one detail. A yes adds only that. A site added later is not covered by the forms and messages choices, because you made those for the first list **[call]**.
 
+**Your details on an added site.** The question lists each detail that the agent could then type on that site, with a tick you can take out. If the agent wants to type an unticked one there, Kavach asks. The other sites keep it.
+
 **The agent can't widen its pass.** A second `request_pass` during a pass is a question that lists only the additions. Those can be sites, logins and details. Forms, messages and more time can't be added: for that, you stop the pass and approve a new one.
 
 **Frames.** A frame from another site is read as part of the page it is in, also if that site isn't in the pass. Clicking or typing in it asks to add its site.
 
 **A pass ends** at its time limit, with "Stop now", when the vault locks, when the browser restarts, or when a new agent session starts. An action that is under way is cancelled if it hasn't happened yet.
 
-**After it ends, everything is refused** until you approve a new pass or press "Continue without a pass" in the panel. This also holds after a lock or a browser restart in the same agent session **[call]**. A new agent session starts under version 1's rules.
+**After it ends, everything is refused** until you approve a new pass or press "Continue without a pass" in the panel. This also holds after a lock or a browser restart in the same agent session **[call]**. A new agent session starts under version 1's rules, with one exception.
+
+**"Stop now" counts for every agent session,** new ones included, also after a browser restart. Otherwise an agent could go on by starting a new session. Only a new pass that you approve, or "Continue without a pass", ends it.
 
 ## 5. Forms inside a pass
 
@@ -133,7 +137,7 @@ Every form and message sent without asking is written in the record, and later l
 **What Kavach remembers**
 - In memory: the names of the sites that were read, which are private, and the masked text of the others, up to 1 million characters.
 - Locking clears the text but keeps the site names until the agent session ends. A site whose text is gone is treated as private.
-- On disk: only the agent session's random ID, and whether it has read anything or had a pass. No site names. After a browser restart in the same session, Kavach therefore asks before every text and every address.
+- On disk: only the agent session's random ID, and whether it has read anything or had a pass. And whether you pressed "Stop now", which belongs to no session. No site names. After a browser restart in the same session, Kavach therefore asks before every text and every address.
 
 **What this misses,** and the threat model will say so
 - Text from a public page that the agent rewrites, translates or encodes.

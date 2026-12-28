@@ -6,6 +6,7 @@ import type { FieldAnswer, FieldTarget } from "../content-messages.ts";
 import { checkLabelFill, checkVaultFill, parseValue, type LastFill } from "./fill-rules.ts";
 import { findItem, siteOf, type ItemRef } from "./items.ts";
 import { knownLabel, maskOptions, noteFilledLogin } from "./outgoing.ts";
+import type { Spot } from "./pass-rules.ts";
 import type { Done } from "./record.ts";
 import { sessionStore } from "./store.ts";
 import { askContent, ifGone, kavachSite } from "./tab.ts";
@@ -70,7 +71,7 @@ export async function fill(request: FillRequest, turn: Turn): Promise<Done> {
 /** Asks you about logins and details that aren't in the pass, and then about other values. Does nothing if there are none. */
 async function askForValues(plans: Planned[], turn: Turn): Promise<RefusalCode | null> {
   const before = turn.asked.length;
-  const problem = (await allow({ logins: loginsIn(plans), details: labelsIn(plans).filter(isDetail) }, turn)) ?? (await askForNewSite(plans, turn));
+  const problem = (await allow({ logins: loginsIn(plans), spots: spotsIn(plans) }, turn)) ?? (await askForNewSite(plans, turn));
   if (problem || turn.asked.length === before) return problem;
 
   // The page had time to change meanwhile, and then none of it should be typed.
@@ -96,8 +97,13 @@ function loginsIn(plans: Planned[]): string[] {
   return plans.flatMap(({ source }) => ("login" in source ? [source.login.name] : []));
 }
 
-function labelsIn(plans: Planned[]): string[] {
+function labelsIn(plans: Pick<Planned, "source">[]): string[] {
   return plans.flatMap(({ source }) => ("label" in source && source.label ? [source.label] : []));
+}
+
+/** Your details, each with the site it would be typed on. */
+function spotsIn(plans: Planned[]): Spot[] {
+  return plans.flatMap(({ field, source }) => labelsIn([{ source }]).filter(isDetail).map((label) => ({ label, site: field.frameOrigin })));
 }
 
 /** Whether a label stands for one of your saved details, and not for something found on a page. */

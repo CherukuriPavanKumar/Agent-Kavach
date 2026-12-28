@@ -70,7 +70,7 @@ Each change counts from the moment its feature is built. Until then, version 1's
 
 ### New promises
 
-7. The agent can't widen its own pass, or act after a pass has ended, until the user allows it.
+7. The agent can't widen its own pass, or act after a pass has ended, until the user allows it. After "Stop now" that holds for every agent session, also a new one. When a pass ends in another way, such as by its time limit, it holds for the session that had it.
 8. After the agent has read a private site, Kavach asks before text the agent wrote goes to another site, by typing or in an address, unless the user's pass allows that direction. For other sites it asks when the text is a copy. Clicking what is already on a page isn't checked, and neither is opening the front page of a site in the pass. This lasts until the agent session ends, also after the pass has ended.
 9. While it is the user's turn, the agent can't read or control anything, and Kavach doesn't look at what the user types.
 10. A one-time code is typed only into a code field on its login's own site, and is never shown to the agent.
@@ -81,7 +81,7 @@ Each change counts from the moment its feature is built. Until then, version 1's
 - **Recognising every private site.** The signs are a login by Kavach, a finished handoff, a saved detail or hidden password on a page, and a "Log out" or "Sign out" button. A private page without them counts as public.
 - **Keeping a pass's agent from visiting any other site.** If a page sends it on, the other site has already loaded when Kavach asks. The agent learns nothing about it until you say yes. And a frame from another site is read as part of the page it is in.
 - **Closing every way out.** Which link is clicked or which option is chosen can carry information. So can a page's own scripts.
-- **Remembering across agent sessions.** If a conversation is continued in a new session, Kavach doesn't know what it read before, or that its pass has ended. An agent with shell access could start a new session itself.
+- **Remembering across agent sessions.** If a conversation is continued in a new session, Kavach doesn't know what it read before, or that its pass ran out of time. An agent with shell access could start a new session itself. Only "Stop now" stops new sessions too.
 - **Hiding what the user types in a handoff, if the page shows it afterwards.** Only the normal masking applies then.
 - **Two separate factors.** One-time codes in the same vault as the passwords are weaker than codes on another device.
 - **A complete receipt.** It says what Kavach did, not what the agent did elsewhere or does with what it read.

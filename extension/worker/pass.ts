@@ -1,22 +1,24 @@
 // The current pass: starts it, adds to it and ends it. What a pass allows is in pass-rules.ts.
 import type { PassTerms } from "../../shared/messages.ts";
 import { createQueue } from "./in-turn.ts";
-import type { Extra, Pass } from "./pass-rules.ts";
+import { isSameSpot, type Extra, type Pass, type Spot } from "./pass-rules.ts";
 import type { AgentSession } from "./session.ts";
 import type { Store } from "./store.ts";
 
 export type PassKeeper = ReturnType<typeof createPassKeeper>;
 
 const PASS = "pass"; // in session storage, so a lock and a browser restart end it
+const STOPPED = "stoppedByYou"; // in local storage, because it counts for every agent session, until you decide otherwise
 
 type Parts = {
+  local: Store;
   session: Store;
   agent: AgentSession;
   now: () => number;
   setAlarm: (when: number | null) => Promise<void>; // to call current() at that time, or no longer
 };
 
-export function createPassKeeper({ session, agent, now, setAlarm }: Parts) {
+export function createPassKeeper({ local, session, agent, now, setAlarm }: Parts) {
   let ending = new AbortController(); // aborted when the current pass ends
   const inTurn = createQueue(); // so that adding to a pass can't bring back one that you have just stopped
 
@@ -33,9 +35,9 @@ export function createPassKeeper({ session, agent, now, setAlarm }: Parts) {
     return null;
   }
 
-  /** Whether the agent has to stop: it had a pass, that has ended, and you haven't let it go on without one. */
+  /** Whether the agent has to stop: its pass has ended, or you stopped one before, and you haven't let it go on since. */
   async function isStopped(): Promise<boolean> {
-    return !(await current()) && (await agent.had("hadPass"));
+    return !(await current()) && ((await agent.had("hadPass")) || (await local.get(STOPPED)) === true);
   }
 
   function begin(goal: string, terms: PassTerms): Promise<Pass> {
@@ -43,23 +45,25 @@ export function createPassKeeper({ session, agent, now, setAlarm }: Parts) {
       const started = now();
       const pass: Pass = {
         ...terms, id: crypto.randomUUID(), session: (await agent.id()) ?? "", goal, started, ends: started + terms.minutes * 60_000,
-        startSites: terms.sites,
+        startSites: terms.sites, withheld: [],
       };
       await agent.note("hadPass", true); // first, so that the agent is stopped if the worker is
       await session.set(PASS, pass);
+      await local.remove(STOPPED);
       await setAlarm(pass.ends);
       return pass;
     });
   }
 
-  /** Only you can allow this. Gives null if the pass has ended. */
-  function add({ sites = [], logins = [], details = [] }: Extra): Promise<Pass | null> {
+  /** Only you can allow this. "unticked" is what you took out of it. Gives null if the pass has ended. */
+  function add({ sites = [], logins = [], details = [], spots = [] }: Extra, unticked: Spot[] = []): Promise<Pass | null> {
     return inTurn(async () => {
       const pass = await saved();
       if (!pass || now() >= pass.ends) return null;
       const both = (old: string[], more: string[]) => [...new Set([...old, ...more])];
       const wider = {
         ...pass, sites: both(pass.sites, sites), logins: both(pass.logins, logins), details: both(pass.details, details),
+        withheld: [...pass.withheld.filter((one) => !spots.some((spot) => isSameSpot(spot, one))), ...unticked],
       };
       await session.set(PASS, wider);
       return wider;
@@ -67,19 +71,31 @@ export function createPassKeeper({ session, agent, now, setAlarm }: Parts) {
   }
 
   function end(): Promise<void> {
+    return inTurn(endNow);
+  }
+
+  /** "Stop now". New agent sessions are stopped too, because an agent could simply start one. */
+  function stop(): Promise<void> {
     return inTurn(async () => {
-      if (!(await saved())) return;
-      await session.remove(PASS);
-      ending.abort();
-      ending = new AbortController();
-      await setAlarm(null);
+      await local.set(STOPPED, true); // first, so that nothing can slip in between
+      await endNow();
     });
+  }
+
+  async function endNow(): Promise<void> {
+    if (!(await saved())) return;
+    await session.remove(PASS);
+    ending.abort();
+    ending = new AbortController();
+    await setAlarm(null);
   }
 
   /** You let the agent go on under the rules for no pass. */
   function continueWithout(): Promise<void> {
     return inTurn(async () => {
-      if (!(await saved())) await agent.note("hadPass", false); // a new pass may have begun just before you pressed it
+      if (await saved()) return; // a new pass may have begun just before you pressed it
+      await agent.note("hadPass", false);
+      await local.remove(STOPPED);
     });
   }
 
@@ -88,5 +104,5 @@ export function createPassKeeper({ session, agent, now, setAlarm }: Parts) {
     return ending.signal;
   }
 
-  return { current, isStopped, begin, add, end, continueWithout, untilEnd };
+  return { current, isStopped, begin, add, end, stop, continueWithout, untilEnd };
 }

@@ -372,11 +372,12 @@ allowSite(site: string, signal: AbortSignal): Promise<Done["approval"] | null>  
 - **If you answer between two calls,** the pass begins at once, and the answer waits for the agent's next call. What you took out isn't asked for again by that call.
 - **A frame from another site** is read as part of the page, as in version 1. To click or fill in it, its site must be in the pass.
 - **A tab on a site outside the pass** is listed with `outsidePass` and without its address.
-- **A detail** in the pass may be typed on all its sites, also one added later. The question that adds a site says so.
+- **A detail** in the pass may be typed on all its sites, also one added later, unless you untick it there.
 - **Any password field in a form** is a security sign, found in the page's script. A script's button inside a form gets the same look around as one that sends it.
 - The record's `approval` became `asked`, because one request can now lead to two questions.
 - The time limit is tested with a real one-minute pass.
 - **Found by the fresh review, and fixed:** Enter, and buttons that only a script gives a meaning, skipped some checks of the form around them. A form in a frame could go out without a question on a site added later, so a form in a frame now always asks. A page with huge button texts could fill the log, so button texts are cut at 200 characters, and a pass whose log is full ends (1000 requests). A form the browser refused, but a script may have sent, is now logged. "Continue without a pass" does nothing during a pass.
+- **Two changes the user asked for on 2026-12-28:** the question that adds a site lists your details with ticks, and an unticked one is asked for again only for that site (`withheld` in the pass). "Stop now" is saved on disk and counts for every agent session, until you approve a new pass or press "Continue without a pass".
 - **Known and left:** if Chrome's 10 MB for session storage are used up at the very moment a form is sent, that one form is missing from the log. The pass then ends.
 
 ---

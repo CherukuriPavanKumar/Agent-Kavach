@@ -11,7 +11,7 @@ const BLOG = "https://blog.example";
 
 const pass = (more: Partial<Pass> = {}): Pass => ({
   id: "p1", session: "s1", goal: "Buy a kettle", started: 0, ends: 1, minutes: 30,
-  sites: [SHOP, PAY, BLOG], startSites: [SHOP, PAY], logins: ["shop"], details: ["MY_NAME"], forms: true, messages: false, ...more,
+  sites: [SHOP, PAY, BLOG], startSites: [SHOP, PAY], logins: ["shop"], details: ["MY_NAME"], withheld: [], forms: true, messages: false, ...more,
 });
 const press = (buttonWords: string, more: Partial<PassClick> = {}): PassClick => ({
   kind: "button", site: SHOP, submitsTo: SHOP, inFrame: false, hasLabel: true, buttonWords, around: [], message: false, ...more,
@@ -137,4 +137,13 @@ test("says what a pass doesn't cover", () => {
   assert.deepEqual(missingFrom(one, { sites: [BLOG] }), { sites: [BLOG] });
   assert.deepEqual(missingFrom(one, { sites: [`${SHOP}:8443`] }), { sites: [`${SHOP}:8443`] });
   assert.deepEqual(missingFrom(one, { logins: ["bank"], details: ["MY_NAME", "MY_EMAIL", "MY_EMAIL"] }), { logins: ["bank"], details: ["MY_EMAIL"] });
+});
+
+test("a detail that you unticked for a site isn't covered there, but still on the others", () => {
+  const one = pass({ withheld: [{ label: "MY_NAME", site: BLOG }] });
+  assert.deepEqual(missingFrom(one, { spots: [{ label: "MY_NAME", site: SHOP }] }), {});
+  assert.deepEqual(missingFrom(one, { spots: [{ label: "MY_NAME", site: BLOG }] }), { spots: [{ label: "MY_NAME", site: BLOG }] });
+  // One that isn't in the pass at all is asked for as a whole.
+  assert.deepEqual(missingFrom(one, { spots: [{ label: "MY_EMAIL", site: BLOG }] }), { details: ["MY_EMAIL"] });
+  assert.deepEqual(missingFrom(one, { details: ["MY_NAME"] }), {}); // naming it again gives nothing back
 });

@@ -380,3 +380,34 @@ test("a pass ends when its log is full, so that nothing happens without a log", 
   expect(await shared.agent.call("read_page", {})).toEqual(refuse("pass_ended"));
   await expect(panel.locator("#pass")).toContainText("The pass has ended");
 });
+
+test("adding a site lists the details that could be typed there, and you can untick any", async () => {
+  const { home, otherSite } = shared.site;
+  await givePass({ details: ["MY_NAME", "MY_EMAIL"] });
+  const visit = openPage(`${otherSite}/contact`);
+  const window = await approvalWindow(shared.kavach);
+  const group = window.getByRole("group", { name: "The agent may then type these there" });
+  await expect(group.getByLabel("MY_NAME: Priya Sharma")).toBeChecked();
+  await expect(group.getByLabel("MY_EMAIL: priya@example.com")).toBeChecked();
+  await group.getByLabel("MY_NAME").uncheck();
+  await press(window, "Yes");
+  expect(await visit).toMatchObject({ ok: true });
+  await noWindow();
+
+  await read();
+  expect(await fill({ "Your email": "[MY_EMAIL]" })).toEqual(filled(1)); // no question
+  const name = fill({ "Your name": "[MY_NAME]" });
+  await answer("No", `Detail: [MY_NAME], which is Priya Sharma, on ${otherSite}`);
+  expect(await name).toEqual(refuse("declined"));
+  expect(await valueOf("#name")).toBe("");
+  // Asking for the same details once more doesn't bring it back.
+  expect(await shared.agent.call("request_pass", { goal: "x", sites: [home], details: ["MY_NAME"] })).toMatchObject({ status: "approved" });
+  const again = fill({ "Your name": "[MY_NAME]" });
+  await answer("Yes", otherSite);
+  expect(await again).toEqual({ ...filled(1), approved: true });
+  expect(await fill({ "Your name": "[MY_NAME]" })).toEqual(filled(1)); // and now it stays allowed
+
+  await open("/contact"); // on the first site nothing was unticked
+  expect(await fill({ "Your name": "[MY_NAME]" })).toEqual(filled(1));
+  expect(shared.agent.rawOutput()).not.toContain("Priya");
+});

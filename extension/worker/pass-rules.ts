@@ -12,7 +12,11 @@ export type Pass = PassTerms & {
   started: number;
   ends: number;
   startSites: string[]; // the sites that "forms" and "messages" are for. One added later isn't.
+  withheld: Spot[]; // details that you unticked for a site when you added it
 };
+
+/** One of your details on one site. */
+export type Spot = { label: string; site: string };
 
 export type PassClick = {
   kind: "link" | "button";
@@ -60,14 +64,23 @@ export function clickInPass(target: ClickTarget, place: { site: string; inFrame:
 }
 
 /** What a request needs, or what is added to a pass. Forms, messages and time can't be added: for those, you approve a new pass. */
-export type Extra = Partial<Pick<PassTerms, "sites" | "logins" | "details">>;
+export type Extra = Partial<Pick<PassTerms, "sites" | "logins" | "details">> & {
+  spots?: Spot[]; // for what is typed on one site. What a pass has for all sites doesn't count where you unticked it.
+};
 
 /** The part of it that the pass doesn't have yet. {} if there is nothing. */
 export function missingFrom(pass: Pass, need: Extra): Extra {
   const missing: Extra = {};
   for (const kind of ["sites", "logins", "details"] as const) {
-    const names = [...new Set(need[kind])].filter((name) => !pass[kind].includes(name));
+    const typed = kind === "details" ? (need.spots ?? []).map(({ label }) => label) : [];
+    const names = [...new Set([...(need[kind] ?? []), ...typed])].filter((name) => !pass[kind].includes(name));
     if (names.length > 0) missing[kind] = names;
   }
+  const spots = pass.withheld.filter((one) => need.spots?.some((spot) => isSameSpot(spot, one)));
+  if (spots.length > 0) missing.spots = spots;
   return missing;
+}
+
+export function isSameSpot(a: Spot, b: Spot): boolean {
+  return a.label === b.label && a.site === b.site;
 }

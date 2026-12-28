@@ -2,7 +2,7 @@
 import type { PassTerms } from "../shared/messages.ts";
 import type { OpenQuestion } from "./worker/approvals.ts";
 import type { LinkStatus } from "./worker/link.ts";
-import type { Pass } from "./worker/pass-rules.ts";
+import type { Pass, Spot } from "./worker/pass-rules.ts";
 import type { RecordEntry } from "./worker/record.ts";
 import type { Detail, DetailInput, LoginInfo, LoginInput, VaultState } from "./worker/vault.ts";
 
@@ -16,7 +16,8 @@ export type PanelRequest =
   | { do: "delete_vault" } // when the passphrase is forgotten
   | { do: "export_vault" }
   | { do: "import_vault"; file: string; passphrase: string; replace: boolean } // whether you agreed to lose the current one
-  | { do: "answer"; id: string; yes: boolean; terms?: PassTerms } // to the open question. A yes to a pass needs its terms.
+  // To the open question. A yes to a pass needs its terms, and one to a new site the details that may be typed there.
+  | { do: "answer"; id: string; yes: boolean; terms?: PassTerms; spots?: Spot[] }
   | { do: "stop_pass" }
   | { do: "continue_without_pass" } // after a pass has ended, the agent may go on under the rules for no pass
   | { do: "release_tab"; id: number; forAgent: boolean } // you are done with a window: may the agent use it?
@@ -36,7 +37,7 @@ export type PanelAnswer = {
   vault: VaultState;
   question?: OpenQuestion; // what Kavach is asking you now
   pass?: Pass; // the current one
-  stopped: boolean; // a pass has ended, so the agent can't do anything
+  stopped: boolean; // a pass has ended, or you pressed "Stop now", so the agent can't do anything
   held?: { id: number; site: string | null }[]; // windows that are yours until you release them
   code?: string;
   entries?: Entries;

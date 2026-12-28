@@ -21,7 +21,7 @@ const PASS_ALARM = "pass";
 const vault = createVault({ local: localStore, session: sessionStore, now: Date.now });
 const record = createRecord(sessionStore);
 const agent = createAgentSession({ local: localStore, session: sessionStore });
-const pass = createPassKeeper({ session: sessionStore, agent, now: Date.now, setAlarm: setPassAlarm });
+const pass = createPassKeeper({ local: localStore, session: sessionStore, agent, now: Date.now, setAlarm: setPassAlarm });
 const router = createRouter(vault, record, pass, createPassLog(sessionStore));
 const link = startLink(router.handleRequest, (id) => agent.arrive(id, () => router.startSession(forgetSession)));
 const answer = createPanelAnswers(vault, link, record, pass);
