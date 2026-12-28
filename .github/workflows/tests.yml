@@ -1,0 +1,92 @@
+# Runs all tests on Linux, Windows and macOS. It uses no secrets, and may only read the code.
+name: Tests
+
+on:
+  push:
+    branches: [main, setup]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # the same on every system
+
+jobs:
+  logic:
+    name: Logic, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false # a failure on one system must not hide the others
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      # Each action is named by its exact commit, because a version name can be moved.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  setup:
+    name: Setup, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci
+      # The real Claude Code, without an account. The tests only use "claude mcp", with a temporary folder.
+      - run: npm install -g @anthropic-ai/claude-code --allow-scripts=@anthropic-ai/claude-code
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:setup
+        env:
+          KAVACH_TEST_ALL: 1 # fail instead of skip if Claude Code or Chrome isn't there
+      - run: npx playwright test setup.spec.ts
+      - run: npm run package
+      # The package as a user runs it, also with the oldest Node that it supports.
+      - run: npx --yes file:dist/agent-kavach-2.0.0.tgz help
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node dist/package/kavach.mjs help
+      - run: node dist/package/server.mjs < /dev/null
+
+  browser:
+    name: Browser ${{ matrix.part }} of 3, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --shard=${{ matrix.part }}/3

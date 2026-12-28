@@ -5,6 +5,7 @@ Kavach is a privacy layer between an AI agent and the user's own Chrome. The age
 Versions 1 and 2 are built. New work starts only when the user asks for it.
 
 - Design (the authority): `docs/superpowers/specs/2026-12-27-agent-kavach-v2-design.md`. For anything it doesn't mention: `docs/superpowers/specs/2026-12-26-agent-kavach-design.md`
+- Design of the easy setup: `docs/superpowers/specs/2026-12-28-easy-setup-design.md`
 - Why, and the acceptance criteria: `docs/kavach-v2-brief.md`. Promises: `docs/threat-model.md`
 - Plan of version 2, for its history: `docs/superpowers/plans/2026-12-27-agent-kavach-v2.md`
 - Small known problems: `docs/later.md`. Testing by hand: `docs/v2-testing.md`
@@ -38,7 +39,9 @@ Versions 1 and 2 are built. New work starts only when the user asks for it.
 | `npm run check` | Type check |
 | `npm test` | Logic tests |
 | `npm run e2e` | Tests in a real browser |
+| `npm run test:setup` | Tests of setup, doctor and undo, in temporary folders |
 | `npm run build` | Build the extension into `dist/extension` |
-| `npm run pair` | Pair the server with the extension |
+| `npm run package` | Build and pack what users get. Nothing is published. |
+| `npm run pair` | Pair the server with the extension, without the rest of setup |
 | `npm run bench` | Compare Kavach with the Playwright MCP server |
 | `npm run site` | Start the practice site, to try Kavach by hand |

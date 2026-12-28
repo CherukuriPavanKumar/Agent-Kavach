@@ -38,22 +38,51 @@ The agent has 8 tools: `open_page`, `read_page`, `click`, `fill`, `press_enter`,
 
 ## Setup
 
-You need Node 26 and Chrome 140 or newer. Brave works too.
+You need Node 22 or newer, and Chrome 140 or newer. Brave works too.
 
-1. `npm install`, then `npm run build`.
-2. In `chrome://extensions`, turn on Developer mode, press "Load unpacked" and choose `dist/extension`.
-3. Click Kavach's icon to open its side panel. Create the vault, and keep the passphrase safe: it can't be recovered.
-4. Press "Pair" in the panel, run `npm run pair` in your own terminal, and type the code there.
-5. Add Kavach to Claude Code, with the full path of this folder:
-   `claude mcp add --scope user kavach -- node /path/to/AgentKavach/server/main.ts`
-6. Add the [recommended settings](docs/claude-code-settings.md), so that the agent can't easily go around Kavach. Start Claude Code in another folder than this one, so that it can't change Kavach itself.
-7. Add your logins and details, then press "Save a backup". Removing the extension deletes the vault.
+**1. Get the package.** It isn't on npm yet, so build it once from this folder. This step needs Node 26:
 
-To try it without a real account, run `npm run site`. It starts a practice shop on your computer.
+```
+npm install
+npm run package
+```
+
+**2. Run setup,** in your own terminal:
+
+```
+npx file:dist/agent-kavach-2.0.0.tgz setup
+```
+
+It checks your computer, shows every change, and asks once. Then it copies Kavach to the folder `Kavach` in your home folder, connects it to Claude Code for all your folders, and offers rules that make it harder for the agent to go around Kavach. It backs up each file before changing it. For other agents, it prints the text to copy.
+
+**3. Add the extension.** Setup shows the steps. Browsers don't let a program do this for you.
+
+**4. Compare the number.** Kavach's panel and your terminal show the same 6 digits. Press "Connect" in the panel, only if they are the same.
+
+**5. Choose a passphrase** in the panel, and keep it safe: it can't be recovered. Setup never asks for it. Add your logins and details, then press "Save a backup". Removing the extension deletes the vault.
+
+Start Claude Code again, and try something safe: *"Open https://example.com with Kavach and tell me the heading."*
+
+| Afterwards | |
+|---|---|
+| `node ~/Kavach/kavach.mjs doctor` | Finds common problems. It changes nothing. |
+| `node ~/Kavach/kavach.mjs undo` | Removes what setup added. Your vault, the pairing key and the extension stay. |
+| Setup again | Is safe. It keeps your vault and pairing. After an update, reload Kavach at `chrome://extensions`. |
+
+| System | How well it is tested |
+|---|---|
+| Linux | Tested automatically. Kavach itself also by hand, but this new setup not yet |
+| Windows, macOS | Tested automatically, not yet by hand |
+| Claude Code in WSL, with Chrome on Windows | Not supported yet. Setup notices it and says so. |
+
+The [recommended settings](docs/claude-code-settings.md) explain the rules and the sandbox, and list more that you can add yourself.
+
+To try Kavach without a real account, run `npm run site`. It starts a practice shop on your computer.
 
 ## What it doesn't protect against
 
-- **An agent with shell access.** It could go around Kavach. The recommended settings only make that harder.
+- **An agent with a terminal.** It can go around Kavach. The safety rules and the sandbox only make that harder.
+- **Pressing "Connect" without comparing the number.** Another program could then pose as Kavach's server. It still couldn't unlock your vault, approve anything or get a password.
 - **Personal data it doesn't know.** Kavach finds your saved details, emails, phone numbers, card numbers and secret-looking codes. Other people's names, unsaved addresses and most usernames get through.
 - **Altered passwords.** If a site shows your password encoded, split up or in an image, Kavach misses it.
 - **Every risky click.** A page can label a delete button "Continue". Inside a pass that allows ordinary forms, such a form is sent without a question.
@@ -112,9 +141,11 @@ More small problems are in [docs/later.md](docs/later.md).
 | `npm run check`, `npm test` | Type check, logic tests |
 | `npm run e2e` | Tests in a real browser (`KAVACH_BROWSER=chrome` or `=brave` uses that one) |
 | `npm run build` | Build the extension into `dist/extension` |
+| `npm run package` | Build what users get into `dist/package`, and pack it |
 | `npm run bench` | Compare Kavach with Playwright MCP, in about a minute |
 
 - Design of [version 2](docs/superpowers/specs/2026-12-27-agent-kavach-v2-design.md) and [version 1](docs/superpowers/specs/2026-12-26-agent-kavach-design.md): how it works, and why
+- Design of the [easy setup](docs/superpowers/specs/2026-12-28-easy-setup-design.md)
 - [How to test it by hand](docs/v2-testing.md)
 - [Threat model](docs/threat-model.md) and [decisions](docs/architecture.md)
 
