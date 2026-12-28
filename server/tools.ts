@@ -13,7 +13,7 @@ const instructions = `Kavach lets you use its own tabs in the user's Chrome. It 
 - If Kavach refuses or hides something, tell the user. Don't work around it.`;
 
 export function createServer(link: ExtensionLink): McpServer {
-  const server = new McpServer({ name: "kavach", version: "0.1.0" }, { instructions });
+  const server = new McpServer({ name: "kavach", version: "2.0.0" }, { instructions });
 
   async function pass(request: ToolRequest, signal: AbortSignal) {
     const result = await link.send(request, signal);
