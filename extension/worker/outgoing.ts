@@ -9,11 +9,13 @@ import { withoutMarks, type MarkedPage } from "./marks.ts";
 import { choose, type Wanted } from "./page-choice.ts";
 import { siteInSandbox, withPlainFrames } from "./sandbox.ts";
 import { localStore, sessionStore } from "./store.ts";
+import { codeAt } from "./totp.ts";
 import type { FilledLogin, Vault } from "./vault.ts";
 
 const LABELS = "labels"; // in sessionStore: what each label stands for
 const NEXT_LABELS = "nextLabels"; // in localStore, so that a label's number is never used again
 const FILLED_LOGINS = "filledLogins"; // in sessionStore: the logins typed since the vault was unlocked
+const FILLED_CODES = "filledCodes"; // in sessionStore: whose one-time codes were typed, and for which time. Never the code.
 
 /**
  * Masks a result. Of a page, the agent gets only what "wanted" says, or an outline. Remembers which site it is from.
@@ -132,8 +134,27 @@ async function filledLogins(): Promise<FilledLogin[]> {
   return ((await sessionStore.get(FILLED_LOGINS)) as FilledLogin[] | undefined) ?? [];
 }
 
-/** Opened for this one check, and never stored. */
+type FilledCode = FilledLogin & { period: number };
+
+/** Call this before typing a one-time code. "period" says for which time it was made. */
+export async function noteFilledCode(id: string, period: number, vault: Vault): Promise<void> {
+  const code = { ...(await vault.encryptedLogin(id)), period };
+  await sessionStore.set(FILLED_CODES, [...(await filledCodes()), code]);
+}
+
+async function filledCodes(): Promise<FilledCode[]> {
+  return ((await sessionStore.get(FILLED_CODES)) as FilledCode[] | undefined) ?? [];
+}
+
+/** The passwords and one-time codes that were typed. Opened, or made again, for this one check, and never stored. */
 async function filledPasswords(vault: Vault): Promise<string[]> {
   const logins = await Promise.all((await filledLogins()).map((login) => vault.openEncrypted(login)));
-  return logins.map(({ password }) => password);
+  const codes = (await filledCodes()).map(async ({ period, ...login }) => codeAt((await vault.openEncrypted(login)).code!, period));
+  return [...logins.map(({ password }) => password), ...(await Promise.all(codes)).flatMap(waysToWrite)];
+}
+
+/** A page may show a code in two halves. */
+function waysToWrite(code: string): string[] {
+  const middle = code.length / 2;
+  return [code, `${code.slice(0, middle)} ${code.slice(middle)}`, `${code.slice(0, middle)}-${code.slice(middle)}`];
 }

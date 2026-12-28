@@ -5,11 +5,17 @@ import { fromBase64Url, toBase64Url } from "../../shared/bytes.ts";
 import { createQueue } from "./in-turn.ts";
 import { isStrongEnough } from "./passphrase.ts";
 import type { Store } from "./store.ts";
+import { parseCodeKey, type CodeKey } from "./totp.ts";
 import { deriveKey, exportKey, importKey, open, seal, type Sealed } from "./vault-crypto.ts";
 
 export type VaultState = "none" | "locked" | "unlocked";
-export type LoginInfo = { id: string; name: string; sites: string[] };
-export type LoginInput = { id?: string; name: string; sites: string[]; username: string; password: string };
+/** "codeDigits" is only there if the login has a key for one-time codes. */
+export type LoginInfo = { id: string; name: string; sites: string[]; codeDigits?: CodeKey["digits"] };
+export type LoginInput = {
+  id?: string; name: string; sites: string[]; username: string; password: string;
+  code?: string; // the setup key, as you typed it
+  removeCode?: boolean;
+};
 export type Detail = { label: string; kind: DetailKind; values: string[] };
 export type DetailInput = { label?: string; kind: DetailKind; values: string[] };
 export type DetailKind = "NAME" | "EMAIL" | "PHONE" | "ADDRESS" | "OTHER";
@@ -18,7 +24,7 @@ export type Vault = ReturnType<typeof createVault>;
 /** A login as it was when it was typed, still encrypted. */
 export type FilledLogin = { id: string; sealed: Sealed };
 
-export type LoginSecrets = { username: string; password: string };
+export type LoginSecrets = { username: string; password: string; code?: CodeKey };
 /** "last" is the highest number each kind has had, so a deleted detail's label is never used again. */
 export type DetailBook = { list: Detail[]; last: Partial<Record<DetailKind, number>> };
 export type VaultFile = {
@@ -175,23 +181,25 @@ export function createVault({ local, session, now }: { local: Store; session: St
     return (await open(key, loginSlot(id), sealed)) as LoginSecrets;
   }
 
-  /** Adds a login, or changes the one with this ID. An empty password then keeps the saved one. */
+  /** Adds a login, or changes the one with this ID. An empty password or setup key then keeps the saved one. */
   function saveLogin(input: LoginInput): Promise<void> {
     return inTurn(async () => {
       const { file, key } = await unlocked();
       const index = await logins();
       const id = input.id ?? crypto.randomUUID();
-      const login: LoginInfo = { id, name: checkName(input.name), sites: checkSites(input.sites) };
+      const before = input.id ? await openLogin(input.id) : null;
+      const code = input.code?.trim() ? checkCodeKey(input.code) : input.removeCode ? undefined : before?.code;
+      const login: LoginInfo = { id, name: checkName(input.name), sites: checkSites(input.sites), ...(code && { codeDigits: code.digits }) };
       if (index.some((other) => other.name === login.name && other.id !== id)) {
         throw new Error("There is already a login with that name.");
       }
-      const password = input.password || (input.id ? (await openLogin(input.id)).password : "");
+      const password = input.password || before?.password;
       if (!password) throw new Error("A login needs a password.");
 
       const place = index.findIndex((other) => other.id === id);
       if (place === -1) index.push(login);
       else index[place] = login;
-      const secrets: LoginSecrets = { username: input.username, password };
+      const secrets: LoginSecrets = { username: input.username, password, ...(code && { code }) };
       file.logins[id] = await seal(key, loginSlot(id), secrets);
       file.index = await seal(key, "index", index);
       await local.set(VAULT, file);
@@ -251,6 +259,12 @@ export function createVault({ local, session, now }: { local: Store; session: St
     logins, openLogin, encryptedLogin, openEncrypted, saveLogin, deleteLogin,
     details, saveDetail, deleteDetail,
   };
+}
+
+function checkCodeKey(text: string): CodeKey {
+  const key = parseCodeKey(text);
+  if (!key) throw new Error("That isn't a setup key. It has at least 16 letters and digits, or starts with otpauth://totp/");
+  return key;
 }
 
 function checkName(name: string): string {

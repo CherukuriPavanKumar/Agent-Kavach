@@ -184,12 +184,17 @@ Every form and message sent without asking is written in the record, and later l
 - From then on every request is refused, and Kavach doesn't read the page.
 - Only "Done", a lock or a new agent session ends it. It never ends by itself, because you might still be typing. After 10 minutes the agent is told to stop waiting **[call]**.
 - Kavach doesn't look at what you typed. If the page shows it afterwards, only the normal masking applies.
+- The window shows the real address of the site you are on, from Chrome, also when the page sends you on. The agent's reason stands there only as a quote. Where you have no saved login, it warns you not to type a password.
+- You can refuse. Then the agent can't ask again in this session until you press "Let the agent ask again" **[call]**.
+- From the start of your turn, the site counts as private, and the passwords you saved for it are masked as if Kavach had typed them **[call]**.
+- A window you open meanwhile stays yours after "Done", until you release it as usual **[call]**.
 
 **One-time codes** from an authenticator app (TOTP). You save the app's setup key in a login. `{{vault:shop.code}}` types the current code.
 - Only on that login's sites, and only into a field that is clearly for a code. Not in a frame from another site.
 - The agent never sees the code. Codes Kavach typed are masked like passwords.
 - The panel says that keeping codes beside passwords is convenient but weaker.
-- Sending the code's form follows the normal rules.
+- Sending the code's form follows the normal rules. If it is the same form as the username and password, it counts as part of that login.
+- "Clearly for a code" **[call]** means that the page marks it as `one-time-code`, or that its label or name says so and it takes 6 to 8 characters. A promo, postal or card code doesn't count, and neither do six single boxes. In doubt, the agent hands over to you.
 
 ## 8. Outline first
 
@@ -241,7 +246,7 @@ When a pass ends, the panel shows a short summary: the goal, marked as the agent
 
 | Test | Why it changes |
 |---|---|
-| offers exactly four tools | There are more tools |
+| offers exactly four tools | There are more tools. The last one, `hand_over`, came with Stage 6. |
 | every refusal is a valid result with its fixed text | It counts the refusals, and there are new ones. Found while building Stage 2, so it wasn't in the list you approved. |
 | a link for a new tab stays in the Kavach tab | It now opens a second Kavach tab |
 | says so when there is no readable page | A site that is down now gets its own reason instead of "no readable page". You reported it on 2026-12-28. |

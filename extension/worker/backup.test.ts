@@ -162,3 +162,40 @@ test("a version 1 vault already in the browser opens, and can be changed", async
   await vault.saveLogin({ ...shop, name: "bank" });
   assert.deepEqual((await vault.logins()).map(({ name }) => name), ["shop", "bank"]);
 });
+
+const codeKey = "JBSWY3DPEHPK3PXP";
+
+test("a login's code key is saved, kept, removed and backed up like its password", async () => {
+  const { vault: old, local } = emptyVault();
+  await old.create(PASSPHRASE);
+  await old.saveLogin({ ...shop, code: "jbsw y3dp ehpk 3pxp" });
+  const { id, ...info } = (await old.logins())[0]!;
+  assert.deepEqual(info, { name: "shop", sites: shop.sites, codeDigits: 6 }); // the list never has the key
+  const code = { secret: codeKey, digits: 6, period: 30, hash: "SHA-1" };
+  assert.deepEqual(await old.openLogin(id), { username: shop.username, password: shop.password, code });
+  assert.equal(JSON.stringify(await local.get("vault")).includes(codeKey), false);
+
+  const { vault } = emptyVault();
+  assert.equal(await importVault(await exportVault(old), PASSPHRASE, vault, false), "ok");
+  await vault.unlock(PASSPHRASE);
+  assert.deepEqual(await vault.openLogin(id), await old.openLogin(id));
+
+  await vault.saveLogin({ ...shop, id, password: "", code: "" }); // left empty while changing something else
+  assert.deepEqual((await vault.openLogin(id)).code, code);
+  await assert.rejects(vault.saveLogin({ ...shop, id, code: "123456" }), /setup key/);
+  assert.deepEqual((await vault.openLogin(id)).code, code);
+  await vault.saveLogin({ ...shop, id, password: "", removeCode: true });
+  assert.deepEqual(await vault.openLogin(id), { username: shop.username, password: shop.password });
+  assert.equal((await vault.logins())[0]!.codeDigits, undefined);
+});
+
+test("a code key can be added to a login of version 1", async () => {
+  const { vault } = emptyVault();
+  await importVault(version1, PASSPHRASE, vault, false);
+  await checkVersion1(vault);
+  const [login] = await vault.logins();
+  await vault.saveLogin({ ...login!, username: "priya.sharma@example.com", password: "", code: codeKey });
+  const saved = await vault.openLogin(login!.id);
+  assert.equal(saved.password, "S3cret!pass-word");
+  assert.equal(saved.code?.secret, codeKey);
+});

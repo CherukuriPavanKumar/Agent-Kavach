@@ -4,8 +4,8 @@ import type { Store } from "./store.ts";
 import { SESSION_ID } from "./vault.ts";
 
 /** On disk. Never put a site, a label or anything the agent wrote in here. */
-type Saved = { id: string; hasRead: boolean; hadPass: boolean };
-type Fact = "hasRead" | "hadPass";
+type Saved = { id: string; hasRead: boolean; hadPass: boolean; refusedTurn?: boolean };
+type Fact = "hasRead" | "hadPass" | "refusedTurn";
 export type Arrival = "new" | "same" | "same_but_memory_lost";
 export type AgentSession = ReturnType<typeof createAgentSession>;
 

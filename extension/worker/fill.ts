@@ -5,13 +5,14 @@ import { refuse, type RefusalCode } from "../../shared/refusals.ts";
 import type { FieldAnswer, FieldTarget } from "../content-messages.ts";
 import { movingText } from "./border-rules.ts";
 import { askAtBorder } from "./cross.ts";
-import { checkLabelFill, checkVaultFill, parseValue, type LastFill } from "./fill-rules.ts";
+import { checkLabelFill, checkVaultFill, parseValue, type LastFill, type LoginPart } from "./fill-rules.ts";
 import { findItem, siteOf, type ItemRef } from "./items.ts";
-import { knownLabel, maskOptions, noteFilledLogin, noteWritten } from "./outgoing.ts";
+import { knownLabel, maskOptions, noteFilledCode, noteFilledLogin, noteWritten } from "./outgoing.ts";
 import type { Spot } from "./pass-rules.ts";
 import type { Done } from "./record.ts";
 import { sessionStore } from "./store.ts";
 import { askContent, ifGone, kavachSite } from "./tab.ts";
+import { codeAt, periodAt } from "./totp.ts";
 import { allow, ask, whyStopped, type Turn } from "./turn.ts";
 import type { LoginInfo, Vault } from "./vault.ts";
 
@@ -27,7 +28,7 @@ const APPROVED = "approvedDetails"; // in sessionStore, so locking the vault for
 /** What will be typed. A login stays closed until the moment it is needed. */
 type Source =
   | { value: string | boolean | number; isPrivate: boolean; label?: string; askFirst?: Approved }
-  | { login: LoginInfo; part: "username" | "password" };
+  | { login: LoginInfo; part: LoginPart };
 type Planned = { item: ItemRef; field: FieldTarget; source: Source };
 
 export async function fill(request: FillRequest, turn: Turn): Promise<Done> {
@@ -156,8 +157,8 @@ async function chooseSource({ field, takesText }: FieldAnswer, value: Value, { v
       return field.editable && field.visible && takesText ? { value: wanted.text, isPrivate: false } : "wrong_kind";
     case "vault": {
       const login = (await vault.logins()).find(({ name }) => name === wanted.name);
-      if (!login) return "unknown_secret";
-      return checkVaultFill(wanted.part, login.sites, field) ?? { login, part: wanted.part };
+      if (!login || (wanted.part === "code" && !login.codeDigits)) return "unknown_secret";
+      return checkVaultFill(wanted.part, login.sites, field, login.codeDigits) ?? { login, part: wanted.part };
     }
     case "label": {
       const known = await knownLabel(wanted.label, field.frameOrigin, vault);
@@ -189,7 +190,7 @@ async function typeInto({ item, field, source }: Planned, turn: Turn): Promise<R
     // Before typing, so that the password is masked from the first moment it is on the page.
     if (source.part === "password") await noteFilledLogin(source.login.id, vault);
     await border.markPrivate(field.frameOrigin);
-    value = (await vault.openLogin(source.login.id))[source.part];
+    value = source.part === "code" ? await currentCode(source.login.id, vault) : (await vault.openLogin(source.login.id))[source.part];
   } else {
     value = source.value;
     if (typeof value === "string" && !source.label) await noteWritten(value, turn);
@@ -203,6 +204,14 @@ async function typeInto({ item, field, source }: Planned, turn: Turn): Promise<R
   } catch {
     return "interrupted"; // the page got stuck, perhaps because of what was typed
   }
+}
+
+/** Notes it before it is typed, so that it is masked like a password. */
+async function currentCode(id: string, vault: Vault): Promise<string> {
+  const key = (await vault.openLogin(id)).code!;
+  const period = periodAt(key, Date.now());
+  await noteFilledCode(id, period, vault);
+  return codeAt(key, period);
 }
 
 /** Keeps track of which fields of a form hold what Kavach typed from a login, and nothing else. */

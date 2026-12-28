@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { fromBase64Url } from "../../shared/bytes.ts";
 import { KDF_ROUNDS, MAX_BACKUP_SIZE } from "../../shared/config.ts";
+import { CodeKey } from "./totp.ts";
 import { deriveKey, open } from "./vault-crypto.ts";
 import { loginSlot, type DetailBook, type LoginInfo, type LoginSecrets, type Vault, type VaultFile } from "./vault.ts";
 
@@ -22,8 +23,10 @@ const VaultFile: z.ZodType<VaultFile> = z.strictObject({
 });
 
 // What must be inside, once it is opened.
-const Index: z.ZodType<LoginInfo[]> = z.array(z.strictObject({ id: text, name: text, sites: z.array(text) }));
-const Secrets: z.ZodType<LoginSecrets> = z.strictObject({ username: text, password: text });
+const Index: z.ZodType<LoginInfo[]> = z.array(
+  z.strictObject({ id: text, name: text, sites: z.array(text), codeDigits: CodeKey.shape.digits.optional() }),
+);
+const Secrets: z.ZodType<LoginSecrets> = z.strictObject({ username: text, password: text, code: CodeKey.optional() });
 const Kind = z.enum(["NAME", "EMAIL", "PHONE", "ADDRESS", "OTHER"]);
 const Details: z.ZodType<DetailBook> = z.strictObject({
   list: z.array(z.strictObject({ label: text, kind: Kind, values: z.array(text).min(1) })),

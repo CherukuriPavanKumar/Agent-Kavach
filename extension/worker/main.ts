@@ -2,6 +2,7 @@
 import type { PanelRequest } from "../panel-messages.ts";
 import { createBorder } from "./border.ts";
 import { forgetItems } from "./items.ts";
+import { createHandoff } from "./handoff.ts";
 import { startLink } from "./link.ts";
 import { watchLoads } from "./load-problem.ts";
 import { forgetLabels } from "./outgoing.ts";
@@ -25,14 +26,16 @@ const record = createRecord(sessionStore);
 const agent = createAgentSession({ local: localStore, session: sessionStore });
 const pass = createPassKeeper({ local: localStore, session: sessionStore, agent, now: Date.now, setAlarm: setPassAlarm });
 const border = createBorder({ session: sessionStore, agent });
-const router = createRouter(vault, record, pass, createPassLog(sessionStore), border);
+const handoff = createHandoff({ session: sessionStore, agent, now: Date.now });
+const router = createRouter(vault, record, pass, createPassLog(sessionStore), border, handoff);
 const link = startLink(router.handleRequest, (id) => agent.arrive(id, () => router.startSession(forgetSession)));
-const answer = createPanelAnswers(vault, link, record, pass);
+const answer = createPanelAnswers(vault, link, record, pass, border, handoff);
 
 /** No pass, no tabs, no item numbers, no labels, and nothing that was read. */
 async function forgetSession(): Promise<void> {
   dropPassRequest();
   await pass.end();
+  await handoff.forget();
   await forgetTabs();
   await forgetItems();
   await forgetLabels();

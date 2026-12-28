@@ -5,6 +5,7 @@ import type { Crossing } from "./border-rules.ts";
 import type { AskReason } from "./click-rules.ts";
 import type { Extra, Spot } from "./pass-rules.ts";
 import { checkTerms } from "./pass-terms.ts";
+import { showWindow } from "./window.ts";
 
 export type Question =
   | {
@@ -32,10 +33,6 @@ export type Values = Record<string, string>;
 export type OpenQuestion = { id: string; question: Question };
 export type Answer = "yes" | "yes_for_pass" | "no" | "no_answer" | "cancelled";
 
-const PANEL = "panel/panel.html";
-const WINDOW = "approval/approval.html";
-const PANEL_CHECK_MS = 500;
-
 // The agent's requests run one at a time, and wait while you look at one for a pass. So there is never more than one question.
 let open: (OpenQuestion & { finish: (answer: Answer | PassTerms | Spot[]) => void }) | null = null;
 
@@ -62,7 +59,7 @@ async function ask(question: Question, signal: AbortSignal, ms: number): Promise
   open = mine;
   signal.addEventListener("abort", () => resolve("cancelled"), { signal: done.signal });
   const tooLate = setTimeout(resolve, ms, "no_answer");
-  void showWindow(done.signal, () => resolve("no")).catch(() => {}); // without a window, no answer is a no
+  void showWindow(done.signal, question.kind === "pass" ? 720 : 420, () => resolve("no")).catch(() => {}); // without a window, no answer is a no
   try {
     return await promise;
   } finally {
@@ -98,22 +95,4 @@ export function answerQuestion({ id, yes, terms, spots = [], forPass }: AnswerGi
 /** Takes the question back, for example because the vault is locked. */
 export function dropQuestion(): void {
   open?.finish("cancelled");
-}
-
-/** Opens the window as soon as there is no panel, and closes it when the question is done. */
-async function showWindow(done: AbortSignal, onClosedByUser: () => void): Promise<void> {
-  while (!done.aborted && (await isPanelOpen())) await new Promise((resolve) => setTimeout(resolve, PANEL_CHECK_MS));
-  if (done.aborted) return;
-  const created = await chrome.windows.create({ url: WINDOW, type: "popup", width: 420, height: open?.question.kind === "pass" ? 720 : 420 });
-  const onRemoved = (id: number) => {
-    if (id === created?.id) onClosedByUser();
-  };
-  chrome.windows.onRemoved.addListener(onRemoved);
-  if (!done.aborted) await new Promise((resolve) => done.addEventListener("abort", resolve, { once: true }));
-  chrome.windows.onRemoved.removeListener(onRemoved);
-  if (created?.id !== undefined) await chrome.windows.remove(created.id);
-}
-
-async function isPanelOpen(): Promise<boolean> {
-  return (await chrome.runtime.getContexts({ documentUrls: [chrome.runtime.getURL(PANEL)] })).length > 0;
 }

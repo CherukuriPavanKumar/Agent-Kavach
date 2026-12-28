@@ -1,6 +1,7 @@
 // What the side panel can ask the worker, and what it gets back.
 import type { PassTerms } from "../shared/messages.ts";
 import type { OpenQuestion } from "./worker/approvals.ts";
+import type { Place } from "./worker/hand-over.ts";
 import type { LinkStatus } from "./worker/link.ts";
 import type { Pass, Spot } from "./worker/pass-rules.ts";
 import type { RecordEntry } from "./worker/record.ts";
@@ -21,6 +22,8 @@ export type PanelRequest =
   | { do: "answer"; id: string; yes: boolean; terms?: PassTerms; spots?: Spot[]; forPass?: boolean }
   | { do: "stop_pass" }
   | { do: "continue_without_pass" } // after a pass has ended, the agent may go on under the rules for no pass
+  | { do: "end_turn"; isDone: boolean } // your turn is over: you did it, or you refuse
+  | { do: "allow_turns" } // after a refusal, the agent may ask you to take over again
   | { do: "release_tab"; id: number; forAgent: boolean } // you are done with a window: may the agent use it?
   | { do: "entries" } // list the logins and details
   | { do: "record" } // what the agent has asked for and got
@@ -39,6 +42,8 @@ export type PanelAnswer = {
   question?: OpenQuestion; // what Kavach is asking you now
   pass?: Pass; // the current one
   stopped: boolean; // a pass has ended, or you pressed "Stop now", so the agent can't do anything
+  turn?: { id: string; reason: string; places: Place[] }; // it is your turn. The reason is the agent's own words.
+  turnRefused?: boolean; // you refused to take over, so the agent can't ask again
   held?: { id: number; site: string | null }[]; // windows that are yours until you release them
   code?: string;
   entries?: Entries;

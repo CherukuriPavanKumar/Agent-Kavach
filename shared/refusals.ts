@@ -53,6 +53,12 @@ export const refusalTexts = {
     "The pass has ended, so nothing is allowed until the user decides. Tell them that they can press \"Continue without a pass\" " +
     "in Kavach's side panel. Use request_pass only if what is left needs several steps that Kavach would ask about.",
 
+  // The user's turn
+  user_turn: "It's the user's turn in the Kavach tab. Call hand_over again to wait until they are done.",
+  turn_refused:
+    "The user refused to take over, so you can't ask for it again. Tell them what is missing. " +
+    "If they change their mind, they can press \"Let the agent ask again\" in Kavach's side panel.",
+
   // Asking the user
   declined: "The user said no. Don't try another way.",
   no_answer: "The user didn't answer in time. Ask them before trying again.",

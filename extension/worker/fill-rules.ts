@@ -3,10 +3,13 @@ import type { RefusalCode } from "../../shared/refusals.ts";
 import type { Danger } from "./danger.ts";
 import { BARE_LABEL, KAVACH_LABEL, VAULT_REFERENCE } from "./labels.ts";
 
+/** What of a login can be typed. */
+export type LoginPart = "username" | "password" | "code";
+
 export type FillValue =
   | { kind: "text"; text: string }
   | { kind: "label"; label: string }
-  | { kind: "vault"; name: string; part: "username" | "password" }
+  | { kind: "vault"; name: string; part: LoginPart }
   | { kind: "bad" };
 
 export type FieldFacts = {
@@ -15,30 +18,33 @@ export type FieldFacts = {
   visible: boolean;
   frameOrigin: string; // the site the field is on
   outerOrigins: string[]; // the sites around it, if it is in a frame
+  codeRoom: number; // how many digits of a one-time code fit in it. 0 if it isn't clearly for one.
 };
 
 /** The last login Kavach typed, to recognise its form. The fields are the ones that still hold what Kavach typed. */
 export type LastFill = {
-  documentId: string; formId: number; loginId: string; sites: string[]; fields: number[]; parts: ("username" | "password")[];
+  documentId: string; formId: number; loginId: string; sites: string[]; fields: number[]; parts: LoginPart[];
 };
 
 const TEXT_TYPES = ["text", "email", "tel", "search", "url", "textarea", "editable"];
 
 /** Works out what the agent wants typed. A label inside other text, or without brackets, is a mistake: it isn't typed. */
 export function parseValue(value: string): FillValue {
-  const reference = /^\{\{vault:([a-z0-9-]+)\.(username|password)\}\}$/.exec(value);
-  if (reference) return { kind: "vault", name: reference[1]!, part: reference[2] as "username" | "password" };
+  const reference = /^\{\{vault:([a-z0-9-]+)\.(username|password|code)\}\}$/.exec(value);
+  if (reference) return { kind: "vault", name: reference[1]!, part: reference[2] as LoginPart };
   const label = KAVACH_LABEL.exec(value);
   if (label && value === `[${label[1]}]` && value === value.toUpperCase()) return { kind: "label", label: label[1]! };
   if (label || BARE_LABEL.test(value) || VAULT_REFERENCE.test(value) || /^\s*\{?vault:/i.test(value)) return { kind: "bad" };
   return { kind: "text", text: value };
 }
 
-export function checkVaultFill(part: "username" | "password", sites: string[], field: FieldFacts): RefusalCode | null {
+/** "codeDigits" is how long the login's one-time codes are. */
+export function checkVaultFill(part: LoginPart, sites: string[], field: FieldFacts, codeDigits = 0): RefusalCode | null {
   if (hasUnclearSite(field)) return "other_site_frame";
   if (!sites.includes(field.frameOrigin)) return "wrong_site";
   const types = part === "password" ? ["password"] : ["text", "email"];
-  return types.includes(field.inputType) && field.editable && field.visible ? null : "wrong_field";
+  const fits = part === "code" ? field.codeRoom >= Math.max(codeDigits, 1) : types.includes(field.inputType);
+  return fits && field.editable && field.visible ? null : "wrong_field";
 }
 
 /** "new_site" means that everything else is fine. */

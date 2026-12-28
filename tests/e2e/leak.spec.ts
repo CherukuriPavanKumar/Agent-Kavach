@@ -2,6 +2,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
+import { codeAt, parseCodeKey, periodAt } from "../../extension/worker/totp.ts";
 import { ExtensionLink } from "../../server/link.ts";
 import type { ToolRequest } from "../../shared/messages.ts";
 import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
@@ -11,6 +12,7 @@ const { open, read, click, fill } = shared;
 
 const EMAIL = "priya.sharma@example.com";
 const PASSWORD = "S3cret!pass-word";
+const CODE_KEY = "JBSWY3DPEHPK3PXP";
 /** The agent's own words, after it has read a private page. */
 const PRIVATE = "Parcel 58213 is late";
 const login = { Email: "{{vault:shop.username}}", Password: "{{vault:shop.password}}" };
@@ -35,7 +37,9 @@ async function storage() {
 test("the password is nowhere to be found", async () => {
   test.setTimeout(60_000);
   const { home, otherSite } = shared.site;
-  await shared.kavach.ask({ do: "save_login", login: { name: "shop", sites: [home], username: EMAIL, password: PASSWORD } });
+  await shared.kavach.ask({ do: "save_login", login: { name: "shop", sites: [home], username: EMAIL, password: PASSWORD, code: CODE_KEY } });
+  const key = parseCodeKey(CODE_KEY)!;
+  const firstPeriod = periodAt(key, Date.now()) - 1;
 
   await open("/login");
   await fill(login);
@@ -50,6 +54,9 @@ test("the password is nowhere to be found", async () => {
   await read();
   await open("/login-repeats");
   await fill(login);
+  await read();
+  await open("/code-repeats");
+  await fill({ "Verification code": "{{vault:shop.code}}" });
   await read();
   const visit = open(`${otherSite}/login`);
   await answer("Yes");
@@ -90,7 +97,11 @@ test("the password is nowhere to be found", async () => {
     collected[file] = await readFile(path.join(shared.kavach.home, file), "utf8");
   }
 
+  const periods = Array.from({ length: periodAt(key, Date.now()) + 2 - firstPeriod }, (_, i) => firstPeriod + i);
+  const codes = await Promise.all(periods.map((period) => codeAt(key, period)));
   for (const [where, text] of Object.entries(collected)) {
+    expect(text, where).not.toContain(CODE_KEY);
+    for (const code of codes) expect(text, where).not.toMatch(new RegExp(`(?<![0-9a-zA-Z])${code}(?![0-9a-zA-Z])`));
     expect(text, where).not.toContain(PASSWORD);
     expect(text, where).not.toContain(encodeURIComponent(PASSWORD));
     expect(text, where).not.toContain(PRIVATE);

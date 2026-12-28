@@ -1,7 +1,8 @@
 // Fills fields, checkboxes and dropdowns. Checks right before that nothing has changed since the worker decided.
 import type { FieldTarget } from "../content-messages.ts";
+import { codeRoom } from "../worker/code-field.ts";
 import { formAround } from "./around.ts";
-import { describe, elementOf, isChecked, isOwnCheckbox, isSame, numberOf, tidy } from "./describe.ts";
+import { describe, elementOf, isChecked, isOwnCheckbox, isSame, labelOf, numberOf, tidy } from "./describe.ts";
 import { sitesOf } from "./forms.ts";
 import { forgetTyped, rememberTyped } from "./typed.ts";
 import { isVisible } from "./visible.ts";
@@ -24,6 +25,7 @@ export function describeField(localId: number): FieldTarget | null {
     visible: isVisible(element),
     frameOrigin: self.origin,
     outerOrigins: Array.from(location.ancestorOrigins),
+    codeRoom: roomForCode(element),
     formId: form && numberOf(form),
     sendsTo: sitesOf(formAround(element)).filter((site) => site !== self.origin),
     options: element instanceof HTMLSelectElement ? Array.from(element.options, optionText) : [],
@@ -72,6 +74,12 @@ export function fillItem(localId: number, value: string | boolean | number, expe
   element.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
   element.dispatchEvent(new Event("change", { bubbles: true }));
   return true;
+}
+
+function roomForCode(element: Element): number {
+  if (!(element instanceof HTMLInputElement)) return 0;
+  const { type, autocomplete, maxLength, name, id, placeholder } = element;
+  return codeRoom({ type, autocomplete, maxLength, words: [labelOf(element), name, id, placeholder] });
 }
 
 function typeOf(element: Element): string {

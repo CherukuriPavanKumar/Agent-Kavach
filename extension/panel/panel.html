@@ -9,9 +9,10 @@
   <body>
     <h1>Kavach</h1>
     <section id="question" hidden></section>
+    <section id="turn" hidden></section>
     <section id="pass" hidden></section>
     <section id="held" hidden>
-      <h2>Your turn</h2>
+      <h2>Your window</h2>
       <p>
         You opened this from a Kavach tab. The agent can't see or use it. Press "Done" when you have finished there and the
         agent may go on in it.
@@ -56,6 +57,12 @@
         <label>Sites, one per line <textarea name="sites" rows="2" placeholder="https://shop.example" required></textarea></label>
         <label>Username <input name="username" autocomplete="off" /></label>
         <label>Password <input name="password" type="password" autocomplete="off" /></label>
+        <label>Setup key for one-time codes, if you want <input name="code" type="password" autocomplete="off" /></label>
+        <p>
+          This is the key that a site shows when you add it to an authenticator app. With it, Kavach types the site's codes.
+          Keeping codes beside passwords is convenient but weaker: whoever opens your vault has both.
+        </p>
+        <label id="remove-code" hidden><input name="removeCode" type="checkbox" /> Remove the saved setup key</label>
         <button>Save</button>
         <button type="reset">Clear</button>
         <p class="problem" role="alert"></p>

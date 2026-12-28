@@ -15,6 +15,10 @@ const userPage = (more = "") => `<title>Log in</title>
       <button>Next</button>
     </form>`;
 
+/** The second step of a login, which asks for a one-time code. */
+const codePage = (more: string) => `<title>Code</title><form method="post" action="/code"><h1>Enter your code</h1>
+    <label>Verification code <input id="otp" name="otp" inputmode="numeric" maxlength="6"></label><button>Verify</button></form>${more}`;
+
 /** A form without a submit button. Its script sends it, for a click and for Enter. */
 const scriptForm = (address: string, inside = "") => `<title>Step</title>
   <form method="post" action="${address}" onkeydown="if (event.key === 'Enter') this.submit()">${inside}<label>City <input name="city"></label>
@@ -318,6 +322,25 @@ export const readingPages: Record<string, string | ((sites: Sites) => string)> =
     <form action="/empty-answer" role="search"><label>Find here <input type="search" name="q"></label></form>
     <form action="${down}/find" role="search"><label>Search <input type="search" name="q"></label><button>Find</button></form>
     <form method="post" action="${down}/continue"><label>City <input name="city"></label><button>Continue</button></form>`,
+
+  // For your turn. It repeats what is typed, as some pages do.
+  "/your-turn": `<title>Your turn</title><p>Words on the page</p><label>Secret <input id="secret"></label>
+    <label>Password <input type="password" id="pw"></label><p id="out"></p><script>
+    document.addEventListener("input", (event) => (document.querySelector("#out").textContent = "You typed " + event.target.value));
+  </script>`,
+
+  // One-time codes. The page with other fields has one of each kind that a code must not go into.
+  "/code": codePage(""),
+  "/code-repeats": codePage(`<p id="out"></p><p id="spaced"></p><script>
+    document.querySelector("#otp").addEventListener("input", ({ target }) => {
+      document.querySelector("#out").textContent = "You typed " + target.value;
+      document.querySelector("#spaced").textContent = "Or " + target.value.slice(0, 3) + " " + target.value.slice(3);
+    });
+  </script>`),
+  "/code-others": `<title>Others</title><label>Search <input type="search" maxlength="8"></label><label>Phone <input type="tel" maxlength="8"></label>
+    <label>Promo code <input maxlength="8"></label><label>Notes <textarea></textarea></label><label>Password <input type="password"></label>
+    <label>Digit one <input autocomplete="one-time-code" maxlength="1"></label><label>Digit two <input maxlength="1"></label>`,
+  "/code-framed": ({ home }) => `<title>Framed code</title><iframe src="${home}/code" width="400" height="300"></iframe>`,
 
   // Long pages with headings, which come as an outline.
   "/guide": guide({

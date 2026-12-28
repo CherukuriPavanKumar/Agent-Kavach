@@ -2,6 +2,9 @@
 import type { PanelAnswer, PanelRequest } from "../panel-messages.ts";
 import { answerQuestion, dropQuestion, openQuestion } from "./approvals.ts";
 import { exportVault, importVault } from "./backup.ts";
+import type { Border } from "./border.ts";
+import { endTurn, placesNow } from "./hand-over.ts";
+import type { Handoff } from "./handoff.ts";
 import type { startLink } from "./link.ts";
 import type { PassKeeper } from "./pass.ts";
 import type { ActivityRecord } from "./record.ts";
@@ -13,7 +16,16 @@ const importProblems = {
   wrong_passphrase: "That passphrase isn't right for this backup. Nothing was changed.",
 };
 
-export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLink>, record: ActivityRecord, pass: PassKeeper) {
+export function createPanelAnswers(
+  vault: Vault, link: ReturnType<typeof startLink>, record: ActivityRecord, pass: PassKeeper, border: Border, handoff: Handoff,
+) {
+  /** Your turn, if it is, and the sites you are on now. */
+  async function turnNow() {
+    const turn = await handoff.current();
+    if (!turn || (await vault.state()) !== "unlocked") return undefined;
+    return { id: turn.id, reason: turn.reason, places: await placesNow(vault) };
+  }
+
   async function perform(request: PanelRequest): Promise<Partial<PanelAnswer>> {
     switch (request.do) {
       case "opened":
@@ -54,6 +66,12 @@ export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLi
       case "continue_without_pass":
         await pass.continueWithout();
         return {};
+      case "end_turn":
+        await endTurn(request.isDone, { handoff, vault, border });
+        return {};
+      case "allow_turns":
+        await handoff.allowAgain();
+        return {};
       case "release_tab":
         await releaseTab(request.id, request.forAgent);
         return {};
@@ -84,6 +102,6 @@ export function createPanelAnswers(vault: Vault, link: ReturnType<typeof startLi
     }));
     const held = (await heldTabs()).map(({ id, tab }) => ({ id, site: tab.url ? new URL(tab.url).origin : null }));
     const now = { status: link.status(), vault: await vault.state(), question: openQuestion() };
-    return { ...now, pass: (await pass.current()) ?? undefined, stopped: await pass.isStopped(), held, ...result };
+    return { ...now, pass: (await pass.current()) ?? undefined, stopped: await pass.isStopped(), held, turn: await turnNow(), turnRefused: await handoff.isRefused(), ...result };
   };
 }

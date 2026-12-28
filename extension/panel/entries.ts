@@ -6,6 +6,7 @@ import { ask, onSecondPress, onSubmit, problemOf } from "./ask.ts";
 const loginList = document.querySelector<HTMLElement>("#logins")!;
 const loginForm = document.querySelector<HTMLFormElement>("#login")!;
 const loginTitle = loginForm.querySelector("h3")!;
+const removeCode = loginForm.querySelector<HTMLElement>("#remove-code")!;
 const detailList = document.querySelector<HTMLElement>("#details")!;
 const detailForm = document.querySelector<HTMLFormElement>("#detail")!;
 const detailTitle = detailForm.querySelector("h3")!;
@@ -41,13 +42,16 @@ function loginRow(login: LoginInfo): HTMLElement {
     field(loginForm, "sites").value = login.sites.join("\n");
     field(loginForm, "username").value = username!;
     field(loginForm, "password").placeholder = "Leave empty to keep the saved one";
+    if (login.codeDigits) field(loginForm, "code").placeholder = "Leave empty to keep the saved one";
+    removeCode.hidden = !login.codeDigits;
     field(loginForm, "name").focus();
   };
   const remove = async () => {
     await ask({ do: "delete_login", id: login.id });
     if (editedLogin === login.id) loginForm.reset();
   };
-  return row(loginForm, login.name, [...login.sites, "Password: ••••••••"], edit, remove);
+  const about = [...login.sites, "Password: ••••••••", ...(login.codeDigits ? ["One-time codes: ••••••"] : [])];
+  return row(loginForm, login.name, about, edit, remove);
 }
 
 onSubmit(loginForm, async (fields) => {
@@ -57,6 +61,8 @@ onSubmit(loginForm, async (fields) => {
     sites: lines(fields, "sites"),
     username: text(fields, "username"),
     password: text(fields, "password"),
+    code: text(fields, "code"),
+    removeCode: fields.has("removeCode"),
   };
   await ask({ do: "save_login", login });
   loginForm.reset();
@@ -66,6 +72,8 @@ loginForm.addEventListener("reset", () => {
   editedLogin = undefined;
   loginTitle.textContent = "Add a login";
   field(loginForm, "password").placeholder = "";
+  field(loginForm, "code").placeholder = "";
+  removeCode.hidden = true;
 });
 
 // ---- My details ----

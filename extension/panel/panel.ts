@@ -5,6 +5,7 @@ import { suggestPassphrase } from "../worker/passphrase.ts";
 import { RECORD } from "../worker/record.ts";
 import type { VaultState } from "../worker/vault.ts";
 import { showQuestion } from "../approval/question.ts";
+import { showTurn } from "../approval/turn.ts";
 import { clearBackup, onRestore } from "./backup.ts";
 import { ask, onSecondPress, onSubmit, problemOf } from "./ask.ts";
 import { clearEntries, loadEntries } from "./entries.ts";
@@ -36,6 +37,7 @@ let lockPressed = false;
 function show(answer: PanelAnswer): void {
   if (answer.vault !== screen) showScreen(answer.vault);
   showQuestion(answer.question);
+  showTurn(answer);
   showPass(answer);
   showHeld(answer.held ?? []);
 

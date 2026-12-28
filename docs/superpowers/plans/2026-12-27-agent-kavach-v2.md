@@ -603,7 +603,7 @@ sectionOf(page: MarkedPage, start: Place): MarkedPage | null    // from its head
 ### Task 12: Your turn
 
 **Files:**
-- Create: `extension/worker/handoff.ts`
+- Create: `extension/worker/handoff.ts`, `hand-over.ts`, `window.ts`, `extension/approval/turn.ts`
 - Modify: `shared/messages.ts`, `shared/refusals.ts`, `server/tools.ts`, `extension/worker/router.ts`, `tabs.ts`, `panel-answers.ts`, `extension/panel-messages.ts`, `extension/panel/panel.html`, `panel.ts`, `extension/approval/question.ts`, `tests/site/pages.ts`
 - Test: `tests/e2e/handoff.spec.ts`
 
@@ -614,30 +614,32 @@ sectionOf(page: MarkedPage, start: Place): MarkedPage | null    // from its head
 // messages.ts: hand_over { reason: string /* 1..200 */ } → { ok, tool: "hand_over", status: "done" | "waiting" }
 // refusals.ts: user_turn: "It's the user's turn in the Kavach tab. Call hand_over again to wait until they are done."
 // handoff.ts, in sessionStore, so that a worker stop doesn't end it
-start(reason: string): Promise<void>;  isOn(): Promise<boolean>;  finish(): Promise<void>
-waitUntilDone(signal: AbortSignal): Promise<"done" | "waiting" | "no_answer">
+current(): Promise<YourTurn | null>;  begin(reason: string): Promise<YourTurn>;  end(outcome: "done" | "declined"): Promise<void>
+// hand-over.ts: the tool, and what the window shows
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 | Test | Must hold |
 |---|---|
 | `the agent gets nothing while it is your turn` | You type a secret in a field that the page repeats → every tool gives `user_turn`; `stdout`, the link and the record have neither the secret nor any page text from that time |
-| `Done gives it back` | `done`; `read_page` works; the site is private; held windows of that time are released |
+| `Done gives it back` | `done`; `read_page` works; the site is private; held windows of that time stay yours, until you release them |
 | `it never ends by itself` | After a worker stop, after the pass's time limit, and after 10 minutes → still `user_turn`; the agent gets `no_answer` |
 | `a lock and a new session end it` | As the spec says |
 | `the reason is a quote` | Shown as the agent's words |
 | `pages can't press Done` | As `pages can't approve` |
+| `if you refuse, the agent can't ask again` | Until you allow it, also after a lock |
+| `the real address, and a warning` | From Chrome, also after the page sends you on. Where no saved login is for the site: don't type a password here |
 
-- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** Kavach's script isn't asked for anything in this time, not even whether the page has settled.
-- [ ] **Step 4: Run everything.** PASS. **Step 5: Commit.** `Hand over to the user, and stay out of the way`
+- [x] **Step 2: Run them.** FAIL. **Step 3: Implement.** Kavach's script isn't asked for anything in this time, not even whether the page has settled.
+- [x] **Step 4: Run everything.** PASS. **Step 5: Commit.** `Hand over to the user, and stay out of the way`
 
 ### Task 13: One-time codes
 
 *First to go if time runs out.*
 
 **Files:**
-- Create: `extension/worker/totp.ts`
+- Create: `extension/worker/totp.ts`, `code-field.ts`
 - Modify: `extension/worker/vault.ts`, `backup.ts`, `labels.ts`, `fill-rules.ts`, `fill.ts`, `outgoing.ts`, `extension/content/fill.ts`, `extension/content-messages.ts`, `extension/panel/panel.html`, `entries.ts`, `tests/site/pages.ts`
 - Test: `extension/worker/totp.test.ts`, `backup.test.ts`, `fill-rules.test.ts`, `tests/e2e/codes.spec.ts`, `tests/e2e/leak.spec.ts` (added checks)
 
@@ -652,8 +654,8 @@ LoginSecrets gains code?: CodeKey;  LoginInfo gains hasCode?: true;  FieldFacts 
 // outgoing.ts remembers which login and which period was typed, never the code, and makes it again to mask it
 ```
 
-- [ ] **Step 1: Write the failing logic tests:** the test values in RFC 6238 for all three hashes; keys that aren't valid; `{{vault:shop.code}}` only with a code key; Task 1's fixture still opens; a backup with a code opens again.
-- [ ] **Step 2: Write the failing browser tests**
+- [x] **Step 1: Write the failing logic tests:** the test values in RFC 6238 for all three hashes; keys that aren't valid; `{{vault:shop.code}}` only with a code key; Task 1's fixture still opens; a backup with a code opens again.
+- [x] **Step 2: Write the failing browser tests**
 
 | Test | Must hold |
 |---|---|
@@ -663,8 +665,8 @@ LoginSecrets gains code?: CodeKey;  LoginInfo gains hasCode?: true;  FieldFacts 
 | `the panel` | Shows the warning, that there is a code key, and never the key |
 
   Add to `leak.spec.ts`: the code and its key are in no output, log or memory, and on disk only encrypted.
-- [ ] **Step 3: Run them.** FAIL. **Step 4: Implement.** A code field has `autocomplete="one-time-code"`, or a name or label such as "code", "OTP" or "verification" on a text, number or tel field that takes at most 8 characters.
-- [ ] **Step 5: Run everything.** PASS. **Step 6: Commit.** `Type one-time codes from the vault`
+- [x] **Step 3: Run them.** FAIL. **Step 4: Implement.** A code field has `autocomplete="one-time-code"`, or a name or label such as "code", "OTP" or "verification" on a text, number or tel field that takes at most 8 characters.
+- [x] **Step 5: Run everything.** PASS. **Step 6: Commit.** `Type one-time codes from the vault`
 
 ---
 

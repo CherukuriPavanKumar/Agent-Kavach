@@ -41,6 +41,7 @@ export const toolInputs = {
     messages: z.boolean().optional(),
     minutes: minutes.optional(),
   }),
+  hand_over: z.strictObject({ reason: z.string().min(1).max(200) }),
 };
 
 export const toolRequestSchema = z.discriminatedUnion("tool", [
@@ -51,6 +52,7 @@ export const toolRequestSchema = z.discriminatedUnion("tool", [
   toolInputs.press_enter.extend({ tool: z.literal("press_enter") }),
   toolInputs.switch_tab.extend({ tool: z.literal("switch_tab") }),
   toolInputs.request_pass.extend({ tool: z.literal("request_pass") }),
+  toolInputs.hand_over.extend({ tool: z.literal("hand_over") }),
 ]);
 export type ToolRequest = z.infer<typeof toolRequestSchema>;
 
@@ -149,6 +151,7 @@ const successSchema = z.discriminatedUnion("tool", [
   z.strictObject({ ok: z.literal(true), tool: z.literal("read_page"), page: pageSchema }),
   z.strictObject({ ok: z.literal(true), tool: z.enum(["click", "press_enter"]), changed: z.boolean(), approved, newTab }),
   z.strictObject({ ok: z.literal(true), tool: z.literal("fill"), filled: z.int().positive(), approved }),
+  z.strictObject({ ok: z.literal(true), tool: z.literal("hand_over"), status: z.enum(["done", "waiting"]) }),
   z.discriminatedUnion("status", [
     z.strictObject({ ok: z.literal(true), tool: z.literal("request_pass"), status: z.literal("waiting") }),
     z.strictObject({ ok: z.literal(true), tool: z.literal("request_pass"), status: z.literal("approved"), pass: passTermsSchema }),

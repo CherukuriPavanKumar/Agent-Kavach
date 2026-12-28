@@ -5,6 +5,7 @@ import { checkLabelFill, checkVaultFill, isKavachLogin, parseValue, type FieldFa
 test("values", () => {
   assert.deepEqual(parseValue("{{vault:shop.password}}"), { kind: "vault", name: "shop", part: "password" });
   assert.deepEqual(parseValue("{{vault:my-shop.username}}"), { kind: "vault", name: "my-shop", part: "username" });
+  assert.deepEqual(parseValue("{{vault:shop.code}}"), { kind: "vault", name: "shop", part: "code" });
   for (const label of ["MY_EMAIL", "MY_EMAIL_2", "EMAIL_1", "PASSWORD", "HIDDEN"]) {
     assert.deepEqual(parseValue(`[${label}]`), { kind: "label", label });
   }
@@ -24,9 +25,25 @@ test("a label or reference that isn't the whole value is refused, never typed", 
 });
 
 const SHOP = "https://shop.example";
-const field: FieldFacts = { inputType: "password", editable: true, visible: true, frameOrigin: SHOP, outerOrigins: [] };
+const field: FieldFacts = { inputType: "password", editable: true, visible: true, frameOrigin: SHOP, outerOrigins: [], codeRoom: 0 };
 const password = (changes: Partial<FieldFacts>) => checkVaultFill("password", [SHOP], { ...field, ...changes });
 const username = (changes: Partial<FieldFacts>) => checkVaultFill("username", [SHOP], { ...field, inputType: "email", ...changes });
+
+test("a code goes only into a code field that has room for it, on a site its login allows", () => {
+  const code = (changes: Partial<FieldFacts>, digits = 6) => {
+    return checkVaultFill("code", [SHOP], { ...field, inputType: "text", codeRoom: 6, ...changes }, digits);
+  };
+  assert.equal(code({}), null);
+  assert.equal(code({ codeRoom: 8 }, 8), null);
+  assert.equal(code({}, 8), "wrong_field"); // it would be cut off
+  assert.equal(code({ codeRoom: 0 }), "wrong_field");
+  assert.equal(code({ visible: false }), "wrong_field");
+  assert.equal(code({ editable: false }), "wrong_field");
+  assert.equal(code({ frameOrigin: "https://sh0p.example" }), "wrong_site");
+  assert.equal(code({ outerOrigins: ["https://evil.example"] }), "other_site_frame");
+  // And nothing else goes in there.
+  assert.equal(checkVaultFill("password", [SHOP], { ...field, inputType: "text", codeRoom: 6 }), "wrong_field");
+});
 
 test("a password goes only into a visible password field on a site its login allows", () => {
   assert.equal(password({}), null);

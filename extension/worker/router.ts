@@ -5,6 +5,8 @@ import type { Border } from "./border.ts";
 import { click } from "./click.ts";
 import { pressEnter } from "./enter.ts";
 import { fill } from "./fill.ts";
+import { handOver } from "./hand-over.ts";
+import type { Handoff } from "./handoff.ts";
 import { createQueue } from "./in-turn.ts";
 import { openPage, switchTab } from "./navigate.ts";
 import { maskOptions, prepare } from "./outgoing.ts";
@@ -20,13 +22,13 @@ import type { Vault } from "./vault.ts";
 
 const MAX_BUTTON = 200; // characters kept in the record and the log, so that a page can't fill them
 
-export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKeeper, passLog: PassLog, border: Border) {
+export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKeeper, passLog: PassLog, border: Border, handoff: Handoff) {
   const inTurn = createQueue();
 
   async function perform(request: ToolRequest, signal: AbortSignal): Promise<RecordEntry> {
     let about: Omit<Done, "result" | "loggedIn"> = { site: null };
     let sent: ToolResult;
-    const turn: Turn = { vault, pass, border, signal, asked: [] };
+    const turn: Turn = { vault, pass, border, handoff, signal, asked: [] };
     try {
       const { result, loggedIn, ...rest } = await run(request, turn);
       const { button, site } = rest;
@@ -74,6 +76,10 @@ export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKee
 }
 
 async function run(request: ToolRequest, turn: Turn): Promise<Done> {
+  if (await turn.handoff.current()) {
+    return request.tool === "hand_over" ? handOver(request.reason, turn) : { result: refuse("user_turn"), site: null };
+  }
+  if (request.tool !== "hand_over") await turn.handoff.takeOutcome(); // it has gone on, so the end of your turn is no longer news
   if (request.tool !== "request_pass") {
     if (isPassWaiting()) return { result: refuse("pass_waiting"), site: null };
     if (await turn.pass.isStopped()) return { result: refuse("pass_ended"), site: null };
@@ -93,6 +99,8 @@ async function run(request: ToolRequest, turn: Turn): Promise<Done> {
       return switchTab(request.id, turn);
     case "request_pass":
       return { result: await requestPass(request, turn), site: null };
+    case "hand_over":
+      return handOver(request.reason, turn);
   }
 }
 

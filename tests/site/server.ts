@@ -32,6 +32,7 @@ const nextPage: Record<string, string> = {
 export async function startSite(port = 0) {
   const requests: string[] = []; // such as "GET /orders"
   const logins: Record<string, string>[] = []; // what the login form sent
+  const codes: string[] = []; // what the form for a one-time code sent
   const server = createServer(async (request, response) => {
     const path = new URL(request.url!, "http://localhost").pathname;
     requests.push(`${request.method} ${path}`);
@@ -43,6 +44,11 @@ export async function startSite(port = 0) {
     if (path === "/login" && request.method === "POST") {
       logins.push(Object.fromEntries(new URLSearchParams(await text(request))));
       response.writeHead(303, { location: "/account?session=abc123" }).end();
+      return;
+    }
+    if (path === "/code" && request.method === "POST") {
+      codes.push(new URLSearchParams(await text(request)).get("otp") ?? "");
+      response.writeHead(303, { location: "/account" }).end();
       return;
     }
     if (nextPage[path] && request.method === "POST") {
@@ -103,7 +109,8 @@ export async function startSite(port = 0) {
     visits: (path: string) => count("GET", path),
     posts: (path: string) => count("POST", path),
     logins: () => logins,
-    forgetVisits: () => void (requests.length = logins.length = 0),
+    codes: () => codes,
+    forgetVisits: () => void (requests.length = logins.length = codes.length = 0),
     async close() {
       server.closeAllConnections();
       server.close();

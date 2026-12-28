@@ -2,6 +2,7 @@
 import type { RefusalCode } from "../../shared/refusals.ts";
 import { askToWiden, askUser, type Answer, type Question, type Values } from "./approvals.ts";
 import type { Border } from "./border.ts";
+import type { Handoff } from "./handoff.ts";
 import { isSameSpot, missingFrom, type Extra, type Spot } from "./pass-rules.ts";
 import type { PassKeeper } from "./pass.ts";
 import type { Vault } from "./vault.ts";
@@ -10,10 +11,11 @@ export type Turn = {
   vault: Vault;
   pass: PassKeeper;
   border: Border;
+  handoff: Handoff;
   signal: AbortSignal; // aborted if the request is cancelled, the vault is locked or the pass ends
   asked: Asked[]; // what you were asked for this request. If you didn't say yes, it is the last one.
 };
-export type Asked = { kind: Question["kind"]; answer: Exclude<Answer, "cancelled"> };
+export type Asked = { kind: Question["kind"] | "turn"; answer: Exclude<Answer, "cancelled"> };
 
 /** Gives null for a yes, and otherwise why the request must stop. */
 export async function ask(question: Parameters<typeof askUser>[0], turn: Turn): Promise<RefusalCode | null> {
