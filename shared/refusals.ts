@@ -7,7 +7,7 @@ const RETRY =
 
 export const refusalTexts = {
   // Connection
-  not_paired: `Kavach isn't paired with Chrome yet. Ask the user to run "npm run pair" in their own terminal.`,
+  not_paired: `Kavach isn't paired with Chrome yet. Ask the user to run Kavach's setup command in their own terminal.`,
   not_connected: "Kavach's Chrome extension isn't connected. Ask the user to check that Chrome is open.",
   busy: "Another agent session is using Kavach, or its port is in use. Ask the user to close it.",
   interrupted: "The connection stopped partway. The action may have happened. Use read_page to check.",

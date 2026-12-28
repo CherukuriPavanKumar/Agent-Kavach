@@ -31,26 +31,35 @@ export async function startKavach() {
     return page;
   }
 
-  /** Runs the real pair command and types the code into it. */
-  async function runPairCommand(code: string) {
-    const command = spawn(process.execPath, ["server/pair.ts"], {
+  /** Starts the real pair command. "number" is the first one it shows, and "finished" its exit code. */
+  function startPairCommand() {
+    const command = spawn(process.execPath, ["scripts/pair.ts"], {
       env: { ...process.env, KAVACH_HOME: home, KAVACH_PORT: String(port) },
     });
     let output = "";
-    command.stdout.on("data", (data) => (output += data));
-    command.stderr.on("data", (data) => (output += data));
-    command.stdin.end(`${code}\n`);
-    const [exitCode] = await once(command, "close");
-    return { exitCode: exitCode as number, output };
+    const finished = once(command, "close").then(([exitCode]) => exitCode as number | null);
+    const number = new Promise<string>((resolve, reject) => {
+      const listen = (data: unknown) => {
+        output += data;
+        const found = /Your number is (\d{3} \d{3})/.exec(output);
+        if (found) resolve(found[1]!);
+      };
+      command.stdout.on("data", listen);
+      command.stderr.on("data", listen);
+      void finished.then(() => reject(new Error(`No number: ${output}`)));
+    });
+    number.catch(() => {}); // a test may never ask for it
+    return { number, finished, output: () => output, stop: () => command.kill() };
   }
 
   async function pair() {
+    const command = startPairCommand();
     const panel = await openPanel();
-    await panel.getByRole("button", { name: "Pair" }).click();
-    const code = panel.locator("#code");
-    await code.waitFor(); // it is hidden until the worker has made the code
-    const { exitCode, output } = await runPairCommand(await code.innerText());
-    if (exitCode !== 0) throw new Error(`Pairing failed: ${output}`);
+    const shown = panel.locator("#number");
+    await shown.waitFor();
+    if ((await shown.innerText()) !== (await command.number)) throw new Error("The numbers are different");
+    await panel.getByRole("button", { name: "Connect" }).click();
+    if ((await command.finished) !== 0) throw new Error(`Pairing failed: ${command.output()}`);
     await panel.close();
   }
 
@@ -120,7 +129,7 @@ export async function startKavach() {
     home,
     port,
     openPanel,
-    runPairCommand,
+    startPairCommand,
     pair,
     unlock,
     startOver,

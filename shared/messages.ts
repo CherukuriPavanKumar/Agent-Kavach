@@ -179,6 +179,13 @@ export const linkMessageSchema = z.discriminatedUnion("t", [
   z.strictObject({ t: z.literal("proof"), nonce: z.string(), proof: z.string() }), // from the extension
   z.strictObject({ t: z.literal("welcome"), proof: z.string(), sessionId: z.string() }), // from the server
 
+  // Pairing, in this order. See pairing.ts.
+  z.strictObject({ t: z.literal("pair_offer"), fingerprint: z.string() }), // from the server
+  z.strictObject({ t: z.literal("pair_answer"), half: z.string() }), // from the extension
+  z.strictObject({ t: z.literal("pair_reveal"), half: z.string() }), // from the server
+  z.strictObject({ t: z.literal("pair_accept"), proof: z.string() }), // from the extension, after the user pressed Connect
+  z.strictObject({ t: z.literal("pair_done"), proof: z.string() }), // from the server, which has saved the key
+
   // Working together
   z.strictObject({ t: z.literal("request"), requestId, request: toolRequestSchema }),
   z.strictObject({ t: z.literal("result"), requestId, result: toolResultSchema }),

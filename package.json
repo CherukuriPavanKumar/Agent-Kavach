@@ -12,7 +12,7 @@
     "test": "node --test \"shared/**/*.test.ts\" \"server/**/*.test.ts\" \"extension/**/*.test.ts\" \"tests/bench/*.test.ts\"",
     "build": "node scripts/build-extension.ts",
     "e2e": "playwright test",
-    "pair": "node server/pair.ts",
+    "pair": "node scripts/pair.ts",
     "site": "node tests/site/server.ts",
     "bench": "node tests/bench/run.ts"
   },

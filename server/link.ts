@@ -40,7 +40,7 @@ export class ExtensionLink {
   /** Never throws: every problem comes back as a refusal. */
   async send(request: ToolRequest, signal: AbortSignal): Promise<ToolResult> {
     try {
-      // Without a key we don't listen, so the pair command can use the port.
+      // Without a key we don't listen, so the setup command can use the port.
       if (!(await readKey())) return refuse("not_paired");
       if (!(await this.#listen())) return refuse("busy");
       const extension = this.#extension ?? (await this.#waitForExtension(signal));
@@ -85,7 +85,7 @@ export class ExtensionLink {
   /** Checks a new connection, then starts using it in place of any earlier one. */
   async #meet(socket: WebSocket): Promise<void> {
     socket.on("message", (data) => this.#onRawMessage(data.toString()));
-    const proven = await checkExtension(socket, readKey); // reads the file each time, in case you paired again
+    const proven = await checkExtension(socket);
     if (!proven) return;
     await proven.welcome(this.#sessionId);
     if (socket.readyState !== WebSocket.OPEN) return;

@@ -6,7 +6,6 @@ import path from "node:path";
 import { test, expect } from "@playwright/test";
 import { readKey } from "../../server/key-file.ts";
 import { ExtensionLink } from "../../server/link.ts";
-import { newCode } from "../../shared/handshake.ts";
 import { refuse } from "../../shared/refusals.ts";
 import { startKavach } from "./harness.ts";
 
@@ -23,9 +22,11 @@ test.afterEach(async () => {
   await kavach.close();
 });
 
-test("pairs with the code from the panel", async () => {
+test("pairs when you say that both numbers are the same", async () => {
   await kavach.pair();
-  expect((await stat(path.join(kavach.home, "pairing.key"))).mode & 0o777).toBe(0o600);
+  if (process.platform !== "win32") { // Windows has no such modes. server/key-file.test.ts checks its permissions.
+    expect((await stat(path.join(kavach.home, "pairing.key"))).mode & 0o777).toBe(0o600);
+  }
 
   link = new ExtensionLink({ port: kavach.port });
   const panel = await kavach.openPanel(); // opening the panel makes Kavach connect at once
@@ -33,17 +34,46 @@ test("pairs with the code from the panel", async () => {
   await expect(panel.locator("#status")).toHaveText("Connected");
 });
 
-test("a wrong code does not pair", async () => {
-  const panel = await kavach.openPanel();
-  await panel.getByRole("button", { name: "Pair" }).click();
-  await expect(panel.locator("#code")).toHaveText(/^(\w{4}-){6}\w{2}$/);
-  const { exitCode, output } = await kavach.runPairCommand(newCode());
+test("a No pairs nothing, and Kavach doesn't ask again until you press Pair", async () => {
+  const command = kavach.startPairCommand();
+  try {
+    const panel = await kavach.openPanel();
+    await panel.locator("#number").waitFor();
+    expect(await readKey()).toBe(null);
+    await panel.getByRole("button", { name: "No", exact: true }).click();
+    await expect(panel.locator("#pairing")).toBeHidden();
+    await expect.poll(command.output).toContain("Not connected");
+    await panel.waitForTimeout(3000); // longer than the time between two tries
+    await expect(panel.locator("#pairing")).toBeHidden();
+    await expect(panel.locator("#status")).toHaveText("Not paired");
+    expect(await readKey()).toBe(null);
+    expect(await panel.evaluate(() => chrome.storage.local.get())).toEqual({});
 
-  expect(exitCode).toBe(1);
-  expect(output).toContain("didn't match");
-  expect(await readKey()).toBe(null);
-  expect(await panel.evaluate(() => chrome.storage.local.get())).toEqual({});
-  await expect(panel.locator("#status")).toContainText("Not paired");
+    await panel.getByRole("button", { name: "Pair", exact: true }).click();
+    await panel.locator("#number").waitFor();
+  } finally {
+    command.stop();
+  }
+});
+
+test("a paired Kavach is asked nothing until you press Pair again, and keeps its pairing until then", async () => {
+  await kavach.pair();
+  const oldKey = await readKey();
+  const command = kavach.startPairCommand();
+  const panel = await kavach.openPanel(); // makes Kavach connect at once
+  await expect.poll(command.output).toContain("paired already");
+  await expect(panel.locator("#pairing")).toBeHidden();
+  expect(command.output()).not.toContain("Your number");
+  expect(await readKey()).toBe(oldKey);
+
+  await panel.getByRole("button", { name: "Pair again" }).click();
+  await expect(panel.locator("#number")).toHaveText(await command.number);
+  expect(await readKey()).toBe(oldKey);
+  await panel.getByRole("button", { name: "Connect" }).click();
+  expect(await command.finished).toBe(0);
+  const newKey = await readKey();
+  expect(newKey).not.toBe(oldKey);
+  expect(await panel.evaluate(() => chrome.storage.local.get("pairingKey"))).toEqual({ pairingKey: newKey });
 });
 
 test("reconnects after a worker stop", async () => {
@@ -81,7 +111,7 @@ test("a script in a web page can't use the panel's messages", async () => {
       const [run] = await chrome.scripting.executeScript({
         target: { tabId: tab!.id! },
         func: async () => ({
-          answer: await chrome.runtime.sendMessage({ do: "pair" }).catch(() => null),
+          answer: await chrome.runtime.sendMessage({ do: "pair_again" }).catch(() => null),
           storage: await chrome.storage.local.get().then(() => "readable", () => "blocked"),
         }),
       });

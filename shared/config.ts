@@ -26,8 +26,8 @@ export const SETTLE_MS = 5 * SECOND;
 /** The vault locks after this long without agent activity. */
 export const LOCK_AFTER_MS = 30 * MINUTE;
 
-/** A pairing code works for this long. */
-export const PAIR_CODE_MS = 2 * MINUTE;
+/** You can compare a pairing number for this long, and "Pair again" looks for the setup command for this long. */
+export const PAIR_ASK_MS = 2 * MINUTE;
 
 /** PBKDF2 rounds for the vault passphrase, as OWASP currently recommends. */
 export const KDF_ROUNDS = 600_000;

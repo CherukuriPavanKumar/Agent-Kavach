@@ -23,7 +23,7 @@ A real password is only ever held by the extension's background worker, the cont
 1. **Locking.** The vault locks after 30 minutes without agent activity, when Chrome restarts, and when the user presses "Lock now". Keepalive messages do not count as agent activity.
 2. **What stays in memory.** Decrypted passwords are never kept. One password is decrypted at the moment of a fill. `storage.session` (Chrome's memory-only storage) holds the vault's unlock key, plus the items added by Decision 3. Vault storage stays closed to content scripts.
 3. **Fill timing.** The password is sent only to the exact document that was checked. Site, frame and field are checked again right before filling. If anything changed, the fill is cancelled.
-4. **Pairing.** The extension shows a long, random, one-time code that expires quickly. The user types it into their own terminal, never the agent's. Both sides then store a shared key. On every connection each side proves it has the key without sending it.
+4. **Pairing.** The terminal and Kavach's panel show the same 6 digits, and the user presses "Connect" in the panel (changed by Decision 13). Both sides then store a shared key. On every connection each side proves it has the key without sending it.
 5. **Backup.** Removing the extension deletes the vault, so version 1 includes an encrypted export and import.
 6. **Keepalive.** A WebSocket message is sent every 20 seconds while an agent is connected, so Chrome doesn't stop the background worker mid-task.
 7. **One session at a time.** If a second agent session starts, it gets a clear error.
@@ -259,3 +259,12 @@ Status: decided on 2026-12-27.
 - The receipt is made from Kavach's log. The agent's words are only quoted in it.
 - The bench uses fixed steps and no AI model, so it is free and gives the same table each time. The website decides whether a task was done, and never the tool.
 - `@playwright/mcp` is the only new package, and only the bench uses it.
+
+## Decision 13: easy setup, and pairing by number
+
+Status: decided on 2026-12-28. The [design](superpowers/specs/2026-12-28-easy-setup-design.md) has the details.
+
+- Pairing compares 6 digits instead of typing a 26-letter code. Both sides make the key together (Diffie-Hellman), and the digits show that no program is in between.
+- **The price:** a code had to be typed by a person. "Connect" can be pressed without comparing.
+- **Rejected:** a key file inside the extension's folder. It needs no digits, but then the user has nothing to compare.
+- Existing pairings stay valid.

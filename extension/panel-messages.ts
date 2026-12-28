@@ -11,7 +11,8 @@ import type { Detail, DetailInput, LoginInfo, LoginInput, VaultState } from "./w
 export type PanelRequest =
   | { do: "opened" } // connect now if possible, then answer as for "status"
   | { do: "status" }
-  | { do: "pair" } // make a new pairing code
+  | { do: "pair_again" } // look for the setup command, also if Kavach is paired already
+  | { do: "answer_pairing"; number: string; yes: boolean } // whether the number on show is the one in the terminal
   | { do: "create_vault"; passphrase: string }
   | { do: "unlock"; passphrase: string }
   | { do: "lock" }
@@ -48,7 +49,7 @@ export type PanelAnswer = {
   turnRefused?: boolean; // you refused to take over, so the agent can't ask again
   receipt?: Receipt; // of the pass that ended last
   held?: { id: number; site: string | null }[]; // windows that are yours until you release them
-  code?: string;
+  pairingNumber?: string; // to compare with the one in the terminal
   entries?: Entries;
   record?: RecordEntry[]; // oldest first
   username?: string;

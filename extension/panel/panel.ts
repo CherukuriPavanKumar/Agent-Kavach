@@ -10,6 +10,7 @@ import { clearBackup, onRestore } from "./backup.ts";
 import { ask, onSecondPress, onSubmit, problemOf } from "./ask.ts";
 import { clearEntries, loadEntries } from "./entries.ts";
 import { showHeld } from "./held.ts";
+import { showPairing } from "./pairing.ts";
 import { showPass } from "./pass.ts";
 import { showReceipt } from "./receipt.ts";
 import { clearRecord, loadRecord } from "./record.ts";
@@ -17,7 +18,8 @@ import { words } from "./words.ts";
 
 const statusWords: Record<LinkStatus, string> = {
   not_paired: "Not paired",
-  pairing: "Not paired yet. Waiting for the code.",
+  looking: "Looking for Kavach's setup command…",
+  comparing: "Waiting for you to compare the number.",
   waiting: "Paired. Waiting for an agent to start.",
   connected: "Connected",
 };
@@ -29,8 +31,8 @@ const deleteVault = document.querySelector<HTMLButtonElement>("#delete-vault")!;
 const unlockedBox = document.querySelector<HTMLElement>("#unlocked")!;
 const activityBox = document.querySelector<HTMLElement>("#activity")!;
 const statusText = document.querySelector<HTMLElement>("#status")!;
-const pairingBox = document.querySelector<HTMLElement>("#pairing")!;
-const codeText = document.querySelector<HTMLElement>("#code")!;
+const pairButton = document.querySelector<HTMLButtonElement>("#pair")!;
+const howToPair = document.querySelector<HTMLElement>("#how-to-pair")!;
 
 let screen: VaultState | null = null; // the one on show
 let lockPressed = false;
@@ -44,9 +46,9 @@ function show(answer: PanelAnswer): void {
   showHeld(answer.held ?? []);
 
   statusText.textContent = statusWords[answer.status];
-  if (answer.code) codeText.textContent = answer.code;
-  if (answer.status !== "pairing") codeText.textContent = ""; // the code is used up or too old
-  pairingBox.hidden = codeText.textContent === "";
+  howToPair.hidden = answer.status !== "not_paired" && answer.status !== "looking";
+  pairButton.textContent = answer.status === "not_paired" ? "Pair" : "Pair again";
+  showPairing(answer);
 }
 
 function showScreen(next: VaultState): void {
@@ -115,7 +117,7 @@ document.querySelector("#lock")!.addEventListener("click", async () => {
   lockPressed = true;
   show(await ask({ do: "lock" }));
 });
-document.querySelector("#pair")!.addEventListener("click", async () => show(await ask({ do: "pair" })));
+pairButton.addEventListener("click", async () => show(await ask({ do: "pair_again" })));
 
 // A key that is held down repeats, and would press a button again and again.
 document.addEventListener("keydown", (event) => {
@@ -131,5 +133,5 @@ async function refresh(request: PanelRequest): Promise<void> {
 }
 
 void refresh({ do: "opened" });
-// Asking every second also keeps the worker running while a code is showing.
+// Asking every second also keeps the worker running while a number is showing.
 setInterval(() => refresh({ do: "status" }), 1000);

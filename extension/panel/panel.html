@@ -8,6 +8,7 @@
   </head>
   <body>
     <h1>Kavach</h1>
+    <section id="pairing" hidden></section>
     <section id="question" hidden></section>
     <section id="turn" hidden></section>
     <section id="pass" hidden></section>
@@ -121,12 +122,7 @@
 
     <h2>Connection</h2>
     <p id="status" role="status">Checking…</p>
+    <p id="how-to-pair" hidden>Run Kavach's setup command in your own terminal, and keep this panel open.</p>
     <button id="pair" type="button">Pair</button>
-    <section id="pairing" hidden>
-      <p>In your own terminal, in the Kavach folder, run:</p>
-      <pre>npm run pair</pre>
-      <p>Then type this code there. It works once, for two minutes.</p>
-      <output id="code"></output>
-    </section>
   </body>
 </html>

@@ -1,9 +1,9 @@
 // How the server and the extension prove who they are to each other.
 //
-// Pairing, once:      both sides turn the one-time code into the same secret key.
-// Every connection:   each side sends a fresh random number (a "nonce"), then a proof made from the
-//                     key and both nonces. Only someone with the key can make the proof, and
-//                     fresh nonces mean an old proof is useless. The key itself is never sent.
+// They got the same secret key when the user paired them (see pairing.ts). On every connection each
+// side sends a fresh random number (a "nonce"), then a proof made from the key and both nonces. Only
+// someone with the key can make the proof, and fresh nonces mean an old proof is useless. The key
+// itself is never sent.
 //
 // Uses only Web Crypto, which works the same in Node and in Chrome.
 
@@ -11,35 +11,9 @@ import { fromBase64Url, toBase64Url, utf8 } from "./bytes.ts";
 
 export type Role = "server" | "extension";
 
-const CODE_LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // no I, L, O or U: too easy to misread
-const CODE_LENGTH = 26; // 5 random bits each, so 130 bits: far too many to guess
-
-/** A new one-time pairing code, such as "7K2M-Q9XT-...". */
-export function newCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
-  const letters = Array.from(bytes, (byte) => CODE_LETTERS[byte % 32]).join("");
-  return letters.match(/.{1,4}/g)!.join("-");
-}
-
 /** A random number used for one connection only. */
 export function newNonce(): string {
   return toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-}
-
-/** Turns a pairing code into the shared key. Both sides get the same key from the same code. */
-export async function keyFromCode(code: string, serverNonce: string, extensionNonce: string): Promise<string> {
-  const codeKey = await crypto.subtle.importKey("raw", utf8(cleanCode(code)), "HKDF", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits(
-    {
-      name: "HKDF",
-      hash: "SHA-256",
-      salt: utf8(`${serverNonce}|${extensionNonce}`),
-      info: utf8("kavach pairing v1"),
-    },
-    codeKey,
-    256,
-  );
-  return toBase64Url(new Uint8Array(bits));
 }
 
 /** Makes this side's proof that it has the key. */
@@ -76,13 +50,4 @@ function hmacKey(key: string): Promise<CryptoKey> {
   const bytes = fromBase64Url(key);
   if (!bytes) throw new Error("The pairing key is damaged");
   return crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
-}
-
-/** Forgives small letters, spaces, dashes, and letters typed in place of similar digits. */
-function cleanCode(code: string): string {
-  return code
-    .toUpperCase()
-    .replace(/[^0-9A-Z]/g, "")
-    .replaceAll("O", "0")
-    .replace(/[IL]/g, "1");
 }

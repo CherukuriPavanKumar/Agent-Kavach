@@ -9,4 +9,3 @@ Small problems that were found but not fixed, because they don't mislead the age
 - **A login that a page checks with its own script** gets no `invalid_form`. The agent has to read the page's own message.
 - **Sites in the middle of a redirect** after a click aren't in the receipt, only the last one. After `open_page`, the first and the last are.
 - **Opening a page while the pass ends** gives `pass_ended`, although the page may have loaded. Opening it again does no harm.
-- **A browser test that timed out once:** "pairing with a server that doesn't know the code saves no key", on 2026-12-28, in a full run. It then passed 46 times out of 46, so the cause isn't known. If it happens again, run it with `--trace=retain-on-failure`.

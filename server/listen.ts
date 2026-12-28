@@ -1,10 +1,11 @@
 // Opens the local port, and checks that whoever connects really is Kavach's extension.
-// Used by both the server and the pair command.
+// Used by the server, and by the setup command to pair and to check.
 import { once } from "node:events";
 import { WebSocketServer, type WebSocket } from "ws";
 import { EXTENSION_ID, PORT } from "../shared/config.ts";
 import { checkProof, newNonce, prove } from "../shared/handshake.ts";
 import { parseLinkMessage, type LinkMessage } from "../shared/messages.ts";
+import { readKey } from "./key-file.ts";
 
 const PROOF_WAIT_MS = 5000;
 
@@ -30,16 +31,10 @@ export async function openServer(port: number): Promise<WebSocketServer | null> 
 }
 
 /** The extension has proved it has the key. The server's own proof goes out with the welcome. */
-export type Proven = { key: string; welcome(sessionId: string): Promise<void> };
+export type Proven = { welcome(sessionId: string): Promise<void> };
 
-/**
- * Says hello and checks the extension's proof. Anything else closes the connection and gives null.
- * `keyFor` finds the key to check with, and gives null if there isn't one.
- */
-export async function checkExtension(
-  socket: WebSocket,
-  keyFor: (serverNonce: string, extensionNonce: string) => Promise<string | null>,
-): Promise<Proven | null> {
+/** Says hello and checks the extension's proof with the saved key. Anything else closes the connection and gives null. */
+export async function checkExtension(socket: WebSocket): Promise<Proven | null> {
   socket.on("error", () => {}); // a broken connection also closes, and closing is what we act on
   const refuseEarly = () => socket.terminate();
   try {
@@ -51,12 +46,11 @@ export async function checkExtension(
     const message = parseLinkMessage(data.toString());
     if (message?.t !== "proof") throw new Error("Expected a proof");
 
-    const key = await keyFor(serverNonce, message.nonce);
+    const key = await readKey(); // reads the file each time, in case you paired again
     if (!key || !(await checkProof(message.proof, key, "extension", serverNonce, message.nonce))) {
       throw new Error("Wrong key");
     }
     return {
-      key,
       async welcome(sessionId) {
         const proof = await prove(key, "server", serverNonce, message.nonce);
         socket.off("message", refuseEarly);
