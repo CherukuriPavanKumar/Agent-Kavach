@@ -482,6 +482,25 @@ FieldTarget gains sendsTo: string | null         // the site the field's form go
 
 ---
 
+# Before Stage 5: what the user found when trying Stages 2 to 4
+
+### Task 10b: Fewer passes, and a shorter request
+
+**Files:**
+- Create: `extension/approval/pass-summary.ts`
+- Modify: `server/tools.ts`, `shared/refusals.ts` (the words of `pass_ended`), `extension/approval/pass-request.ts`, `extension/panel/panel.css`
+- Test: `tests/e2e/open-page.spec.ts`, `tests/e2e/pass-request.spec.ts`, `tests/e2e/shared.ts` (opens "Edit" before a test changes a pass)
+
+- [x] **Step 1: Write the failing tests:** what the agent is told; the summary with the changes behind "Edit"; the summary follows each change; "Approve" and "Refuse" stay in view. `one more login during a pass asks only about that` passed at once: the extension did this already.
+- [x] **Step 2: Run them.** FAIL. **Step 3: Implement.** No rule changes: only the agent's instructions and the look of the request.
+- [x] **Step 4: Run everything.** PASS. **Step 5: Commit.** `Ask for a pass only when it helps, and show it as a short summary`
+
+**Found while doing this**
+- **Two causes for too many passes.** The instructions said to ask for one before any task with several steps. And after "Stop now", which counts for later sessions too, the refusal said "use request_pass", also for a single search.
+- **Tried with real Claude Code** (Sonnet 5.6 and Opus 5.6) on the practice site, a few runs each. Log in, open the orders and search: asked for a pass in 4 of 4 runs before, 0 of 5 after. Shopping with three forms: still asked in 5 of 5. A first wording made it skip the pass for shopping too, so the instructions now name "several forms".
+
+---
+
 # Stage 5: outline first
 
 ### Task 11: The outline

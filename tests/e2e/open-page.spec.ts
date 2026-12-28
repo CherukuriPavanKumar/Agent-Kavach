@@ -18,6 +18,18 @@ test("offers exactly these tools", async () => {
   expect(instructions.split(/\s+/).length).toBeLessThan(120);
 });
 
+test("the agent is told when it needs no pass, and not to ask for a second one", async () => {
+  const { tools } = await shared.agent.client.listTools();
+  const pass = tools.find(({ name }) => name === "request_pass")!.description!;
+  expect(pass).toContain("only when the task needs several steps that Kavach would ask about");
+  expect(pass).toContain("Then call it before you start");
+  expect(pass).toContain("Not for searching, reading or a single login");
+  expect(pass).toContain("Kavach asks the user about only that"); // during a pass
+  expect(shared.agent.client.getInstructions()).toContain("For a task that sends several forms, call request_pass first. Don't for searches or logins.");
+  // After a pass has ended, a new one isn't the only way to go on.
+  expect(refuse("pass_ended").message).toContain("Continue without a pass");
+});
+
 test("opens one tab and keeps using it", async () => {
   const orders = `${shared.site.home}/orders`;
   expect(await shared.agent.call("open_page", { address: shared.site.home })).toEqual({ ok: true, tool: "open_page", address: `${shared.site.home}/` });

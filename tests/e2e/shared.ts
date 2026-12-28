@@ -50,10 +50,13 @@ export function shareKavach(): Shared {
     },
     click: (label, signal) => shared.agent.call("click", { id: idOf(latest, label) }, signal),
     enter: (label) => shared.agent.call("press_enter", { id: idOf(latest, label) }),
-    async givePass(wanted, change = async () => {}) {
+    async givePass(wanted, change) {
       const result = shared.agent.call("request_pass", { goal: "Buy the blue kettle", sites: [shared.site.home], ...wanted });
       const window = await approvalWindow(shared.kavach);
-      await change(window);
+      if (change) {
+        await openEdit(window);
+        await change(window);
+      }
       await press(window, "Approve");
       return result;
     },
@@ -98,6 +101,11 @@ export async function press(window: BrowserPage, name: "Yes" | "No" | "Approve" 
   await window.getByRole("button", { name }).click().catch((error) => {
     if (!window.isClosed()) throw error;
   });
+}
+
+/** Shows the part of a pass request where you change it. */
+export async function openEdit(page: BrowserPage): Promise<void> {
+  await page.locator("#question summary", { hasText: "Edit" }).click();
 }
 
 export function approvalPages(kavach: Kavach): BrowserPage[] {

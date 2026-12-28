@@ -36,7 +36,9 @@ export const refusalTexts = {
   // Passes
   bad_pass: "A pass needs a goal in words, and full site addresses, such as https://shop.example.",
   pass_waiting: "The user is still looking at your pass request. Call request_pass again to wait for the answer.",
-  pass_ended: "The pass has ended, so nothing is allowed. Ask the user, or use request_pass.",
+  pass_ended:
+    "The pass has ended, so nothing is allowed until the user decides. Tell them that they can press \"Continue without a pass\" " +
+    "in Kavach's side panel. Use request_pass only if what is left needs several steps that Kavach would ask about.",
 
   // Asking the user
   declined: "The user said no. Don't try another way.",

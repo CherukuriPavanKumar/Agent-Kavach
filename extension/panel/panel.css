@@ -132,8 +132,44 @@ blockquote {
   font-size: 18px;
 }
 
-details form {
+details form,
+details fieldset {
   margin-top: 10px;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  width: 100%;
+  margin: 0;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd {
+  min-width: 0; /* so that a long address breaks instead of widening the window */
+  margin: 0;
+}
+
+summary {
+  cursor: pointer;
+}
+
+/* Approve and Refuse. They stay at the bottom of the window while you scroll through a long request. */
+.actions {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  padding: 10px 0;
+  border-top: 1px solid GrayText;
+  background: Canvas;
+}
+
+:root:has(.actions) {
+  scroll-padding-bottom: 100px; /* so that they don't cover the field you go to */
 }
 
 /* The agent's own words. The box shows where they start and end. */

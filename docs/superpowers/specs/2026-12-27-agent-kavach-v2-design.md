@@ -45,25 +45,32 @@ A refusal in step 5 is never turned into a question. A password on the wrong sit
 
 **The request.** The agent calls `request_pass` with a goal, sites, login names, detail labels, whether it wants to send forms or messages, allowed flows, and a number of minutes (1 to 120, 30 if it gives none **[call]**).
 
+**When the agent asks for one.** Kavach's instructions tell it to do so only when a task needs several steps that Kavach would ask about, such as sending several forms. Not for searching, reading or a single login. Without a pass, version 1's rules and the border apply as always. This is advice to the agent and not a limit: whether it follows it changes how often you are asked, never what is allowed. (Changed on 2026-12-28, after you tried Stages 2 to 4.)
+
 **What you see,** in the panel or in Kavach's own window:
 
 ```
  The agent asks for a pass
  The agent says it is for: “Buy the blue kettle”    ← marked as the agent's claim
 
- Sites      [x] https://shop.example     [+ add a site]
- Logins     [x] shop
- Details    [x] MY_NAME   [x] MY_ADDRESS
- Between sites   [x] text from https://shop.example may go to https://maps.example
- [ ] Send forms on these sites without asking      (the agent asks for this)
- [ ] Send messages on these sites without asking
- Time       30 minutes
+ Sites          https://shop.example
+                https://maps.example
+ Logins         shop
+ Details        MY_NAME: Priya Sharma
+ Between sites  Text from https://shop.example may go to https://maps.example
+ Time           30 minutes
+ Forms          Kavach asks you first. The agent wants to send them without asking.
+ Messages       Kavach asks you first.
 
  Kavach always asks before anything it recognises as paying,
  deleting or changing security settings.
- [Approve]  [Refuse]
+ ▸ Edit
+ ─────────────────────────────
+ [Approve]  [Refuse]            ← always in view, also while you scroll
 ```
 
+- The summary always says what "Approve" would allow at that moment, also after you have changed something.
+- "Edit" opens the ticks, the box to add a site, the two choices about forms and messages, and the time.
 - You can untick anything, add a site and change the time before you approve.
 - Forms and messages are always unticked at first, even if the agent asked for them.
 - The request stays open for 10 minutes. Each call waits up to 90 seconds, then says `waiting`, and the agent calls again. Meanwhile its other requests are refused **[call]**.
@@ -75,13 +82,15 @@ A refusal in step 5 is never turned into a question. A password on the wrong sit
 
 **Your details on an added site.** The question lists each detail that the agent could then type on that site, with a tick you can take out. If the agent wants to type an unticked one there, Kavach asks. The other sites keep it.
 
+**The agent is told not to ask for a second pass.** If it needs one more site, login or detail, it just uses it, and Kavach asks you about only that.
+
 **The agent can't widen its pass.** A second `request_pass` during a pass is a question that lists only the additions. Those can be sites, logins and details. Forms, messages and more time can't be added: for that, you stop the pass and approve a new one.
 
 **Frames.** A frame from another site is read as part of the page it is in, also if that site isn't in the pass. Clicking or typing in it asks to add its site.
 
 **A pass ends** at its time limit, with "Stop now", when the vault locks, when the browser restarts, or when a new agent session starts. An action that is under way is cancelled if it hasn't happened yet.
 
-**After it ends, everything is refused** until you approve a new pass or press "Continue without a pass" in the panel. This also holds after a lock or a browser restart in the same agent session **[call]**. A new agent session starts under version 1's rules, with one exception.
+**After it ends, everything is refused** until you approve a new pass or press "Continue without a pass" in the panel. The refusal tells the agent that you can press that button, so that it doesn't ask for a new pass for something small. This also holds after a lock or a browser restart in the same agent session **[call]**. A new agent session starts under version 1's rules, with one exception.
 
 **"Stop now" counts for every agent session,** new ones included, also after a browser restart. Otherwise an agent could go on by starting a new session. Only a new pass that you approve, or "Continue without a pass", ends it.
 

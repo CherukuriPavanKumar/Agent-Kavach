@@ -1,6 +1,6 @@
 import { test, expect, type Page as BrowserPage } from "@playwright/test";
 import { refuse } from "../../shared/refusals.ts";
-import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
+import { approvalPages, approvalWindow, openEdit, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 const waiting = { ok: true, tool: "request_pass", status: "waiting" };
@@ -15,6 +15,8 @@ const terms = () => ({
 });
 const request = (more: object = {}) => shared.agent.call("request_pass", { ...wanted(), ...more });
 const question = (page: BrowserPage) => page.locator("#question");
+/** One line of the summary, such as "Time". */
+const line = (page: BrowserPage, name: string) => question(page).locator("dt", { hasText: new RegExp(`^${name}$`) }).locator("+ dd");
 
 test.beforeEach(async () => {
   const { home } = shared.site;
@@ -41,6 +43,75 @@ test("approve as it is", async () => {
   await noWindow();
 });
 
+test("a short summary comes first, and the changes are behind Edit", async () => {
+  const { home, otherSite } = shared.site;
+  const result = request({ forms: true, flows: [{ from: home, to: otherSite }] });
+  const window = await approvalWindow(shared.kavach);
+  await expect(line(window, "Sites")).toHaveText(`${home}${otherSite}`);
+  await expect(line(window, "Logins")).toHaveText("shop");
+  await expect(line(window, "Details")).toHaveText("MY_NAME: Priya SharmaMY_EMAIL: priya@example.com");
+  await expect(line(window, "Between sites")).toHaveText(`Text from ${home} may go to ${otherSite}`);
+  await expect(line(window, "Time")).toHaveText("30 minutes");
+  await expect(line(window, "Forms")).toHaveText("Kavach asks you first. The agent wants to send them without asking. You can allow that under “Edit”.");
+  await expect(line(window, "Messages")).toHaveText("Kavach asks you first.");
+  await expect(window.getByText("Kavach always asks before anything it recognises as paying")).toBeVisible();
+  for (const box of [window.getByLabel("Minutes"), window.getByLabel("Send forms"), window.getByLabel("Add a site")]) await expect(box).toBeHidden();
+  await openEdit(window);
+  await expect(window.getByLabel("Minutes")).toBeVisible();
+  await press(window, "Refuse");
+  expect(await result).toEqual(refuse("declined"));
+});
+
+test("the summary always says what Approve would allow", async () => {
+  const { home, otherSite } = shared.site;
+  const result = request();
+  const window = await approvalWindow(shared.kavach);
+  await openEdit(window);
+  await window.getByLabel(otherSite).uncheck();
+  await window.getByLabel("Add a site").fill("https://maps.example/route?x=1");
+  await window.getByRole("group", { name: "Logins" }).getByLabel("shop").uncheck();
+  await window.getByLabel("MY_EMAIL").uncheck();
+  await window.getByLabel("Minutes").fill("1");
+  await window.getByLabel("Send forms").check();
+  await expect(line(window, "Sites")).toHaveText(`${home}https://maps.example`);
+  await expect(line(window, "Logins")).toHaveText("none");
+  await expect(line(window, "Details")).toHaveText("MY_NAME: Priya Sharma");
+  await expect(line(window, "Time")).toHaveText("1 minute");
+  await expect(line(window, "Forms")).toHaveText("Sent on these sites without asking you.");
+  await expect(line(window, "Messages")).toHaveText("Kavach asks you first.");
+  await press(window, "Approve");
+  const pass = { sites: [home, "https://maps.example"], logins: [], details: ["MY_NAME"], flows: [], forms: true, messages: false, minutes: 1 };
+  expect(await result).toEqual(approved(pass));
+});
+
+test("Approve and Refuse stay in view, however long the request is", async () => {
+  const sites = Array.from({ length: 10 }, (_, i) => `https://shop-${i}.example`);
+  const result = request({ sites });
+  const panel = await shared.kavach.openPanel(); // the longest page of the two, with your vault below the request
+  await panel.setViewportSize({ width: 360, height: 420 });
+  const buttons = [panel.getByRole("button", { name: "Approve" }), panel.getByRole("button", { name: "Refuse" })];
+  const expectInView = async () => {
+    for (const button of buttons) await expect(button).toBeInViewport({ ratio: 1 });
+  };
+  await expect(buttons[1]!).toBeVisible();
+  await expectInView();
+  await openEdit(panel);
+  await panel.evaluate(() => scrollTo(0, 0));
+  await expectInView();
+  await panel.getByLabel("Minutes").scrollIntoViewIfNeeded();
+  await expectInView();
+  // The bar with the buttons must not cover the field you go to with the keyboard.
+  await panel.evaluate(() => scrollTo(0, 0));
+  await panel.getByLabel("Add a site").focus();
+  const covered = await panel.getByLabel("Add a site").evaluate((field) => {
+    const { left, bottom } = field.getBoundingClientRect();
+    return document.elementFromPoint(left + 5, bottom - 5) !== field;
+  });
+  expect(covered).toBe(false);
+  await buttons[1]!.click();
+  expect(await result).toEqual(refuse("declined"));
+});
+
 test("forms and messages are off at first, even if the agent asks for them", async () => {
   const result = request({ forms: true, messages: true });
   const window = await approvalWindow(shared.kavach);
@@ -54,6 +125,7 @@ test("forms and messages are off at first, even if the agent asks for them", asy
 test("you edit it before you approve", async () => {
   const result = request({ forms: true });
   const panel = await shared.kavach.openPanel();
+  await openEdit(panel);
   await panel.getByLabel(shared.site.otherSite).uncheck();
   await panel.getByRole("group", { name: "Logins" }).getByLabel("shop").uncheck();
   await panel.getByLabel("MY_EMAIL").uncheck();
@@ -71,6 +143,7 @@ test("no site, or a wrong address, starts nothing", async () => {
   const window = await approvalWindow(shared.kavach);
   const approve = window.getByRole("button", { name: "Approve" });
   await expect(approve).toBeEnabled();
+  await openEdit(window);
   await window.getByLabel(shared.site.home).uncheck();
   await expect(approve).toBeDisabled();
   await window.getByLabel("Add a site").fill("maps.example");
@@ -93,6 +166,7 @@ test("a request that can't be right isn't shown to you", async () => {
 test("you take longer than one call", async () => {
   const first = request();
   const window = await approvalWindow(shared.kavach);
+  await openEdit(window);
   await window.getByLabel("MY_EMAIL").uncheck();
   expect(await first).toEqual(waiting);
   expect(await shared.agent.call("open_page", { address: shared.site.home })).toEqual(refuse("pass_waiting"));
@@ -108,6 +182,7 @@ test("you take longer than one call", async () => {
 test("you answer between two calls", async () => {
   expect(await request()).toEqual(waiting);
   const window = await approvalWindow(shared.kavach);
+  await openEdit(window);
   await window.getByLabel("MY_EMAIL").uncheck();
   await press(window, "Approve");
   await noWindow();
@@ -183,6 +258,18 @@ test("a second request shows only what it adds", async () => {
   await press(await approvalWindow(shared.kavach), "No");
   expect(await refused).toEqual(refuse("declined"));
   expect((await shared.kavach.ask({ do: "status" })).pass).toMatchObject(all);
+});
+
+test("one more login during a pass asks only about that, even in a request for a whole new pass", async () => {
+  const { home } = shared.site;
+  await shared.givePass({ details: ["MY_NAME"] });
+  await noWindow();
+  const more = request({ goal: "Something else", sites: [home], details: ["MY_NAME"], forms: true, messages: true, minutes: 120 });
+  const window = await approvalWindow(shared.kavach);
+  await expect(question(window)).toHaveText(/^Add this to the pass\?Login: shopYes No $/);
+  await press(window, "Yes");
+  expect(await more).toEqual(approved({ ...terms(), sites: [home], details: ["MY_NAME"] })); // no forms, no messages, 30 minutes
+  expect((await shared.kavach.ask({ do: "status" })).pass).toMatchObject({ goal: "Buy the blue kettle" });
 });
 
 test("a page can't approve a pass", async () => {
