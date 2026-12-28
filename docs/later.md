@@ -6,3 +6,6 @@ Small problems that were found but not fixed, because they don't mislead the age
 - **A download that doesn't open a page,** such as a link marked `download` or one that a script starts in a hidden frame, isn't noticed. The agent only hears that nothing changed.
 - **Codes in six single boxes** aren't typed. The agent has to hand over to you.
 - **A code from a text message** that you type during your turn isn't hidden if the page repeats it. Hiding it would mean that Kavach reads what you type.
+- **Sites in the middle of a redirect** after a click aren't in the receipt, only the last one. After `open_page`, the first and the last are.
+- **Opening a page while the pass ends** gives `pass_ended`, although the page may have loaded. Opening it again does no harm.
+- **A browser test that timed out once:** "pairing with a server that doesn't know the code saves no key", on 2026-12-28, in a full run. It then passed 46 times out of 46, so the cause isn't known. If it happens again, run it with `--trace=retain-on-failure`.

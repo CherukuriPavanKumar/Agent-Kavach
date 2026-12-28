@@ -15,16 +15,29 @@ export type Turn = {
   signal: AbortSignal; // aborted if the request is cancelled, the vault is locked or the pass ends
   asked: Asked[]; // what you were asked for this request. If you didn't say yes, it is the last one.
 };
-export type Asked = { kind: Question["kind"] | "turn"; answer: Exclude<Answer, "cancelled"> };
+export type Asked = {
+  kind: Question["kind"] | "turn";
+  answer: Exclude<Answer, "cancelled">;
+  from?: string[]; // at the border: the sites the text may be from
+  to?: string[]; // and those it would go to
+};
 
 /** Gives null for a yes, and otherwise why the request must stop. */
 export async function ask(question: Parameters<typeof askUser>[0], turn: Turn): Promise<RefusalCode | null> {
-  return heard(question.kind, await askUser(question, turn.signal), turn);
+  const answer = await askUser(question, turn.signal);
+  if (question.kind !== "border") return heard(question.kind, answer, turn);
+  const { to, crossing: { copiedFrom, maybeFrom } } = question;
+  return heard(question.kind, answer, turn, { from: [...new Set([...copiedFrom, ...maybeFrom])], to });
 }
 
-function heard(kind: Question["kind"], answer: Answer, turn: Turn): RefusalCode | null {
+/** Whether you said yes to something for this request, for the agent to know. The end of your turn isn't a yes to it. */
+export function wasApproved({ asked }: Turn): true | undefined {
+  return asked.some(({ kind }) => kind !== "turn") || undefined;
+}
+
+function heard(kind: Question["kind"], answer: Answer, turn: Turn, sites: Pick<Asked, "from" | "to"> = {}): RefusalCode | null {
   if (answer === "cancelled") return "cancelled";
-  turn.asked.push({ kind, answer });
+  turn.asked.push({ kind, answer, ...sites });
   return answer === "yes" || answer === "yes_for_pass" ? null : answer === "no" ? "declined" : "no_answer";
 }
 

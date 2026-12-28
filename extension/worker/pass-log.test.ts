@@ -25,6 +25,13 @@ test("keeps what happened, and only counts what was hidden", async () => {
   assert.doesNotMatch(session.text(), /58213|Hello/); // nothing of the page itself
 });
 
+test("Kavach's own words aren't counted as something that was hidden", async () => {
+  const log = createPassLog(memoryStore());
+  await log.add(entry({ tool: "fill", outcome: "bad_value", sent: refuse("bad_value") }), "p1");
+  await log.add(entry({ outcome: "nothing_opened", sent: { ...refuse("nothing_opened"), stillOn: "https://[MY_NAME].example/" } }), "p1");
+  assert.deepEqual((await log.of("p1")).map(({ masked }) => masked), [{}, { MY_NAME: 1 }]);
+});
+
 test("a new pass starts a new log", async () => {
   const log = createPassLog(memoryStore());
   await log.add(entry(), "p1");

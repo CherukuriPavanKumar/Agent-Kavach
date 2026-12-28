@@ -78,6 +78,24 @@ test("Done ends a call that is waiting, and the site counts as private from then
   expect(await elsewhere).toEqual(refuse("declined"));
 });
 
+test("a site that you only pass through is protected too, such as one where you log in", async () => {
+  const { home, otherSite } = shared.site;
+  await shared.kavach.ask({ do: "save_login", login: { name: "accounts", sites: [otherSite], username: "priya", password: "S3cret!pass" } });
+  await open("/orders");
+  const window = await yourTurn();
+  await siteTab().goto(`${otherSite}/login`);
+  await siteTab().goto(`${home}/orders`);
+  await pressIn(window, "Done");
+  expect(await handOver()).toEqual(done);
+
+  const visit = shared.agent.call("open_page", { address: `${otherSite}/guide-masked` }); // a page that shows this password
+  await pressIn(await approvalWindow(shared.kavach), "Yes"); // this site is private from now on
+  expect(await visit).toMatchObject({ ok: true });
+  const page = await read();
+  expect(JSON.stringify(page)).toContain("Your password is [PASSWORD]");
+  expect(shared.agent.rawOutput()).not.toContain("S3cret!pass");
+});
+
 test("shows the real address, the agent's reason as a quote, and a warning where you have no login", async () => {
   await shared.kavach.ask({ do: "save_login", login: { name: "shop", sites: [shared.site.home], username: "priya", password: PASSWORD } });
   await open("/your-turn");

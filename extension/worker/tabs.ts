@@ -44,6 +44,11 @@ export function heldTabs(): Promise<{ id: number; tab: chrome.tabs.Tab }[]> {
   return openTabs((tab) => tab.held);
 }
 
+/** Whether a tab belongs to Kavach, also if it is held for you. "chromeId" is Chrome's number for it. */
+export function isKavachTab(chromeId: number): Promise<boolean> {
+  return inTurn(async () => (await loadBook()).tabs.some((tab) => tab.chromeId === chromeId)); // after one that is just being noted
+}
+
 /** Remembers a tab that Kavach itself has opened. */
 export function addOwnTab(chromeId: number): Promise<void> {
   return inTurn(async () => void (await add({ chromeId, openedBy: null, held: false })));

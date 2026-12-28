@@ -6,7 +6,7 @@ import type { Border } from "./border.ts";
 import { endTurn, placesNow } from "./hand-over.ts";
 import type { Handoff } from "./handoff.ts";
 import type { startLink } from "./link.ts";
-import { maskForReceipt } from "./outgoing.ts";
+import { receiptMasks } from "./outgoing.ts";
 import type { PassLog } from "./pass-log.ts";
 import type { PassKeeper } from "./pass.ts";
 import { buildReceipt } from "./receipt.ts";
@@ -26,7 +26,10 @@ export function createPanelAnswers(
   async function receiptNow() {
     const ended = await pass.lastEnded();
     if (!ended || (await vault.state()) !== "unlocked") return undefined;
-    return buildReceipt(ended, await passLog.of(ended.id), await maskForReceipt(ended.goal, vault));
+    const log = await passLog.of(ended.id);
+    if (log.length === 0) return undefined; // a lock has just cleared it, and an empty receipt would say that nothing happened
+    const mask = await receiptMasks(vault);
+    return buildReceipt(ended, log, mask.words(ended.goal), mask.site);
   }
 
   /** Your turn, if it is, and the sites you are on now. */

@@ -89,9 +89,18 @@ export async function maskOptions(options: (string | null)[], site: string, vaul
   return masked.map((option, i) => (options[i] === null ? null : option));
 }
 
-/** Masks the agent's own words before they stand in a receipt. Remembers nothing, so it can run beside a request. */
-export async function maskForReceipt(text: string, vault: Vault): Promise<string> {
-  return maskTexts([text], "", await maskInput(vault))[0]!;
+/** Masks what stands in a receipt: the agent's own words, and names of sites. Remembers nothing, so it can run beside a request. */
+export async function receiptMasks(vault: Vault): Promise<{ words(text: string): string; site(site: string): string }> {
+  const input = await maskInput(vault);
+  const sites = new Map<string, string>(); // because the same few come again and again
+  return {
+    words: (text) => maskTexts([text], "", input)[0]!,
+    site(site) {
+      if (!URL.canParse(site)) return site; // one of Kavach's own words for a site that it can't name
+      if (!sites.has(site)) sites.set(site, maskAddress(site, input).replace(/\/$/, ""));
+      return sites.get(site)!;
+    },
+  };
 }
 
 /** The value a label stands for, and the sites where Kavach has seen it. Of a detail's values, one this site has shown. */

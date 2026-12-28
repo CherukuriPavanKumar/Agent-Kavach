@@ -13,7 +13,7 @@ import type { Done, Typed } from "./record.ts";
 import { sessionStore } from "./store.ts";
 import { askContent, ifGone, kavachSite } from "./tab.ts";
 import { codeAt, periodAt } from "./totp.ts";
-import { allow, ask, whyStopped, type Turn } from "./turn.ts";
+import { allow, ask, wasApproved, whyStopped, type Turn } from "./turn.ts";
 import type { LoginInfo, Vault } from "./vault.ts";
 
 type FillRequest = Extract<ToolRequest, { tool: "fill" }>;
@@ -62,7 +62,7 @@ export async function fill(request: FillRequest, turn: Turn): Promise<Done> {
     const [login] = loginsIn(typed);
     const details = labelsIn(typed);
     const facts = typed.flatMap(factsOf);
-    return { result, site, login, details: details.length > 0 ? details : undefined, typed: facts.length > 0 ? facts : undefined };
+    return { result, site, login, details: details.length > 0 ? details : undefined, typed: facts.length > 0 ? facts : undefined, did: typed.length > 0 };
   };
   for (const plan of plans) {
     const stopped = await whyStopped(turn);
@@ -73,7 +73,7 @@ export async function fill(request: FillRequest, turn: Turn): Promise<Done> {
     if (problem) return done(refuse(problem));
     await noteTyped(plan);
   }
-  return done({ ok: true, tool: "fill", filled: plans.length, approved: turn.asked.length > 0 || undefined });
+  return done({ ok: true, tool: "fill", filled: plans.length, approved: wasApproved(turn) });
 }
 
 /** Asks you about text that may be from another site, then about logins and details that aren't in the pass, and then about other values. */

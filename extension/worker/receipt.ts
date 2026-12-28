@@ -8,7 +8,11 @@ import type { EndedPass } from "./pass.ts";
 import { asClaim } from "./pass-terms.ts";
 import type { Asked } from "./turn.ts";
 
-type Answered = Asked & { site: string | null; button: string | undefined; times: number };
+type Answered = Asked & {
+  site: string | null; // null for the pass itself, and at the border, which has "from" and "to"
+  button: string | undefined;
+  times: number;
+};
 type Refused = { tool: string; site: string | null; code: RefusalCode; times: number };
 
 export type Receipt = {
@@ -16,7 +20,7 @@ export type Receipt = {
   started: number;
   ended: number;
   endedBy: EndedPass["endedBy"];
-  sites: string[]; // every site that was opened, or shown in a frame that the agent read
+  sites: string[]; // every site that was opened, or shown in a frame of a page that the agent read
   added: string[]; // the sites you added to the pass later
   logins: { login: string; part: LoginPart; site: string }[];
   details: { label: string; site: string }[];
@@ -25,6 +29,7 @@ export type Receipt = {
   answers: Answered[];
   flows: Flow[];
   blocked: Refused[]; // by you, or by a rule that protects you
+  unfinished: { tool: string; site: string | null; button: string }[]; // the pass ended while this was under way
   failed: Refused[]; // for another reason, such as a page that has changed
 };
 
@@ -43,19 +48,20 @@ const blockedWords: Partial<Record<RefusalCode, string>> = {
   user_turn: "it was your turn",
   turn_refused: "asking you again to take over",
   pass_waiting: "you were still looking at a request",
-  pass_ended: "the pass ended first",
+  pass_ended: "the pass had ended, or ended while a page was opening",
 };
 
-/** "goal" is the pass's goal, masked. */
-export function buildReceipt(pass: EndedPass, log: LogEntry[], goal: string): Receipt {
+/** "goal" is the pass's goal, masked. "show" masks the name of a site. */
+export function buildReceipt(pass: EndedPass, whole: LogEntry[], goal: string, show: (site: string) => string = (site) => site): Receipt {
+  const log = whole.map((entry) => withSites(entry, show));
   const typed = log.flatMap((entry) => entry.typed ?? []);
-  const refused = log.flatMap(({ tool, site, outcome }) => (outcome === "ok" ? [] : [{ tool, site, code: outcome }]));
+  const refused = log.flatMap(({ tool, site, outcome }) => (outcome === "ok" || outcome === "stopped_midway" ? [] : [{ tool, site, code: outcome }]));
   const masked: Record<string, number> = {};
   for (const entry of log) for (const [label, times] of Object.entries(entry.masked)) masked[label] = (masked[label] ?? 0) + times;
   return {
     goal, started: pass.started, ended: pass.ended, endedBy: pass.endedBy,
     sites: unique(log.flatMap(sitesOpened)),
-    added: pass.sites.filter((site) => !pass.startSites.includes(site)),
+    added: pass.sites.filter((site) => !pass.startSites.includes(site)).map(show),
     logins: unique(typed.flatMap((one) => ("login" in one ? [one] : []))),
     details: unique(typed.flatMap((one) => ("label" in one ? [one] : []))),
     masked,
@@ -63,17 +69,30 @@ export function buildReceipt(pass: EndedPass, log: LogEntry[], goal: string): Re
       return unasked ? [{ kind: unasked, button, site, time, isSure: outcome !== "invalid_form" }] : [];
     }),
     answers: counted(log.flatMap(({ asked = [], site, button }) => {
-      return asked.map(({ kind, answer }) => ({ kind, answer, site: kind === "pass" ? null : site, button: kind === "click" ? button : undefined }));
+      return asked.map((one) => ({ ...one, site: one.kind === "pass" || one.to ? null : site, button: one.kind === "click" ? button : undefined }));
     })),
-    flows: pass.flows,
+    flows: pass.flows.map(({ from, to }) => ({ from: show(from), to: show(to) })),
     blocked: counted(refused.filter(({ code }) => code in blockedWords)),
+    unfinished: log.flatMap(({ tool, site, button = "", outcome }) => (outcome === "stopped_midway" ? [{ tool, site, button }] : [])),
     failed: counted(refused.filter(({ code }) => !(code in blockedWords))),
   };
 }
 
-function sitesOpened({ tool, site, outcome, wentTo, frames = [] }: LogEntry): string[] {
-  const isThere = outcome === "ok" && site !== null && tool !== "request_pass";
-  return [...(isThere ? [site] : []), ...(wentTo ? [wentTo] : []), ...frames];
+/** The entry with every site in it as the receipt shows it. */
+function withSites(entry: LogEntry, show: (site: string) => string): LogEntry {
+  return {
+    ...entry,
+    site: entry.site && show(entry.site),
+    reached: entry.reached?.map(show),
+    frames: entry.frames?.map(show),
+    typed: entry.typed?.map((one) => ({ ...one, site: show(one.site) })),
+    asked: entry.asked?.map((one) => (one.to ? { ...one, from: one.from?.map(show), to: one.to.map(show) } : one)),
+  };
+}
+
+function sitesOpened({ tool, site, outcome, reached = [], frames = [] }: LogEntry): string[] {
+  const isThere = outcome === "ok" && site !== null && tool !== "request_pass" && tool !== "open_page"; // "reached" has what that opened, in order
+  return [...(isThere ? [site] : []), ...reached, ...frames];
 }
 
 function unique<T>(all: T[]): T[] {
@@ -104,7 +123,7 @@ const answerWords: Record<Asked["answer"], string> = {
 };
 const askedWords: Record<Asked["kind"], string> = {
   pass: "The pass itself", widen: "Adding something to the pass, for", click: "", details: "Typing your details on",
-  border: "Text that may have come from another site, on", turn: "Taking over yourself on",
+  border: "", turn: "Taking over yourself on",
 };
 const partWords: Record<LoginPart, string> = { username: "username", password: "password", code: "one-time code" };
 
@@ -119,13 +138,17 @@ const CANT_KNOW = [
 export type ReceiptPart = { title: string; lines: string[] };
 
 export function receiptParts(receipt: Receipt): ReceiptPart[] {
-  const { sites, added, logins, details, masked, unasked, answers, flows, blocked, failed } = receipt;
+  const { sites, added, logins, details, masked, unasked, answers, flows, blocked, unfinished, failed } = receipt;
   const loginNames = unique(logins.map(({ login, site }) => ({ login, site })));
   const partsOf = (one: { login: string; site: string }) => logins.filter(({ login, site }) => login === one.login && site === one.site);
   return [
     { title: "Forms and messages sent without asking you", lines: unasked.map(unaskedLine) },
     { title: "What you were asked", lines: answers.map(answerLine) },
     { title: "Blocked", lines: blocked.map((one) => `${one.tool}: ${blockedWords[one.code]}${place(one.site, ", on")}${often(one.times)}`) },
+    {
+      title: "Stopped partway, so it may have happened",
+      lines: unfinished.map(({ tool, site, button }) => (button ? `${tool}: ${quote(button)}${place(site, " on")}` : `${tool}${place(site, " on")}`)),
+    },
     { title: "Sites opened", lines: sites.map((site) => `${site}${added.includes(site) ? " (added during the pass)" : ""}`) },
     { title: "Logins used", lines: loginNames.map((one) => `${one.login}: ${partsOf(one).map(({ part }) => partWords[part]).join(", ")} on ${one.site}`) },
     { title: "Your details used", lines: details.map(({ label, site }) => `[${label}] on ${site}`) },
@@ -152,8 +175,10 @@ function unaskedLine({ kind, button, site, time, isSure }: Receipt["unasked"][nu
   return isSure ? sent : `${sent}. The browser stopped this form, but the page's script may have sent it.`;
 }
 
-function answerLine({ kind, answer, site, button, times }: Answered): string {
-  const what = kind === "click" ? `${quote(button ?? "")}${place(site, " on")}` : `${askedWords[kind]}${place(site, "")}`;
+function answerLine({ kind, answer, from = [], to = [], site, button, times }: Answered): string {
+  const what = kind === "click" ? `${quote(button ?? "")}${place(site, " on")}`
+    : kind === "border" ? `Text to${place(to.join(", "), "")} that may have come from${place(from.join(", "), "")}`
+    : `${askedWords[kind]}${place(site, "")}`;
   return `${what}: ${answerWords[answer]}${often(times)}`;
 }
 

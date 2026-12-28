@@ -12,6 +12,9 @@ export const refusalTexts = {
   busy: "Another agent session is using Kavach, or its port is in use. Ask the user to close it.",
   interrupted: "The connection stopped partway. The action may have happened. Use read_page to check.",
   cancelled: "The request was cancelled.",
+  stopped_midway:
+    "This was stopped partway, because the pass ended or the vault was locked. It may have happened already. " +
+    "Don't do it again before the user has checked.",
   internal: "Something went wrong inside Kavach.",
 
   // Vault

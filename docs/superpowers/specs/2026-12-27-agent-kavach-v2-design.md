@@ -222,6 +222,8 @@ When a pass ends, the panel shows a short summary: the goal, marked as the agent
 - It has label and login names, never values. "Export" saves it as a text file.
 - Locking clears it, so a pass that a lock ends shows no receipt.
 - It is made each time you look at it, and not when the pass ends. An action that was still under way is then in it too **[call]**.
+- An action that the end of the pass or a lock cuts short isn't "blocked", because it may have happened. It has its own list, and the agent gets `stopped_midway`, so that it doesn't pay twice **[call]**.
+- Names of sites are masked too, because a site can have one of your details in its name.
 - The agent's goal is masked before it is shown, because the agent may have written one of your details in it.
 - It stays until a new pass begins, a lock, or "Close".
 

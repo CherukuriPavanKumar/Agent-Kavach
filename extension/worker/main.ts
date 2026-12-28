@@ -2,6 +2,7 @@
 import type { PanelRequest } from "../panel-messages.ts";
 import { createBorder } from "./border.ts";
 import { forgetItems } from "./items.ts";
+import { noteOnTheWay } from "./hand-over.ts";
 import { createHandoff } from "./handoff.ts";
 import { startLink } from "./link.ts";
 import { watchLoads } from "./load-problem.ts";
@@ -54,6 +55,10 @@ void createAlarm(LOCK_ALARM, 1);
 
 // Chrome only says this when a page opened the tab, not when you open an empty one.
 chrome.webNavigation.onCreatedNavigationTarget.addListener(({ sourceTabId, tabId }) => void noteOpened(sourceTabId, tabId));
+
+chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
+  if (frameId === 0) noteOnTheWay(tabId, url, { handoff, vault, border });
+});
 
 watchLoads();
 

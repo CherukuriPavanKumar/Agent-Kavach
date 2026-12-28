@@ -267,8 +267,18 @@ test("a form that was already sent when you stopped is still in the log", async 
   const result = click("Go on"); // the next page takes a while
   await expect.poll(() => shared.site.posts("/slow")).toBe(1);
   await stop();
-  expect(await result).toEqual(refuse("pass_ended"));
-  expect((await log()).at(-1)).toMatchObject({ unasked: "form", button: "Go on", outcome: "pass_ended" });
+  expect(await result).toEqual(refuse("stopped_midway")); // so that the agent doesn't send it again
+  expect((await log()).at(-1)).toMatchObject({ unasked: "form", button: "Go on", outcome: "stopped_midway" });
+});
+
+test("the same if a lock cuts it short", async () => {
+  await givePass({}, tickForms);
+  await open("/slow-form");
+  const result = click("Go on");
+  await expect.poll(() => shared.site.posts("/slow")).toBe(1);
+  await shared.kavach.ask({ do: "lock" });
+  expect(await result).toEqual(refuse("stopped_midway"));
+  expect(await shared.agent.call("read_page")).toEqual(refuse("locked"));
 });
 
 test("you let the agent go on without a pass, or with a new one", async () => {

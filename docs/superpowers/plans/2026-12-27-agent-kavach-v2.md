@@ -744,10 +744,10 @@ type Row = { task: string; tool: "Kavach" | "Playwright MCP"; worked: boolean; l
 
 **Files:** `README.md`, `docs/threat-model.md`, `docs/architecture.md`, `docs/claude-code-settings.md`, this file
 
-- [ ] **Step 1: Prove each acceptance criterion** with the table below, and run every test in Chromium and in Chrome.
-- [ ] **Step 2: Update the documents.** Threat model: join version 2's section into the promises, now that all of it is built. README: the pass, the new tools, the measured table with its date, the limits. Architecture: decisions 8 to 12 (pass, border, tabs, handoff, bench) in a few lines each.
-- [ ] **Step 3: Fresh review of the whole branch.** Fix real problems. **Step 4: Commit.** `Document version 2 and what was measured`
-- [ ] **Step 5: List what the user should check by hand** in their own browser: a real sign-in pop-up, a passkey, a CAPTCHA, a real shop up to payment, and an old backup.
+- [x] **Step 1: Prove each acceptance criterion** with the table below, and run every test in Chromium and in Chrome.
+- [x] **Step 2: Update the documents.** Threat model: join version 2's section into the promises, now that all of it is built. README: the pass, the new tools, the measured table with its date, the limits. Architecture: decisions 8 to 12 (pass, border, tabs, handoff, bench) in a few lines each.
+- [x] **Step 3: Fresh review of the whole branch.** Fix real problems. **Step 4: Commit.** `Document version 2 and what was measured`
+- [x] **Step 5: List what the user should check by hand** in their own browser: a real sign-in pop-up, a passkey, a CAPTCHA, a real shop up to payment, and an old backup.
 
 ## Where each acceptance criterion is proven
 

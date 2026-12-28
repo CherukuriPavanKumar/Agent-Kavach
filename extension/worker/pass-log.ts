@@ -6,7 +6,6 @@ import type { Store } from "./store.ts";
 
 export type LogEntry = Omit<RecordEntry, "sent"> & {
   passId: string;
-  frames?: string[]; // the other sites whose frames stood in the page that the agent got
   masked: Record<string, number>; // how often each kind of label stood in what the agent got: "EMAIL" for [EMAIL_1]
 };
 export type PassLog = ReturnType<typeof createPassLog>;
@@ -24,7 +23,7 @@ export function createPassLog(session: Store) {
 
   /** Forgets the pass before this one. Gives false if nothing more can be logged: then the pass must end. */
   async function add({ sent, ...facts }: RecordEntry, passId: string): Promise<boolean> {
-    const entries = [...(await of(passId)), { ...facts, passId, ...framesIn(sent), masked: countLabels(JSON.stringify(sent)) }];
+    const entries = [...(await of(passId)), { ...facts, passId, masked: countLabels(fromPage(sent)) }];
     const isSaved = await session.set(LOG, entries).then(() => true, () => false); // Chrome allows only 10 MB
     return isSaved && entries.length < MAX_ENTRIES;
   }
@@ -32,10 +31,9 @@ export function createPassLog(session: Store) {
   return { of, add };
 }
 
-function framesIn(sent: RecordEntry["sent"]): Pick<LogEntry, "frames"> {
-  if (!sent.ok || sent.tool !== "read_page") return {};
-  const frames = [...sent.page.items, ...(sent.page.outline ?? [])].flatMap(({ frame }) => (frame && URL.parse(frame)?.origin === frame ? [frame] : []));
-  return frames.length > 0 ? { frames: [...new Set(frames)] } : {};
+/** What the agent got, without Kavach's own words: a refusal can name a label only to explain it. */
+function fromPage(sent: RecordEntry["sent"]): string {
+  return sent.ok ? JSON.stringify(sent) : (sent.stillOn ?? "");
 }
 
 function countLabels(text: string): Record<string, number> {

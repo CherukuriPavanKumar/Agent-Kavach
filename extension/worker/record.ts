@@ -20,13 +20,15 @@ export type Done = {
   login?: string; // the name of the login that was used, never what is in it
   details?: string[]; // the labels of the values that were used
   typed?: Typed[]; // the same in full, for the receipt
-  wentTo?: string; // the site that is open afterwards, if it opened one
+  reached?: string[]; // the sites that this opened
+  frames?: string[]; // of a page that was read: the other sites whose frames stand in it
   button?: string; // what was clicked
   loggedIn?: string[]; // of a page that was read: the sites on it with a way to log out. Not kept.
   unasked?: "form" | "message"; // sent without a question, because the pass allows it
+  did?: boolean; // it got past every check, so it may have had an effect, also if it is stopped now. Not kept.
 };
 
-export type RecordEntry = Omit<Done, "result" | "loggedIn"> & {
+export type RecordEntry = Omit<Done, "result" | "loggedIn" | "did"> & {
   time: number;
   tool: string;
   asked?: Asked[]; // what you were asked, and what you answered

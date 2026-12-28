@@ -7,7 +7,7 @@ import { noteFilledLogin } from "./outgoing.ts";
 import { asClaim } from "./pass-terms.ts";
 import type { Done } from "./record.ts";
 import { kavachSite } from "./tab.ts";
-import { heldTabs, kavachTab } from "./tabs.ts";
+import { heldTabs, isKavachTab, kavachTab } from "./tabs.ts";
 import { allow, whyStopped, type Turn } from "./turn.ts";
 import type { Vault } from "./vault.ts";
 import { isWindowOpen, showWindow } from "./window.ts";
@@ -38,6 +38,7 @@ export async function handOver(reason: string, turn: Turn): Promise<Done> {
 /** Call this when you press a button. The agent gets control back only after everything is protected. */
 export async function endTurn(isDone: boolean, turn: Pick<Turn, "handoff" | "vault" | "border">): Promise<void> {
   if (!(await turn.handoff.current())) return;
+  await onTheWay;
   await protectWhatYouType(turn);
   await turn.handoff.end(isDone ? "done" : "declined");
 }
@@ -46,8 +47,22 @@ export async function endTurn(isDone: boolean, turn: Pick<Turn, "handoff" | "vau
  * Kavach doesn't look at what you type. But you may have logged in, so these sites count as private from now on, and
  * the passwords you saved for them are masked, as if Kavach had typed them.
  */
-async function protectWhatYouType({ vault, border }: Pick<Turn, "vault" | "border">): Promise<void> {
-  const sites = (await sitesNow()).filter((site) => site !== null);
+async function protectWhatYouType(turn: Pick<Turn, "vault" | "border">): Promise<void> {
+  await protect((await sitesNow()).filter((site) => site !== null), turn);
+}
+
+let onTheWay: Promise<void> = Promise.resolve(); // the pages that opened during your turn, one after the other
+
+/** Call this when a page opens in any tab. During your turn you may only pass through a site, such as one where you log in. */
+export function noteOnTheWay(tabId: number, address: string, turn: Pick<Turn, "handoff" | "vault" | "border">): void {
+  if (!/^https?:/.test(address)) return;
+  onTheWay = onTheWay.then(async () => {
+    if (!(await turn.handoff.current()) || !(await isKavachTab(tabId)) || (await turn.vault.state()) !== "unlocked") return;
+    await protect([new URL(address).origin], turn);
+  }).catch(() => {}); // the vault was locked meanwhile, which ends your turn
+}
+
+async function protect(sites: string[], { vault, border }: Pick<Turn, "vault" | "border">): Promise<void> {
   for (const site of sites) await border.markPrivate(site);
   for (const { id, sites: allowed } of await vault.logins()) {
     if (allowed.some((site) => sites.includes(site))) await noteFilledLogin(id, vault);
@@ -88,6 +103,12 @@ async function waitForYou(yours: YourTurn, isOlder: boolean, turn: Turn): Promis
   if (Date.now() < yours.started + KAVACH_PASS_ASK_MS) return { ok: true, tool: "hand_over", status: "waiting" };
   turn.asked.push({ kind: "turn", answer: "no_answer" });
   return refuse("no_answer"); // it is still your turn, because you might be typing
+}
+
+/** For the record and the receipt, if the agent never asks for it. */
+export async function noteOutcome(turn: Turn): Promise<void> {
+  const outcome = await turn.handoff.takeOutcome();
+  if (outcome) tell(outcome, turn);
 }
 
 function tell(outcome: "done" | "declined", turn: Turn): ToolResult {

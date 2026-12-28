@@ -105,9 +105,11 @@ test("something that was still under way when you stopped is in it", async () =>
   const result = click("Go on"); // the next page takes a while
   await expect.poll(() => shared.site.posts("/slow")).toBe(1);
   await shared.kavach.ask({ do: "stop_pass" });
-  expect(await result).toEqual(refuse("pass_ended"));
+  expect(await result).toEqual(refuse("stopped_midway"));
   const panel = await shared.kavach.openPanel();
   await expect(partOf(panel, "Forms and messages sent without asking you")).toContainText([`“Go on” on ${shared.site.home}`]);
+  await expect(partOf(panel, "Blocked")).toHaveText(["None"]);
+  await expect(partOf(panel, "Stopped partway, so it may have happened")).toHaveText([`click: “Go on” on ${shared.site.home}`]);
 });
 
 test("it stays until a lock, a new pass or Close", async () => {
@@ -169,4 +171,45 @@ test("two logins in one form are both listed, and nothing that wasn't typed is",
   const panel = await shared.kavach.openPanel();
   await expect(partOf(panel, "Logins used")).toHaveText([`shop: username on ${home}`, `work: password, username on ${home}`]);
   await expect(partOf(panel, "Sites opened")).toHaveText([home]);
+});
+
+test("a site that sends you on is listed too, and one in a sandboxed frame, and your answer to a handoff", async () => {
+  const { home, otherSite } = shared.site;
+  await givePass({ sites: [home, otherSite] });
+  expect(await shared.agent.call("open_page", { address: `${home}/sent-on` })).toMatchObject({ ok: true }); // leads to the other site
+  await shared.kavach.ask({ do: "stop_pass" });
+  const panel = await shared.kavach.openPanel();
+  await expect(partOf(panel, "Sites opened")).toHaveText([home, otherSite]);
+  await panel.close();
+
+  await givePass({ sites: [otherSite] });
+  await open(`${otherSite}/shows-other-in-sandbox`);
+  const stopWaiting = new AbortController();
+  const call = shared.agent.call("hand_over", { reason: "Please look" }, stopWaiting.signal).catch(() => {});
+  const window = await approvalWindow(shared.kavach);
+  await expect(window.locator("#turn")).toBeVisible();
+  stopWaiting.abort();
+  await call;
+  await window.getByRole("button", { name: "Done" }).click().catch(() => {});
+  await expect.poll(() => approvalPages(shared.kavach).length).toBe(0);
+  await read(); // the agent goes on without asking how your turn ended
+  await shared.kavach.ask({ do: "stop_pass" });
+  const next = await shared.kavach.openPanel();
+  await expect(partOf(next, "Sites opened")).toHaveText([otherSite, home]);
+  await expect(partOf(next, "What you were asked").filter({ hasText: "Taking over yourself" })).toHaveText([`Taking over yourself on ${otherSite}: you said yes`]);
+});
+
+test("a detail in the name of a site is masked, on the page and in the copy", async () => {
+  const { otherSite } = shared.site;
+  await shared.kavach.ask({ do: "save_detail", detail: { kind: "OTHER", values: ["127.0.0.1"] } });
+  await givePass({ sites: [otherSite] });
+  await open(`${otherSite}/orders`);
+  await shared.kavach.ask({ do: "stop_pass" });
+  const panel = await shared.kavach.openPanel();
+  const receipt = panel.locator("#receipt");
+  await expect(partOf(panel, "Sites opened")).toHaveText([otherSite.replace("127.0.0.1", "[MY_OTHER]")]);
+  const saving = panel.waitForEvent("download");
+  await receipt.getByRole("button", { name: "Save a copy" }).click();
+  const exported = await readFile(await (await saving).path(), "utf8");
+  for (const text of [exported, await receipt.innerText()]) expect(text).not.toContain("127.0.0.1");
 });

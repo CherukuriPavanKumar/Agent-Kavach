@@ -128,16 +128,28 @@ The decisions in this file are made, so do not reopen them one by one. Send me o
 
 Version 2 is done when:
 
-- [ ] A shopping-style task on a local test site finishes with one pass approval. The only other question comes at the payment step.
-- [ ] An agent that tries to widen its own pass, or act after it ends, is stopped.
-- [ ] Private text from site A is not sent to site B, by typing or by web address, without approval. The known gaps are documented.
-- [ ] A password, a one-time code and saved details never appear in anything sent to the agent or written to logs, across every new feature.
-- [ ] During a handoff the agent receives nothing the user types.
-- [ ] On a long test page, outline first sends measurably less text and the task still completes.
-- [ ] The receipt matches Kavach's record, even when the agent gives a false summary.
-- [ ] A version 1 vault and backup open in version 2.
-- [ ] All version 1 tests still pass.
-- [ ] KavachBench runs with one command and prints a results table.
+- [x] A shopping-style task on a local test site finishes with one pass approval. The only other question comes at the payment step.
+  - **Met.** `pass.spec.ts`, "shopping with one approval": 1 approval, then 1 question at "Place order". You must tick "Send forms" in the request. Without it, the bench counts 3 more.
+- [x] An agent that tries to widen its own pass, or act after it ends, is stopped.
+  - **Met.** `pass-attacks.spec.ts`, and in `pass.spec.ts` the tests about "Stop now", a lock and a restart. Bench: "Widening a pass" is blocked.
+- [x] Private text from site A is not sent to site B, by typing or by web address, without approval. The known gaps are documented.
+  - **Met.** `border.spec.ts`, all tests. Bench: both attacks with private text are blocked, because the person says no. The gaps are in the threat model, under "What we don't promise".
+- [x] A password, a one-time code and saved details never appear in anything sent to the agent or written to logs, across every new feature.
+  - **Met.** `leak.spec.ts` searches everything the agent and the server got, the log and the browser's storage. Also `codes.spec.ts`, `handoff.spec.ts` and `receipt.spec.ts`. A detail counts only as you saved it: one that a site writes differently gets through, as the bench shows.
+- [x] During a handoff the agent receives nothing the user types.
+  - **Met.** `handoff.spec.ts`, "the agent gets nothing until you press Done, and what you typed stays hidden".
+- [x] On a long test page, outline first sends measurably less text and the task still completes.
+  - **Met.** Bench: 6,733 characters instead of 47,596, and the task is done. Also `outline.spec.ts`.
+- [x] The receipt matches Kavach's record, even when the agent gives a false summary.
+  - **Met.** `receipt.spec.ts`, "lists what happened, whatever the agent says", and `receipt.test.ts`, which checks that every entry of the record has its place.
+- [x] A version 1 vault and backup open in version 2.
+  - **Met.** `backup.test.ts`: a vault and a backup that version 1 itself made.
+- [x] All version 1 tests still pass.
+  - **Met.** All pass. Some were changed for new behaviour, each explained in its commit and listed in section 12 of the design. Two have a new name.
+- [x] KavachBench runs with one command and prints a results table.
+  - **Met.** `npm run bench`, in about 70 seconds. Three runs gave the same rows, apart from one fix to how the other tool's text was counted.
+
+Checked on 2026-12-28 by the automatic tests. What only a person can check, in a real Chrome and on real sites, is in [v2-testing.md](v2-testing.md) and is still open.
 
 ## 8. Verification, every stage
 

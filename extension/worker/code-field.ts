@@ -7,7 +7,7 @@ export type FieldWords = {
   words: string[]; // its label, name, ID and placeholder
 };
 
-const FOR_CODE = /\b(?:otp|totp|2fa|mfa|one time|verification|authentication|authenticator|two factor|\d digit|(?:enter|your|login|sign in) (?:\w+ )?code|passcode)\b|^code$/i;
+const FOR_CODE = /\b(?:otp|totp|2fa|mfa|one time|verification|authentication|authenticator|two factor|\d digit code|(?:enter|enter the|your|login|sign in) code|passcode)\b|^code$/i;
 const FOR_OTHER = /\b(?:promo|promotion|coupon|discount|voucher|gift|post|postal|zip|country|area|sort|card|cvc|cvv|security|invite|referral)\b/i;
 const MOST = 8; // digits in a one-time code
 

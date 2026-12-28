@@ -16,6 +16,12 @@ export function originOfFrame(frame: string): string {
   return siteInSandbox(frame) === null ? frame : "null";
 }
 
+/** The other sites whose frames stand in a page, sandboxed or not. */
+export function sitesInFrames(page: Page): string[] {
+  const names = page.items.flatMap(({ frame }) => (frame ? [siteInSandbox(frame) ?? frame] : []));
+  return [...new Set(names)].filter((name) => name !== "null");
+}
+
 /** The page as the agent gets it. */
 export function withPlainFrames(page: Page): Page {
   const plain = <T extends { frame?: string }>(one: T) => (one.frame ? { ...one, frame: originOfFrame(one.frame) } : one);

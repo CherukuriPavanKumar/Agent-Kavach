@@ -12,7 +12,7 @@ import { clickInPass, decideInPass, type PassDecision } from "./pass-rules.ts";
 import type { Done } from "./record.ts";
 import { askContent, ifGone, kavachSite, lookAtPage, waitUntilSettled, whyNotLoaded } from "./tab.ts";
 import { kavachTab, useTab, whileClicking } from "./tabs.ts";
-import { allow, ask, whyStopped, type Turn } from "./turn.ts";
+import { allow, ask, wasApproved, whyStopped, type Turn } from "./turn.ts";
 
 export async function click(id: number, turn: Turn): Promise<Done> {
   const pageSite = await kavachSite();
@@ -69,21 +69,21 @@ export async function act(
   });
   if (!done) return no("stale_id");
 
-  const sent = { site, button, unasked: decision.ask ? undefined : decision.unasked };
+  const sent = { site, button, did: true, unasked: decision.ask ? undefined : decision.unasked };
   const failed = await whyNotLoaded(started, opened ?? tabId);
   if (failed) {
     if (newTab) await useTab(newTab.from); // the page it came from is still there
     return { result: await notOpened(failed, turn), ...sent };
   }
-  const wentTo = (await kavachSite()) ?? undefined;
+  const siteNow = await kavachSite();
   const stillLoading = (await kavachTab())?.status === "loading";
   // A page that doesn't answer now shows a message box, most likely because of this click.
   const changed = stillLoading || (await lookAtPage().catch(() => "stuck")) !== before;
   // The browser shows its reason in a small bubble, which isn't part of the page, so the agent can't read it.
   // The page's script could still have sent the form, so the log keeps that nobody was asked.
   if (!changed && target.invalidForm) return { result: refuse("invalid_form"), ...sent };
-  const approved = turn.asked.length > 0 || undefined;
-  return { result: { ok: true, tool, changed, approved, newTab }, ...sent, wentTo };
+  const approved = wasApproved(turn);
+  return { result: { ok: true, tool, changed, approved, newTab }, ...sent, reached: siteNow ? [siteNow] : undefined };
 }
 
 /** Null if the page it was on has been left. */
