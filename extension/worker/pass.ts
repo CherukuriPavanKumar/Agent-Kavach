@@ -6,9 +6,13 @@ import { uniqueFlows } from "./pass-terms.ts";
 import type { AgentSession } from "./session.ts";
 import type { Store } from "./store.ts";
 
+/** Why a pass ended. After a lock there is no receipt, so that isn't one of these. */
+export type EndedBy = "time" | "you" | "new_session" | "full";
+export type EndedPass = Pass & { ended: number; endedBy: EndedBy };
 export type PassKeeper = ReturnType<typeof createPassKeeper>;
 
 const PASS = "pass"; // in session storage, so a lock and a browser restart end it
+const ENDED = "endedPass"; // in session storage too: the last one, for its receipt
 const STOPPED = "stoppedByYou"; // in local storage, because it counts for every agent session, until you decide otherwise
 
 type Parts = {
@@ -32,7 +36,7 @@ export function createPassKeeper({ local, session, agent, now, setAlarm }: Parts
     const pass = await saved();
     if (!pass) return null;
     if (now() < pass.ends && pass.session === (await agent.id())) return pass;
-    await end();
+    await end(now() < pass.ends ? "new_session" : "time");
     return null;
   }
 
@@ -50,6 +54,7 @@ export function createPassKeeper({ local, session, agent, now, setAlarm }: Parts
       };
       await agent.note("hadPass", true); // first, so that the agent is stopped if the worker is
       await session.set(PASS, pass);
+      await session.remove(ENDED);
       await local.remove(STOPPED);
       await setAlarm(pass.ends);
       return pass;
@@ -72,20 +77,32 @@ export function createPassKeeper({ local, session, agent, now, setAlarm }: Parts
     });
   }
 
-  function end(): Promise<void> {
-    return inTurn(endNow);
+  /** Without a reason, nothing is kept for a receipt. */
+  function end(by?: EndedBy): Promise<void> {
+    return inTurn(() => endNow(by));
+  }
+
+  /** The pass that ended last, until a new one begins. */
+  async function lastEnded(): Promise<EndedPass | null> {
+    return ((await session.get(ENDED)) as EndedPass | undefined) ?? null;
+  }
+
+  function forgetEnded(): Promise<void> {
+    return inTurn(() => session.remove(ENDED));
   }
 
   /** "Stop now". New agent sessions are stopped too, because an agent could simply start one. */
   function stop(): Promise<void> {
     return inTurn(async () => {
       await local.set(STOPPED, true); // first, so that nothing can slip in between
-      await endNow();
+      await endNow("you");
     });
   }
 
-  async function endNow(): Promise<void> {
-    if (!(await saved())) return;
+  async function endNow(by?: EndedBy): Promise<void> {
+    const pass = await saved();
+    if (!pass) return;
+    if (by) await session.set(ENDED, { ...pass, ended: now(), endedBy: by } satisfies EndedPass);
     await session.remove(PASS);
     ending.abort();
     ending = new AbortController();
@@ -106,5 +123,5 @@ export function createPassKeeper({ local, session, agent, now, setAlarm }: Parts
     return ending.signal;
   }
 
-  return { current, isStopped, begin, add, end, stop, continueWithout, untilEnd };
+  return { current, isStopped, begin, add, end, stop, continueWithout, untilEnd, lastEnded, forgetEnded };
 }

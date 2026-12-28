@@ -57,7 +57,7 @@ export function createRouter(vault: Vault, record: ActivityRecord, pass: PassKee
         if (untilEnd.aborted) Object.assign(entry, { outcome: "pass_ended", sent: refuse("pass_ended") });
         if (!untilLock.aborted) {
           const inPass = passBefore ?? (await pass.current()); // it may have begun with this request
-          if (inPass && !(await passLog.add(entry, inPass.id))) await pass.end(); // nothing may happen without a log
+          if (inPass && !(await passLog.add(entry, inPass.id))) await pass.end("full"); // nothing may happen without a log
           await record.addEntry(entry);
         }
         if (!untilLock.aborted) return entry.sent;

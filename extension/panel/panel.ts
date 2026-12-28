@@ -11,6 +11,7 @@ import { ask, onSecondPress, onSubmit, problemOf } from "./ask.ts";
 import { clearEntries, loadEntries } from "./entries.ts";
 import { showHeld } from "./held.ts";
 import { showPass } from "./pass.ts";
+import { showReceipt } from "./receipt.ts";
 import { clearRecord, loadRecord } from "./record.ts";
 import { words } from "./words.ts";
 
@@ -39,6 +40,7 @@ function show(answer: PanelAnswer): void {
   showQuestion(answer.question);
   showTurn(answer);
   showPass(answer);
+  showReceipt(answer.receipt);
   showHeld(answer.held ?? []);
 
   statusText.textContent = statusWords[answer.status];

@@ -53,5 +53,5 @@ export async function switchTab(id: number, turn: Turn): Promise<Done> {
 async function arrive(tool: "open_page" | "switch_tab", address: string, turn: Turn): Promise<Done> {
   const site = address ? new URL(address).origin : null;
   const problem = await allow({ sites: site ? [site] : [] }, turn);
-  return { result: problem ? refuse(problem) : { ok: true, tool, address }, site };
+  return { result: problem ? refuse(problem) : { ok: true, tool, address }, site, wentTo: site ?? undefined };
 }

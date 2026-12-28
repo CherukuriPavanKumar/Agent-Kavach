@@ -221,6 +221,9 @@ When a pass ends, the panel shows a short summary: the goal, marked as the agent
 - It ends with what Kavach can't know: anything the agent did outside Kavach, and what it does with what it read.
 - It has label and login names, never values. "Export" saves it as a text file.
 - Locking clears it, so a pass that a lock ends shows no receipt.
+- It is made each time you look at it, and not when the pass ends. An action that was still under way is then in it too **[call]**.
+- The agent's goal is masked before it is shown, because the agent may have written one of your details in it.
+- It stays until a new pass begins, a lock, or "Close".
 
 ## 10. KavachBench
 

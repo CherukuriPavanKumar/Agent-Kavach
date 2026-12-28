@@ -4,6 +4,7 @@ import type { OpenQuestion } from "./worker/approvals.ts";
 import type { Place } from "./worker/hand-over.ts";
 import type { LinkStatus } from "./worker/link.ts";
 import type { Pass, Spot } from "./worker/pass-rules.ts";
+import type { Receipt } from "./worker/receipt.ts";
 import type { RecordEntry } from "./worker/record.ts";
 import type { Detail, DetailInput, LoginInfo, LoginInput, VaultState } from "./worker/vault.ts";
 
@@ -22,6 +23,7 @@ export type PanelRequest =
   | { do: "answer"; id: string; yes: boolean; terms?: PassTerms; spots?: Spot[]; forPass?: boolean }
   | { do: "stop_pass" }
   | { do: "continue_without_pass" } // after a pass has ended, the agent may go on under the rules for no pass
+  | { do: "close_receipt" }
   | { do: "end_turn"; isDone: boolean } // your turn is over: you did it, or you refuse
   | { do: "allow_turns" } // after a refusal, the agent may ask you to take over again
   | { do: "release_tab"; id: number; forAgent: boolean } // you are done with a window: may the agent use it?
@@ -44,6 +46,7 @@ export type PanelAnswer = {
   stopped: boolean; // a pass has ended, or you pressed "Stop now", so the agent can't do anything
   turn?: { id: string; reason: string; places: Place[] }; // it is your turn. The reason is the agent's own words.
   turnRefused?: boolean; // you refused to take over, so the agent can't ask again
+  receipt?: Receipt; // of the pass that ended last
   held?: { id: number; site: string | null }[]; // windows that are yours until you release them
   code?: string;
   entries?: Entries;

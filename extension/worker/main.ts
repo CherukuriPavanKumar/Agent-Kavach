@@ -27,14 +27,15 @@ const agent = createAgentSession({ local: localStore, session: sessionStore });
 const pass = createPassKeeper({ local: localStore, session: sessionStore, agent, now: Date.now, setAlarm: setPassAlarm });
 const border = createBorder({ session: sessionStore, agent });
 const handoff = createHandoff({ session: sessionStore, agent, now: Date.now });
-const router = createRouter(vault, record, pass, createPassLog(sessionStore), border, handoff);
+const passLog = createPassLog(sessionStore);
+const router = createRouter(vault, record, pass, passLog, border, handoff);
 const link = startLink(router.handleRequest, (id) => agent.arrive(id, () => router.startSession(forgetSession)));
-const answer = createPanelAnswers(vault, link, record, pass, border, handoff);
+const answer = createPanelAnswers(vault, link, record, pass, passLog, border, handoff);
 
 /** No pass, no tabs, no item numbers, no labels, and nothing that was read. */
 async function forgetSession(): Promise<void> {
   dropPassRequest();
-  await pass.end();
+  await pass.end("new_session");
   await handoff.forget();
   await forgetTabs();
   await forgetItems();

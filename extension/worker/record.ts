@@ -2,6 +2,7 @@
 // It is only in memory, and locking the vault clears it.
 import type { ToolResult } from "../../shared/messages.ts";
 import type { RefusalCode } from "../../shared/refusals.ts";
+import type { LoginPart } from "./fill-rules.ts";
 import type { Store } from "./store.ts";
 import type { Asked } from "./turn.ts";
 
@@ -9,12 +10,17 @@ export const RECORD = "record"; // in session storage
 /** Chrome allows 10 MB in session storage, for everything together. A character that takes 3 bytes counts as 3 here. */
 export const MAX_CHARS = 4_000_000;
 
+/** One value that was typed: a part of a login or what a label stands for, and the site of the field. Never the value. */
+export type Typed = { login: string; part: LoginPart; site: string } | { label: string; site: string };
+
 /** What a tool did, before masking. */
 export type Done = {
   result: ToolResult;
   site: string | null; // where it happened
   login?: string; // the name of the login that was used, never what is in it
   details?: string[]; // the labels of the values that were used
+  typed?: Typed[]; // the same in full, for the receipt
+  wentTo?: string; // the site that is open afterwards, if it opened one
   button?: string; // what was clicked
   loggedIn?: string[]; // of a page that was read: the sites on it with a way to log out. Not kept.
   unasked?: "form" | "message"; // sent without a question, because the pass allows it

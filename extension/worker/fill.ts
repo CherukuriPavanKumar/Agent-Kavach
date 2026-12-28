@@ -9,7 +9,7 @@ import { checkLabelFill, checkVaultFill, parseValue, type LastFill, type LoginPa
 import { findItem, siteOf, type ItemRef } from "./items.ts";
 import { knownLabel, maskOptions, noteFilledCode, noteFilledLogin, noteWritten } from "./outgoing.ts";
 import type { Spot } from "./pass-rules.ts";
-import type { Done } from "./record.ts";
+import type { Done, Typed } from "./record.ts";
 import { sessionStore } from "./store.ts";
 import { askContent, ifGone, kavachSite } from "./tab.ts";
 import { codeAt, periodAt } from "./totp.ts";
@@ -57,14 +57,19 @@ export async function fill(request: FillRequest, turn: Turn): Promise<Done> {
   const problem = await askForValues(plans, turn);
   if (problem) return no(problem);
 
-  const [login] = loginsIn(plans);
-  const details = labelsIn(plans);
-  const done = (result: ToolResult): Done => ({ result, site, login, details: details.length > 0 ? details : undefined });
+  const typed: Planned[] = [];
+  const done = (result: ToolResult): Done => {
+    const [login] = loginsIn(typed);
+    const details = labelsIn(typed);
+    const facts = typed.flatMap(factsOf);
+    return { result, site, login, details: details.length > 0 ? details : undefined, typed: facts.length > 0 ? facts : undefined };
+  };
   for (const plan of plans) {
     const stopped = await whyStopped(turn);
     if (stopped) return done(refuse(stopped));
     // The page may react to the first field by changing the next. Then the rest is not typed.
     const problem = await typeInto(plan, turn);
+    if (problem !== "stale_id") typed.push(plan); // if it was interrupted, it may have been typed
     if (problem) return done(refuse(problem));
     await noteTyped(plan);
   }
@@ -99,6 +104,12 @@ async function askForNewSite(plans: Planned[], turn: Turn): Promise<RefusalCode 
   const problem = (await ask({ kind: "details", site: questions[0]!.site, values }, turn)) ?? (await whyStopped(turn));
   if (!problem) await sessionStore.set(APPROVED, [...(await approved()), ...questions]);
   return problem;
+}
+
+/** What the receipt says about it. Nothing for a text of the agent itself. */
+function factsOf({ field: { frameOrigin: site }, source }: Planned): Typed[] {
+  if ("login" in source) return [{ login: source.login.name, part: source.part, site }];
+  return source.label ? [{ label: source.label, site }] : [];
 }
 
 function loginsIn(plans: Planned[]): string[] {

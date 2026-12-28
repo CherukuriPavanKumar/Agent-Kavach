@@ -75,6 +75,8 @@ Each change counts from the moment its feature is built. Until then, version 1's
 9. While it is the user's turn, the agent can't read or control anything, and Kavach doesn't look at what the user types. Only the user, a lock or a new agent session ends it. After a refusal, the agent can't ask again in that session until the user allows it.
 10. A one-time code is typed only into a code field on its login's own site. The code and its setup key are never shown to the agent, or written to a log or a server message.
 
+11. The receipt of a pass is made only from Kavach's own record. The agent's goal stands in it only as a quote. It has names of logins and labels of details, and never a password, a code, a setup key or a detail.
+
 ### What we still don't promise
 
 - **Finding rewritten text.** Text from a public page that the agent rewrites, translates, encodes or splits up isn't noticed. Neither is a single ordinary word in a longer text or in the path of an address.
@@ -85,4 +87,4 @@ Each change counts from the moment its feature is built. Until then, version 1's
 - **Hiding what the user types in a handoff, if the page shows it afterwards.** Only the normal masking applies then. It also hides the passwords saved for that site, but not other words, such as a code from a text message. Hiding those would mean that Kavach reads what the user types.
 - **Keeping downloads away from the agent.** A click, or an address the agent opens, can make Chrome save a file. It lands on your disk unmasked, where an agent with a terminal could read it. Kavach can't cancel it without the `downloads` permission. It can only tell the agent that no page opened, and that a file may have been saved. For a link that is marked as a download, or a download that a page's script starts, it may not even notice.
 - **Two separate factors.** One-time codes in the same vault as the passwords are weaker than codes on another device.
-- **A complete receipt.** It says what Kavach did, not what the agent did elsewhere or does with what it read.
+- **A complete receipt.** It says what Kavach did, not what the agent did elsewhere or does with what it read. Nor what a website did by itself. A pass that a lock ends has no receipt, because the lock clears it.

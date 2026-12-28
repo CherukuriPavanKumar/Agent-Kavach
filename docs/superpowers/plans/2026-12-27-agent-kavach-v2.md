@@ -684,16 +684,15 @@ LoginSecrets gains code?: CodeKey;  LoginInfo gains hasCode?: true;  FieldFacts 
 - Produces:
 
 ```ts
-type Receipt = { goal: string; started: number; ended: number; endedBy: "time" | "you" | "new_session";
-  sites: string[]; logins: { name: string; site: string }[]; details: { label: string; site: string }[];
-  masked: Record<string, number>; answers: { what: string; site: string; answer: "yes" | "no" | "no_answer" }[];
-  unasked: { button: string; site: string; kind: "form" | "message"; time: number }[];
-  flows: { from: string; to: string }[]; blocked: { tool: string; site: string | null; code: RefusalCode }[] };
-buildReceipt(pass: Pass, log: LogEntry[], ended: number, endedBy: Receipt["endedBy"]): Receipt
-receiptText(receipt: Receipt): string            // for the export
+type Receipt = { … }  // in receipt.ts, with a comment for each field
+buildReceipt(pass: EndedPass, log: LogEntry[], goal: string /* masked */): Receipt
+receiptParts(receipt: Receipt): { title: string; lines: string[] }[]   // for the panel and the copy
+receiptText(receipt: Receipt): string                                  // the copy
+// pass.ts: end(by?: "time" | "you" | "new_session" | "full"), lastEnded(), forgetEnded()
+// record.ts: Done gains typed (exactly what was typed, and where) and wentTo (the site that is open afterwards)
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 | Test | Must hold |
 |---|---|
@@ -704,8 +703,10 @@ receiptText(receipt: Receipt): string            // for the export
 | `when it is shown and cleared` | After "Stop now" and the time limit; not after a lock; a lock clears an open one |
 | `what Kavach can't know` | The text is there, on the page and in the export |
 
-- [ ] **Step 2: Run them.** FAIL. **Step 3: Implement.** Write the export last: it is the part to cut.
-- [ ] **Step 4: Run everything.** PASS. **Step 5: Commit.** `Show a receipt when a pass ends`
+- [x] **Step 2: Run them.** FAIL. **Step 3: Implement.** Write the export last: it is the part to cut.
+- [x] **Step 4: Run everything.** PASS. **Step 5: Commit.** `Show a receipt when a pass ends`
+
+**Found while doing this:** the record had only the first login of a fill, one site for all its fields, and a login even if nothing had been typed. It now notes each value that was typed, with the site of its field.
 
 ---
 

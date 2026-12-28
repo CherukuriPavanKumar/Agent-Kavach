@@ -75,6 +75,7 @@ export async function act(
     if (newTab) await useTab(newTab.from); // the page it came from is still there
     return { result: await notOpened(failed, turn), ...sent };
   }
+  const wentTo = (await kavachSite()) ?? undefined;
   const stillLoading = (await kavachTab())?.status === "loading";
   // A page that doesn't answer now shows a message box, most likely because of this click.
   const changed = stillLoading || (await lookAtPage().catch(() => "stuck")) !== before;
@@ -82,7 +83,7 @@ export async function act(
   // The page's script could still have sent the form, so the log keeps that nobody was asked.
   if (!changed && target.invalidForm) return { result: refuse("invalid_form"), ...sent };
   const approved = turn.asked.length > 0 || undefined;
-  return { result: { ok: true, tool, changed, approved, newTab }, ...sent };
+  return { result: { ok: true, tool, changed, approved, newTab }, ...sent, wentTo };
 }
 
 /** Null if the page it was on has been left. */

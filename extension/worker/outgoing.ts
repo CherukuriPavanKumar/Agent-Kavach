@@ -89,6 +89,11 @@ export async function maskOptions(options: (string | null)[], site: string, vaul
   return masked.map((option, i) => (options[i] === null ? null : option));
 }
 
+/** Masks the agent's own words before they stand in a receipt. Remembers nothing, so it can run beside a request. */
+export async function maskForReceipt(text: string, vault: Vault): Promise<string> {
+  return maskTexts([text], "", await maskInput(vault))[0]!;
+}
+
 /** The value a label stands for, and the sites where Kavach has seen it. Of a detail's values, one this site has shown. */
 export async function knownLabel(
   label: string, site: string, vault: Vault,

@@ -6,7 +6,10 @@ import type { Border } from "./border.ts";
 import { endTurn, placesNow } from "./hand-over.ts";
 import type { Handoff } from "./handoff.ts";
 import type { startLink } from "./link.ts";
+import { maskForReceipt } from "./outgoing.ts";
+import type { PassLog } from "./pass-log.ts";
 import type { PassKeeper } from "./pass.ts";
+import { buildReceipt } from "./receipt.ts";
 import type { ActivityRecord } from "./record.ts";
 import { heldTabs, releaseTab } from "./tabs.ts";
 import type { Vault } from "./vault.ts";
@@ -17,8 +20,15 @@ const importProblems = {
 };
 
 export function createPanelAnswers(
-  vault: Vault, link: ReturnType<typeof startLink>, record: ActivityRecord, pass: PassKeeper, border: Border, handoff: Handoff,
+  vault: Vault, link: ReturnType<typeof startLink>, record: ActivityRecord, pass: PassKeeper, passLog: PassLog, border: Border, handoff: Handoff,
 ) {
+  /** Made anew each time, because an action may still have been under way when the pass ended. */
+  async function receiptNow() {
+    const ended = await pass.lastEnded();
+    if (!ended || (await vault.state()) !== "unlocked") return undefined;
+    return buildReceipt(ended, await passLog.of(ended.id), await maskForReceipt(ended.goal, vault));
+  }
+
   /** Your turn, if it is, and the sites you are on now. */
   async function turnNow() {
     const turn = await handoff.current();
@@ -66,6 +76,9 @@ export function createPanelAnswers(
       case "continue_without_pass":
         await pass.continueWithout();
         return {};
+      case "close_receipt":
+        await pass.forgetEnded();
+        return {};
       case "end_turn":
         await endTurn(request.isDone, { handoff, vault, border });
         return {};
@@ -102,6 +115,9 @@ export function createPanelAnswers(
     }));
     const held = (await heldTabs()).map(({ id, tab }) => ({ id, site: tab.url ? new URL(tab.url).origin : null }));
     const now = { status: link.status(), vault: await vault.state(), question: openQuestion() };
-    return { ...now, pass: (await pass.current()) ?? undefined, stopped: await pass.isStopped(), held, turn: await turnNow(), turnRefused: await handoff.isRefused(), ...result };
+    const currentPass = (await pass.current()) ?? undefined; // first, because it ends one whose time is up
+    const receipt = await receiptNow().catch(() => undefined); // one that can't be made mustn't take "Stop now" with it
+    const stopped = await pass.isStopped();
+    return { ...now, pass: currentPass, receipt, stopped, held, turn: await turnNow(), turnRefused: await handoff.isRefused(), ...result };
   };
 }
