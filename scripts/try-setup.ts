@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { buildPackage } from "./build-package.ts";
+import { tryMessage } from "./try-message.ts";
 
 const PORT = 47821;
 const folder = path.resolve(import.meta.dirname, "../dist/try");
@@ -27,9 +28,4 @@ if (setup.status !== 0) process.exit(setup.status ?? 1);
 const settings = path.join(folder, "claude.json");
 const kavach = { command: "node", args: [path.join(home, "Kavach/server.mjs")], env: own };
 await writeFile(settings, JSON.stringify({ mcpServers: { kavach } }, null, 2));
-console.log(`
-This was a trial. Your own Claude Code doesn't know this Kavach, so instead of restarting it, run:
-
-  claude --strict-mcp-config --mcp-config "${settings}"
-
-To start over, close the trial's browser and delete ${folder}`);
+console.log(tryMessage({ settings, folder }));
