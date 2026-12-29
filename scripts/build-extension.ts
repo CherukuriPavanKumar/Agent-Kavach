@@ -6,9 +6,9 @@ import { APPROVAL_MS, PAIR_NUMBER_MS, PASS_ASK_MS, PORT } from "../shared/config
 
 const source = path.resolve(import.meta.dirname, "../extension");
 
-const modules = ["worker/main.ts", "panel/panel.ts", "approval/approval.ts"];
+const modules = ["worker/main.ts", "panel/panel.ts", "approval/approval.ts", "welcome/welcome.ts"];
 const contentScripts = ["content/main.ts", "content/your-turn.ts"]; // Chrome runs these as plain scripts, not as modules
-const copied = ["manifest.json", "panel/panel.html", "panel/look.css", "panel/panel.css", "approval/approval.html", "fonts", "icons"];
+const copied = ["manifest.json", "panel/panel.html", "panel/look.css", "panel/panel.css", "approval/approval.html", "welcome/welcome.html", "welcome/welcome.css", "fonts", "icons"];
 
 type Options = { out: string; port?: number; approvalMs?: number; passAskMs?: number; pairNumberMs?: number };
 

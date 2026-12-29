@@ -18,6 +18,7 @@ import { createAgentSession } from "./session.ts";
 import { localStore, sessionStore } from "./store.ts";
 import { forgetTabs, noteOpened } from "./tabs.ts";
 import { createVault } from "./vault.ts";
+import { watchInstall } from "./welcome.ts";
 import { forgetTyping, noteTyping, watchNewPage, watchNewTab } from "./your-typing.ts";
 
 const CONNECT_ALARM = "connect";
@@ -67,6 +68,7 @@ chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, documentId, url 
 });
 
 watchLoads();
+watchInstall();
 
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 

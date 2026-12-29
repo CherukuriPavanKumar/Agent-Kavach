@@ -222,6 +222,14 @@ p {
   color: var(--problem);
 }
 
+/* Where a new user is, such as "Step 2 of 4". */
+.step {
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 600;
+  font-stretch: 118%;
+}
+
 ul,
 ol {
   margin: 0;
