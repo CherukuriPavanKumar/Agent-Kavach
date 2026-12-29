@@ -71,7 +71,7 @@ test("Windows browsers are recognised by their version folder, and never started
   for (const version of ["158.0.8127.36", "99.0.1.2", "SetupMetrics"]) await mkdir(path.join(chrome, version), { recursive: true });
   await writeFile(path.join(chrome, "chrome.exe"), "not a program: starting it would fail");
   const places = findPlaces({ platform: "win32", env: { LOCALAPPDATA: "C:\\L" }, home: "C:\\Users\\jo" })!;
-  assert.deepEqual(await findBrowsers(places, { ProgramFiles: programs }), [{ name: "Chrome", version: 158, profile: "C:\\L\\Google\\Chrome" }]);
+  assert.deepEqual(await findBrowsers(places, { ProgramFiles: programs }), [{ name: "Chrome", version: 158, profile: "C:\\L\\Google\\Chrome", program: path.join(chrome, "chrome.exe") }]);
   assert.deepEqual(await findBrowsers(places, { ProgramFiles: path.join(programs, "none") }), []);
 });
 

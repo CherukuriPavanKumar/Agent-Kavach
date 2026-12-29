@@ -11,6 +11,7 @@ import { writeKey } from "../server/key-file.ts";
 import type { Computer } from "./computer.ts";
 import { examine } from "./doctor.ts";
 import { findPlaces } from "./places.ts";
+import { rulesFor } from "./plan.ts";
 import { findProgram, run } from "./programs.ts";
 import { readRecord } from "./record.ts";
 import { install } from "./setup.ts";
@@ -41,7 +42,7 @@ async function person(t: TestContext, options: Partial<Computer> = {}) {
     places,
     env,
     node: "26.13.1",
-    browsers: [{ name: "Chrome", version: 158, profile: places.profiles.Chrome }],
+    browsers: [{ name: "Chrome", version: 158, profile: places.profiles.Chrome, program: "" }],
     claude,
     sandboxProblem: null,
     isWsl: false,
@@ -53,6 +54,7 @@ async function person(t: TestContext, options: Partial<Computer> = {}) {
   const answers: string[] = [];
   const terminal: Terminal = {
     say: (text = "") => void said.push(text),
+    heading: (text) => void said.push(text),
     async choose(question, options) {
       asked.push(options);
       const wanted = answers.shift();
@@ -68,7 +70,9 @@ async function person(t: TestContext, options: Partial<Computer> = {}) {
 const settingsOf = async (file: string) => JSON.parse(await readFile(file, "utf8"));
 const backupsIn = async (folder: string) => (await readdir(folder)).filter((name) => name.includes(".before-kavach-"));
 
-test("shows every change, asks once, and does what was shown", async (t) => {
+const inHome = (file: string, { home }: { home: string }) => file.replace(home, "~");
+
+test("shows every change in a few lines, asks once, and does what was shown", async (t) => {
   if (!claude) return t.skip("Claude Code isn't installed here");
   const me = await person(t);
   me.answers.push("recommended");
@@ -76,7 +80,10 @@ test("shows every change, asks once, and does what was shown", async (t) => {
 
   assert.equal(me.asked.length, 1);
   const text = me.text();
-  for (const shown of [me.places.kavach, me.places.claudeSettings, "Edit(~/Kavach/**)", "backup", "can still go around Kavach"]) assert.ok(text.includes(shown), shown);
+  assert.match(text, /^Step 1 of 4: Install/);
+  const { kavach, claudeSettings, claudeConfig } = me.places;
+  for (const shown of [...[kavach, claudeSettings, claudeConfig].map((file) => inHome(file, me.places)), "backup", "still can"]) assert.ok(text.includes(shown), shown);
+  for (const { stops } of rulesFor(me.computer)) assert.ok(text.includes(stops), stops);
   assert.ok(existsSync(path.join(me.places.kavach, "extension", "manifest.json")));
   const settings = await settingsOf(me.places.claudeSettings);
   assert.equal(settings.theme, "dark");
@@ -84,8 +91,23 @@ test("shows every change, asks once, and does what was shown", async (t) => {
   assert.ok(settings.permissions.deny.includes("Edit(~/Kavach/**)"));
   assert.ok(settings.permissions.deny.some((rule: string) => rule.startsWith("Read(~/.config/kavach/")));
   assert.equal(settings.sandbox, undefined);
-  for (const rule of settings.permissions.deny.slice(1)) assert.ok(text.includes(rule), `not shown: ${rule}`);
   assert.equal((await backupsIn(path.dirname(me.places.claudeSettings))).filter((name) => name.startsWith("settings.json")).length, 1);
+});
+
+test("the details show every rule word for word, before the question", async (t) => {
+  if (!claude) return t.skip("Claude Code isn't installed here");
+  const me = await person(t);
+  me.answers.push("details", "with the safety rules (recommended)");
+  me.terminal.choose = ((choose) => async (question: string, options: string[]) => {
+    if (me.asked.length === 1) for (const { rule } of rulesFor(me.computer)) assert.ok(me.text().includes(rule), rule);
+    return choose(question, options);
+  })(me.terminal.choose);
+  await install(me.terminal, me.computer);
+  assert.equal(me.asked.length, 2);
+  assert.ok(!me.asked[0]!.some((option) => /sandbox|without/.test(option))); // the rarer choices are behind the details
+  for (const part of ["Edit(~/Kavach/**)", me.places.claudeSettings, "mcpServers"]) assert.ok(me.text().includes(part), part);
+  const { deny } = (await settingsOf(me.places.claudeSettings)).permissions;
+  assert.deepEqual(deny.slice(1), rulesFor(me.computer).map(({ rule }) => rule)); // and nothing else was added
 });
 
 test("a No changes nothing at all", async (t) => {
@@ -107,17 +129,39 @@ test("the second time there is nothing to change", async (t) => {
 
   me.forget();
   assert.equal(await install(me.terminal, me.computer), true); // without a question: there is no answer left
-  assert.match(me.text(), /Nothing needs to change/);
+  assert.match(me.text(), /Step 1 of 4: Install\n.*already/s);
   assert.equal(await readFile(me.places.claudeSettings, "utf8"), settings);
   assert.deepEqual(await readdir(path.dirname(me.places.claudeSettings)), files);
   assert.deepEqual(await readRecord(me.places.kavach), record);
+});
+
+test("with only the optional sandbox missing, the second time asks nothing", async (t) => {
+  if (!claude) return t.skip("Claude Code isn't installed here");
+  const me = await person(t);
+  me.answers.push("recommended");
+  await install(me.terminal, me.computer);
+  assert.equal(await install(me.terminal, me.computer), true);
+  assert.equal(me.asked.length, 1);
+});
+
+test("after an interrupted setup, the next one does only what is left", async (t) => {
+  if (!claude) return t.skip("Claude Code isn't installed here");
+  const me = await person(t);
+  me.answers.push("recommended", "recommended");
+  await assert.rejects(install(me.terminal, { ...me.computer, claude: path.join(base, "broken") })); // after the files and the rules
+  me.forget();
+  assert.equal(await install(me.terminal, me.computer), true);
+  assert.match(me.text(), /Add Kavach to Claude Code/);
+  assert.ok(!/Copy Kavach to|safety rules/.test(me.text()), me.text());
+  assert.ok((await settingsOf(me.places.claudeSettings)).permissions.deny.includes("Edit(~/Kavach/**)"));
+  assert.ok((await settingsOf(me.places.claudeConfig)).mcpServers.kavach);
 });
 
 test("undo after two runs gives back the user's own settings, and keeps the key and the extension", async (t) => {
   if (!claude) return t.skip("Claude Code isn't installed here");
   const me = await person(t);
   await writeKey("the-key");
-  me.answers.push("without", "sandbox");
+  me.answers.push("details", "without", "details", "sandbox");
   await install(me.terminal, me.computer);
   assert.equal(await readFile(me.places.claudeSettings, "utf8"), userSettings); // "without" leaves the settings alone
   await install(me.terminal, me.computer); // now with the rules and the sandbox
@@ -144,7 +188,7 @@ test("an entry of the user's own comes back after undo", async (t) => {
   await writeFile(me.places.claudeConfig, JSON.stringify({ mcpServers: { kavach: own } }));
   me.answers.push("recommended", "Remove");
   await install(me.terminal, me.computer);
-  assert.ok(me.text().includes("/home/jo/AgentKavach/server/main.ts")); // it says what it replaces
+  assert.match(me.text(), /Replace.*\n.*\/home\/jo\/AgentKavach\/server\/main\.ts/); // it says so without the details
   assert.deepEqual((await settingsOf(me.places.claudeConfig)).mcpServers.kavach.args, [path.join(me.places.kavach, "server.mjs")]);
   await undo(me.terminal, me.computer);
   assert.deepEqual((await settingsOf(me.places.claudeConfig)).mcpServers.kavach, own);
@@ -184,7 +228,7 @@ test("what setup stops at, before it changes anything", async (t) => {
   const stops: [string, Partial<Computer>, RegExp][] = [
     ["an old Node", { node: "20.11.0" }, /Node 22/],
     ["no browser", { browsers: [] }, /Chrome or Brave/],
-    ["an old browser", { browsers: [{ name: "Chrome", version: 120, profile: "" }] }, /140/],
+    ["an old browser, and how to update it", { browsers: [{ name: "Chrome", version: 120, profile: "", program: "" }] }, /Chrome 120 is too old.*140.*About Google Chrome/s],
     ["WSL without a browser", { isWsl: true, browsers: [] }, /WSL/],
   ];
   for (const [name, computer, words] of stops) {
@@ -216,9 +260,9 @@ test("damaged settings stop setup before any change", async (t) => {
 test("where there is no sandbox, it isn't offered, and the reason is said", async (t) => {
   if (!claude) return t.skip("Claude Code isn't installed here");
   const me = await person(t, { sandboxProblem: "The reason." });
-  me.answers.push("change nothing");
+  me.answers.push("details", "change nothing");
   await install(me.terminal, me.computer);
-  assert.ok(!me.asked[0]!.some((option) => /sandbox/i.test(option)));
+  assert.ok(!me.asked.flat().some((option) => /sandbox/i.test(option)));
   assert.match(me.text(), /The reason\./);
 });
 
@@ -227,7 +271,7 @@ test("without Claude Code it still installs, and gives the config for other agen
   me.answers.push("Install");
   assert.equal(await install(me.terminal, me.computer), true);
   assert.ok(!me.asked[0]!.some((option) => /rules/.test(option)));
-  assert.match(me.text(), /Claude Code: not found/);
+  assert.match(me.text(), /Claude Code wasn't found/);
   assert.equal(await readFile(me.places.claudeSettings, "utf8"), userSettings);
   assert.ok(existsSync(path.join(me.places.kavach, "server.mjs")));
 });

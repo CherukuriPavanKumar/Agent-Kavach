@@ -1,48 +1,49 @@
 // The first half of the setup command: shows every change, asks once, and makes the changes.
 // The second half, with the browser, is in connect.ts.
 import { mkdir, readdir } from "node:fs/promises";
+import { STEPS, stepNumber } from "../shared/start.ts";
 import { addEntry, readEntry, sameEntry } from "./claude.ts";
 import { browserNames, whatIsMissing, type Computer } from "./computer.ts";
 import { copyFiles, listFiles } from "./copy-files.ts";
 import { backUp, writeJson } from "./edit-file.ts";
-import { describePlan, entryFor, makePlan, readSettings, wantedSettings, type Choice, type Plan } from "./plan.ts";
+import { describePlan, entryFor, makePlan, pathIn, readSettings, summarise, wantedSettings, type Choice, type Plan } from "./plan.ts";
 import { emptyRecord, readRecord, writeRecord, type SetupRecord } from "./record.ts";
 import { addSettings, joinAdded } from "./settings.ts";
 import type { Terminal } from "./terminal.ts";
 
-export const HONEST_TEXT = "What this can't do: an agent that can use a terminal can still go around Kavach. The rules only make that harder.";
+const HONEST_TEXT = "The rules make it harder for an agent to go around Kavach. One that can use a terminal still can.";
 
 /** Gives false if nothing was changed, because something is missing or the user said no. */
 export async function install(terminal: Terminal, computer: Computer): Promise<boolean> {
   const { places, claude, browsers, node } = computer;
+  terminal.heading(`${stepNumber("install")}: ${STEPS.install}`);
   const missing = whatIsMissing(computer);
-  if (missing.length > 0) {
-    for (const text of missing) terminal.say(text);
-    return false;
-  }
-  terminal.say(`Node ${node}: fine`);
-  terminal.say(`${browserNames(browsers)}: fine`);
-  terminal.say(claude ? "Claude Code: fine" : noClaudeText(computer));
-
-  const record = await readRecord(places.kavach);
-  const problem = await whyNotHere(computer, record);
+  const record = missing.length > 0 ? null : await readRecord(places.kavach);
+  const problem = missing.length > 0 ? missing.join("\n\n") : await whyNotHere(computer, record);
   if (problem) {
-    terminal.say(`\n${problem}`);
+    terminal.say(problem);
     return false;
   }
 
   const plan = await makePlan(computer, record);
+  if (plan.files.length === 0 && !plan.entry && plan.rules.length === 0) {
+    terminal.say("Everything is installed already.");
+    return true;
+  }
+  terminal.say(`Found Node ${node}, ${browserNames(browsers)}${claude ? " and Claude Code" : ""}.`);
+  if (!claude) terminal.say(noClaudeText(computer));
   const choice = await ask(terminal, computer, plan);
   if (!choice) {
-    terminal.say("Nothing was changed.");
+    terminal.say("\nNothing was changed.");
     return false;
   }
-  await apply(terminal, computer, plan, choice, record ?? emptyRecord(places.claudeSettings));
+  await apply(computer, plan, choice, record ?? emptyRecord(places.claudeSettings));
+  terminal.say("\nDone.");
   return true;
 }
 
 function noClaudeText({ places }: Computer): string {
-  const text = "Claude Code: not found. You can use Kavach with another agent, or install Claude Code and run this again.";
+  const text = "Claude Code wasn't found. You can go on and use another agent, or install Claude Code first and run setup again.";
   return places.system === "windows" ? `${text}\nIf you use Claude Code inside WSL: Kavach can't connect that to a browser on Windows yet.` : text;
 }
 
@@ -51,43 +52,59 @@ async function whyNotHere({ places }: Computer, record: SetupRecord | null): Pro
     return `Setup was run before with other Claude Code settings: ${record.claudeSettings}\nUndo that first, with the same CLAUDE_CONFIG_DIR as then.`;
   }
   const isUsed = !record && (await readdir(places.kavach).catch(() => [])).length > 0;
-  return isUsed ? `There is already a folder ${places.kavach} that setup didn't make. Rename it, then run this again.` : null;
+  return isUsed ? `There is already a folder ${places.kavach} that setup didn't make.\nRename it, then run setup again.` : null;
 }
 
-/** Shows the plan and asks the one question. Gives null for a no. */
+/** Shows every change and asks the one question. The details, and the choices that few people need, come on request. Gives null for a no. */
 async function ask(terminal: Terminal, computer: Computer, plan: Plan): Promise<Choice | null> {
-  const isNeeded = plan.files.length > 0 || plan.entry !== null;
-  const hasRules = plan.rules.length > 0;
-  const { isWanted: hasSandbox } = plan.sandbox;
-  if (!isNeeded && !hasRules && !hasSandbox) {
-    terminal.say("\nNothing needs to change: everything is in place.");
-    return { rules: false, sandbox: false };
-  }
+  terminal.say("\nSetup will make these changes:\n");
+  for (const line of summarise(plan, computer)) terminal.say(`  - ${line.replaceAll("\n", "\n      ")}`);
+  if (plan.entry || plan.rules.length > 0) terminal.say("\nBefore a file of yours is changed, a backup is saved beside it.");
+  if (plan.rules.length > 0) terminal.say(HONEST_TEXT);
 
-  terminal.say("\nThese are all the changes:\n");
+  const options = optionsFor(plan, false);
+  options.splice(-1, 0, ["Show details and other choices", "details"]);
+  const first = await pick(terminal, options);
+  if (first !== "details") return first;
+
+  terminal.say("\nThe changes in detail:\n");
   for (const part of describePlan(plan, computer)) terminal.say(`${part}\n`);
   if (computer.claude && computer.sandboxProblem) terminal.say(`The sandbox isn't offered. ${computer.sandboxProblem}\n`);
-  if (plan.entry || hasRules || hasSandbox) terminal.say("Before a file of yours is changed, a backup is saved beside it.");
-  terminal.say(HONEST_TEXT);
+  terminal.say(`For an agent other than Claude Code, this goes into its MCP settings:\n${otherAgents(computer)}`);
+  return (await pick(terminal, optionsFor(plan, true))) as Choice | null;
+}
 
-  const options: [string, Choice | null][] = [];
-  if (hasRules) options.push(["Install, with the safety rules (recommended)", { rules: true, sandbox: false }]);
-  else if (isNeeded) options.push(["Install (recommended)", { rules: false, sandbox: false }]);
-  if (hasSandbox) options.push([`Install, with the ${hasRules ? "safety rules and the " : ""}sandbox`, { rules: hasRules, sandbox: true }]);
-  if (hasRules && isNeeded) options.push(["Install, without the safety rules", { rules: false, sandbox: false }]);
-  if (isNeeded || hasRules) options.push(["Stop, and change nothing", null]);
-  else options.push(["Go on without the sandbox", { rules: false, sandbox: false }]);
+type Option = [text: string, choice: Choice | null | "details"];
+
+async function pick(terminal: Terminal, options: Option[]): Promise<Option[1]> {
   return options[await terminal.choose("What should setup do?", options.map(([text]) => text))]![1];
 }
 
+/** The last one is always a no. */
+function optionsFor(plan: Plan, isDetailed: boolean): Option[] {
+  const isNeeded = plan.files.length > 0 || plan.entry !== null;
+  const rules = plan.rules.length > 0;
+  const options: Option[] = [];
+  if (!isNeeded) options.push(["Add the safety rules (recommended)", { rules, sandbox: false }]);
+  else options.push([isDetailed && rules ? "Install, with the safety rules (recommended)" : "Install (recommended)", { rules, sandbox: false }]);
+  if (isDetailed && plan.sandbox.isWanted) {
+    options.push([`${isNeeded ? "Install, with" : "Add"} ${rules ? "the safety rules and " : ""}the sandbox`, { rules, sandbox: true }]);
+  }
+  if (isNeeded && isDetailed && rules) options.push(["Install, without the safety rules", { rules: false, sandbox: false }]);
+  if (!isNeeded) options.push(["Go on without them", { rules: false, sandbox: false }]);
+  options.push(["Stop, and change nothing", null]);
+  return options;
+}
+
+/** Kavach's entry, as most agents want it. */
+export function otherAgents({ places }: Computer): string {
+  return JSON.stringify({ mcpServers: { kavach: { command: process.execPath, args: [pathIn(places, "server.mjs")] } } }, null, 2);
+}
+
 /** The record is written before each step, so that undo also works after an interrupted setup. */
-async function apply(terminal: Terminal, computer: Computer, plan: Plan, choice: Choice, record: SetupRecord): Promise<void> {
+async function apply(computer: Computer, plan: Plan, choice: Choice, record: SetupRecord): Promise<void> {
   const { places, claude, env, pack } = computer;
   const now = new Date();
-  const backUpFile = async (file: string) => {
-    const copy = await backUp(file, now);
-    if (copy) terminal.say(`Backup: ${copy}`);
-  };
 
   if (plan.files.length > 0) {
     await mkdir(places.kavach, { recursive: true });
@@ -96,27 +113,24 @@ async function apply(terminal: Terminal, computer: Computer, plan: Plan, choice:
     await writeRecord(places.kavach, record);
     record.files = (await copyFiles(pack, places.kavach, old)).files;
     await writeRecord(places.kavach, record);
-    terminal.say(`Copied Kavach's files to ${places.kavach}`);
   }
 
   if (choice.rules || choice.sandbox) {
     const { after, added } = addSettings(await readSettings(places), wantedSettings(computer, choice)); // read again: it may have changed
-    await backUpFile(places.claudeSettings);
+    await backUp(places.claudeSettings, now);
     record.settings = joinAdded(record.settings, added);
     await writeRecord(places.kavach, record);
     await writeJson(places.claudeSettings, after);
-    terminal.say(`Added ${choice.sandbox ? "the sandbox and the rules" : "the safety rules"} to ${places.claudeSettings}`);
   }
 
   if (plan.entry && claude) {
     const wanted = entryFor(places);
     const old = await readEntry(places);
-    await backUpFile(places.claudeConfig);
+    await backUp(places.claudeConfig, now);
     // None at all may be an earlier setup that was stopped after removing the user's own.
     const isEarlier = record.claude !== null && (old === null || sameEntry(old, record.claude.added));
     record.claude = { added: wanted, replaced: isEarlier ? record.claude!.replaced : old };
     await writeRecord(places.kavach, record);
     await addEntry({ file: claude, env, places }, wanted, old);
-    terminal.say("Connected Kavach to Claude Code, for all your folders");
   }
 }

@@ -48,6 +48,11 @@ function profiles(system: System, env: NodeJS.ProcessEnv, home: string): Places[
   return { Chrome: join(config, "google-chrome"), Brave: join(config, "BraveSoftware") };
 }
 
+/** A path for the user to read, with "~" for their own folder. */
+export function short(file: string, { home }: Pick<Places, "home">): string {
+  return file.startsWith(home) ? `~${file.slice(home.length)}` : file;
+}
+
 /** A folder and everything in it, as Claude Code's permission rules write it, always with forward slashes. */
 export function ruleFor(folder: string, { system, home }: Places): string {
   const paths = pathsOf(system);

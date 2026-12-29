@@ -3,7 +3,7 @@ import { readEntry, sameEntry, type ClaudeEntry } from "./claude.ts";
 import type { Computer } from "./computer.ts";
 import { filesToChange } from "./copy-files.ts";
 import { readJson } from "./edit-file.ts";
-import { ruleFor, type Places } from "./places.ts";
+import { ruleFor, short, type Places } from "./places.ts";
 import { emptyRecord, type SetupRecord } from "./record.ts";
 import { addSettings, NOTHING_ADDED, type Settings, type Wanted } from "./settings.ts";
 
@@ -62,7 +62,30 @@ export async function makePlan(computer: Computer, record: SetupRecord | null): 
   };
 }
 
-/** The changes, one paragraph each. */
+const commandOf = (entry: unknown) => {
+  const { command, args = [] } = entry as Partial<ClaudeEntry>;
+  return [command ?? "another kind of server", ...args].join(" ");
+};
+
+/** Every change, in a line or two each. The details are in describePlan. */
+export function summarise(plan: Plan, computer: Computer): string[] {
+  const { places } = computer;
+  const lines: string[] = [];
+  if (plan.files.length > 0) lines.push(`Copy Kavach to ${short(places.kavach, places)}`);
+  if (plan.entry) {
+    const { now } = plan.entry;
+    const file = short(places.claudeConfig, places);
+    if (now === null) lines.push(`Add Kavach to Claude Code, for all your folders (${file})`);
+    else lines.push(`Replace the Kavach that Claude Code uses now (${file}). "undo" puts it back:\n${commandOf(now)}`);
+  }
+  if (plan.rules.length > 0) {
+    const stops = rulesFor(computer).filter(({ rule }) => plan.rules.includes(rule)).map(({ stops }) => stops);
+    lines.push(`Add safety rules to Claude Code (${short(places.claudeSettings, places)}). Its file tools then can't:\n${stops.join("\n")}`);
+  }
+  return lines;
+}
+
+/** The changes with every detail, one paragraph each. */
 export function describePlan(plan: Plan, computer: Computer): string[] {
   const { places } = computer;
   const parts: string[] = [];
@@ -71,12 +94,8 @@ export function describePlan(plan: Plan, computer: Computer): string[] {
   }
   if (plan.entry) {
     const { now, wanted } = plan.entry;
-    const commandOf = (entry: unknown) => {
-      const { command, args = [] } = entry as Partial<ClaudeEntry>;
-      return [command ?? "another kind of server", ...args].join(" ");
-    };
     parts.push(
-      `Claude Code, for all your folders\n  Claude's own command adds Kavach to ${places.claudeConfig}. It will start: ${commandOf(wanted)}` +
+      `Claude Code, for all your folders\n  Claude's own command adds Kavach to "mcpServers" in ${places.claudeConfig}. It will start: ${commandOf(wanted)}` +
         (now === null ? "" : `\n  This replaces the Kavach that is there now: ${commandOf(now)}\n  "undo" puts that one back.`),
     );
   }

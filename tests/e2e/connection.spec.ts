@@ -43,7 +43,7 @@ test("a No pairs nothing, and Kavach doesn't ask again until you press Pair", as
     expect(command.output()).not.toContain("Your number"); // there is none before "Connect"
     await panel.getByRole("button", { name: "No", exact: true }).click();
     await expect(panel.locator("#pairing")).toBeHidden();
-    await expect.poll(command.output).toContain("didn't agree");
+    await expect.poll(command.output).toContain("Nothing was connected");
     await panel.waitForTimeout(3000); // longer than the time between two tries
     await expect(panel.locator("#pairing")).toBeHidden();
     await expect(panel.locator("#status")).toHaveText("Not paired");

@@ -11,11 +11,20 @@ import { openServer, send, serverPort } from "./listen.ts";
 
 const LAST_WAIT_MS = 5000;
 
+/** A Kavach that doesn't want to pair hangs up at once. One that stays longer than this is asking the user. */
+const ARRIVED_MS = 300;
+
 /** Each number is at most two chances in a million for a program that doesn't know it. Without a limit, it could ask until one fits. */
 const MOST_NUMBERS = 5;
 
-/** "not_agreed": the browser hung up before there was a number. "number_ended": one was wrong, too old or refused. */
-export type PairNote = "not_agreed" | "number_ended";
+/**
+ * What has happened. Before there is a number:
+ *   "arrived": Kavach's panel is open, and asks the user to connect
+ *   "not_agreed": a Kavach hung up at once. It is paired already, and nobody pressed "Pair again"
+ *   "went_away": it hung up later, because the user said no or closed it
+ * And why a number doesn't work any more: "wrong_number", "too_late", or "number_ended" if the other side hung up.
+ */
+export type PairNote = "arrived" | "not_agreed" | "went_away" | "wrong_number" | "too_late" | "number_ended";
 export type PairResult = "paired" | "busy" | "stopped" | "too_many";
 
 type Options = {
@@ -32,7 +41,14 @@ export async function pair({ port = serverPort(), numberMs = PAIR_NUMBER_MS, sig
   if (!server) return "busy";
   let numbers = 0;
   let isShowing = false; // one number at a time
-  let saidNotAgreed = false;
+
+  let isOver = false;
+  const said = new Set<PairNote>();
+  /** For what can happen again and again without the user. */
+  const noteOnce = (note: PairNote) => {
+    if (!said.has(note)) onNote(note);
+    said.add(note);
+  };
 
   /** One browser, or a program that says it is one. */
   async function meet(socket: WebSocket): Promise<"paired" | "too_many" | null> {
@@ -41,11 +57,12 @@ export async function pair({ port = serverPort(), numberMs = PAIR_NUMBER_MS, sig
     const secret = newSecret();
     send(socket, { t: "pair_offer", fingerprint: await fingerprint(mine.half), sealed: await seal("server", secret, mine.half) });
 
+    let hasArrived = false;
+    const timer = setTimeout(arrive, ARRIVED_MS);
     const answer = await next(); // comes when the user presses "Connect"
-    if (!answer && !signal.aborted && !saidNotAgreed) {
-      saidNotAgreed = true;
-      onNote("not_agreed");
-    }
+    clearTimeout(timer);
+    if (answer) arrive();
+    else if (!signal.aborted && !isOver) noteOnce(hasArrived ? "went_away" : "not_agreed");
     if (answer?.t !== "pair_answer") return null;
     const halves = { server: mine.half, extension: answer.half };
     const agreed = await agree(mine, halves).catch(() => null);
@@ -55,9 +72,10 @@ export async function pair({ port = serverPort(), numberMs = PAIR_NUMBER_MS, sig
     numbers++;
     send(socket, { t: "pair_reveal", half: mine.half });
     onNumber(numberFor(agreed.share, secret.digits));
-    if (!(await wasTyped())) {
+    const problem = await whyNotTyped();
+    if (problem) {
       isShowing = false;
-      if (!signal.aborted) onNote("number_ended");
+      if (!signal.aborted) onNote(problem);
       return numbers === MOST_NUMBERS ? "too_many" : null;
     }
     await writeKey(agreed.key);
@@ -65,15 +83,24 @@ export async function pair({ port = serverPort(), numberMs = PAIR_NUMBER_MS, sig
     await next(LAST_WAIT_MS); // the extension hangs up when it has saved the key too
     return "paired";
 
-    /** Whether the other side knows the number. It must seal its answer before we open ours, so it can't copy it. */
-    async function wasTyped(): Promise<boolean> {
+    function arrive(): void {
+      hasArrived = true;
+      noteOnce("arrived");
+    }
+
+    /** Null if the other side knows the number. It must seal its answer before we open ours, so it can't copy it. */
+    async function whyNotTyped(): Promise<PairNote | null> {
+      const started = Date.now();
       const typed = await next(numberMs);
-      if (typed?.t !== "pair_typed") return false;
+      // The browser has the same clock, and may hang up a moment before ours is done.
+      if (!typed) return Date.now() - started > numberMs * 0.95 ? "too_late" : "number_ended";
+      if (typed.t !== "pair_typed") return "wrong_number";
       send(socket, { t: "pair_open", ...secret });
       const accept = await next(LAST_WAIT_MS);
-      if (accept?.t !== "pair_accept") return false;
+      if (accept?.t !== "pair_accept") return "wrong_number"; // the browser saw that it doesn't fit, and hung up
       const expected = await seal("extension", { digits: secret.digits, nonce: accept.nonce }, halves.server, halves.extension);
-      return typed.sealed === expected && (await checkProof(accept.proof, agreed!.key, "extension", halves.server, halves.extension));
+      const isRight = typed.sealed === expected && (await checkProof(accept.proof, agreed!.key, "extension", halves.server, halves.extension));
+      return isRight ? null : "wrong_number";
     }
   }
 
@@ -89,6 +116,7 @@ export async function pair({ port = serverPort(), numberMs = PAIR_NUMBER_MS, sig
       });
     });
   } finally {
+    isOver = true;
     for (const socket of server.clients) socket.terminate();
     await new Promise((done) => server.close(done));
   }

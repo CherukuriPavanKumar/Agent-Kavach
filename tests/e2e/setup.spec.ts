@@ -9,7 +9,7 @@ import { checkConnection } from "../../server/check.ts";
 import { readKey } from "../../server/key-file.ts";
 import { EXTENSION_ID } from "../../shared/config.ts";
 import type { Computer } from "../../setup/computer.ts";
-import { connectBrowser } from "../../setup/connect.ts";
+import { connectBrowser, type Desktop } from "../../setup/connect.ts";
 import { examine } from "../../setup/doctor.ts";
 import { findPlaces } from "../../setup/places.ts";
 import { install } from "../../setup/setup.ts";
@@ -37,10 +37,10 @@ test.beforeEach(async () => {
   const pack = path.join(base, "package");
   await buildPackage({ out: pack, port });
   const places = findPlaces({ platform: process.platform, env, home })!;
-  const browsers = [{ name: "Chrome" as const, version: 158, profile: places.profiles.Chrome }];
+  const browsers = [{ name: "Chrome" as const, version: 158, profile: places.profiles.Chrome, program: "" }];
   computer = { places, env, node: process.versions.node, browsers, claude: null, sandboxProblem: "", isWsl: false, pack }; // setup/commands.test.ts has Claude Code
   said = [];
-  terminal = { say: (text = "") => void said.push(text), choose: async () => 0 };
+  terminal = { say: (text = "") => void said.push(text), heading: (text) => void said.push(text), choose: async () => 0 };
 });
 test.afterEach(async () => {
   await browser?.close();
@@ -61,7 +61,9 @@ async function numberInTerminal(): Promise<string> {
   return /Your number is +(\d{3} \d{3})/.exec(said.join("\n"))![1]!;
 }
 
-const connect = () => connectBrowser(terminal, computer, { signal: AbortSignal.timeout(60_000), isNew: false });
+const connect = () => connectBrowser(terminal, computer, { signal: AbortSignal.timeout(60_000), isNew: false, desktop });
+// The clipboard and the browser of whoever runs this test stay as they are. setup/desktop.test.ts tests the real ones.
+const desktop: Desktop = { copy: async () => true, openPage: async () => "tab", isRunning: async () => true };
 
 test("a new user: install, add the extension, type the number, choose a passphrase, and read a page", async () => {
   test.setTimeout(90_000);

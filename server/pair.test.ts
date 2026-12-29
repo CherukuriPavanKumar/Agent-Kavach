@@ -119,7 +119,7 @@ test("a program that doesn't know the number can't pair, not even once it has se
   const silent = await meet(t, port); // it doesn't say that a number was typed
   await silent.accept(newNonce());
   await until(() => silent.socket.readyState === silent.socket.CLOSED);
-  assert.deepEqual(notes, ["number_ended", "number_ended"]);
+  assert.deepEqual(notes, ["arrived", "wrong_number", "wrong_number"]); // "arrived" is only said once
   assert.equal(await readKey(), "old");
 });
 
@@ -127,11 +127,11 @@ test("after a number that didn't work there is a new one, and the old key stays"
   await writeKey("old");
   const { port, numbers, notes, result, stop } = await start(t);
   (await meet(t, port)).socket.close();
-  await until(() => notes.length === 1);
+  await until(() => notes.length === 2);
   await meet(t, port);
   await until(() => numbers.length === 2);
   assert.notEqual(numbers[0], numbers[1]);
-  assert.deepEqual(notes, ["number_ended"]);
+  assert.deepEqual(notes, ["arrived", "number_ended"]);
   stop.abort();
   assert.equal(await result, "stopped");
   assert.equal(await readKey(), "old");
@@ -141,9 +141,9 @@ test("no number is shown until the extension answers, however long that takes", 
   const { port, numbers, notes } = await start(t, 50);
   const client = await connect(t, port);
   await client.next("pair_offer");
-  await sleep(200); // the user hasn't pressed "Connect" yet
+  await sleep(500); // the user hasn't pressed "Connect" yet
   assert.equal(client.socket.readyState, client.socket.OPEN);
-  assert.deepEqual([numbers, notes], [[], []]);
+  assert.deepEqual([numbers, notes], [[], ["arrived"]]); // so that setup can go on to the next step
 });
 
 test("a number expires, and then even the right answer saves nothing", async (t) => {
@@ -153,8 +153,18 @@ test("a number expires, and then even the right answer saves nothing", async (t)
   await sleep(300);
   client.say({ t: "pair_typed", sealed: newNonce() });
   await until(() => client.socket.readyState === client.socket.CLOSED);
-  assert.deepEqual(notes, ["number_ended"]);
+  assert.deepEqual(notes, ["arrived", "too_late"]);
   assert.equal(await readKey(), "old");
+});
+
+test("a browser that hangs up while Kavach waits for Connect is noticed", async (t) => {
+  const { port, notes, numbers } = await start(t);
+  const client = await connect(t, port);
+  await client.next("pair_offer");
+  await until(() => notes.length === 1);
+  client.socket.close();
+  await until(() => notes.length === 2);
+  assert.deepEqual([notes, numbers], [["arrived", "went_away"], []]);
 });
 
 // Without a limit, a program could connect again and again until the terminal shows the number that it needs.
@@ -162,7 +172,7 @@ test("after five numbers pairing stops", async (t) => {
   const { port, numbers, notes, result } = await start(t);
   for (let i = 1; i <= 5; i++) {
     (await meet(t, port)).socket.close();
-    await until(() => notes.length === i);
+    await until(() => notes.filter((note) => note === "number_ended").length === i);
   }
   assert.equal(await result, "too_many");
   assert.equal(numbers.length, 5);
@@ -199,7 +209,7 @@ test("an extension that hangs up without an answer costs no number, and that is 
   }
   await meet(t, port);
   await until(() => numbers.length === 1);
-  assert.deepEqual(notes, ["not_agreed"]);
+  assert.deepEqual(notes, ["not_agreed", "arrived"]);
 });
 
 test("a port that is taken", async (t) => {

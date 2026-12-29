@@ -3,19 +3,22 @@ import { createInterface } from "node:readline/promises";
 
 export type Terminal = {
   say(text?: string): void;
+  /** The name of a step, which stands out. */
+  heading(text: string): void;
   /** Asks for one of the options, and gives its place in the list. */
   choose(question: string, options: string[]): Promise<number>;
 };
 
 export const terminal: Terminal = {
   say: (text = "") => console.log(text),
+  heading: (text) => console.log(process.stdout.isTTY && !process.env.NO_COLOR ? `\n\x1b[1m${text}\x1b[0m\n` : `\n${text}\n`),
 
   async choose(question, options) {
     console.log(`\n${question}`);
     options.forEach((option, i) => console.log(`  ${i + 1}. ${option}`));
     const lines = createInterface({ input: process.stdin, output: process.stdout });
     lines.on("SIGINT", () => {
-      console.log("\nStopped. Nothing more was changed.");
+      console.log("\nStopped. Nothing more was changed. Run setup again to go on from here.");
       process.exit(130);
     });
     try {
