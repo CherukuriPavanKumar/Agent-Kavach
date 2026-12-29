@@ -42,5 +42,10 @@ export function createAgentSession({ local, session }: { local: Store; session: 
     return (await saved())?.[fact] ?? false;
   }
 
-  return { id, arrive, note, had };
+  /** Whether any agent has ever connected. */
+  async function hasMet(): Promise<boolean> {
+    return (await saved()) !== undefined;
+  }
+
+  return { id, arrive, note, had, hasMet };
 }

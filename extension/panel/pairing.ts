@@ -1,5 +1,6 @@
 // Pairing in the panel: the user agrees to connect, then types the number that their terminal shows.
 // The panel never knows the number. The worker checks it.
+import { stepNumber } from "../../shared/start.ts";
 import type { PanelAnswer } from "../panel-messages.ts";
 import { keepFitting } from "../approval/fit.ts";
 import { mainButton, screen } from "../approval/screen.ts";
@@ -14,12 +15,14 @@ keepFitting(box);
 
 const failedWords = {
   wrong_number: "That wasn't the number, so it no longer works. Press “Connect” for a new one.",
+  too_late: "The 2 minutes are over, so that number no longer works. Press “Connect” for a new one.",
   ended: "That number no longer works. Press “Connect” for a new one.",
 };
 
-export function showPairing({ pairing }: PanelAnswer): void {
+export function showPairing({ pairing, vault }: PanelAnswer): void {
   if (pairing?.id === shown) return;
   shown = pairing?.id;
+  setupCard.label = vault === "none" ? stepNumber("connect") : "Connection"; // the step is only for a new user
   box.hidden = !pairing;
   box.replaceChildren();
   if (!pairing) return;

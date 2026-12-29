@@ -49,6 +49,8 @@ export type PanelAnswer = {
   turnRefused?: boolean; // you refused to take over, so the agent can't ask again
   receipt?: Receipt; // of the pass that ended last
   held?: { id: number; site: string | null }[]; // windows that are yours until you release them
+  declined: boolean; // you said no to setup, so Kavach doesn't look for it by itself any more
+  isNew: boolean; // no agent has ever connected
   pairing?: PairingStep; // what pairing needs from you now. It never holds the number.
   entries?: Entries;
   record?: RecordEntry[]; // oldest first

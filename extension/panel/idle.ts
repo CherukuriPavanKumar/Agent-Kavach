@@ -1,5 +1,6 @@
 // The Now tab when nothing goes on: whether an agent is there, and what it may do without a pass.
 import type { PanelAnswer } from "../panel-messages.ts";
+import { isNextShown } from "./first-time.ts";
 import type { State } from "./state.ts";
 
 const box = document.querySelector<HTMLElement>("#idle")!;
@@ -14,8 +15,9 @@ export function showSilent(): void {
   about.textContent = "It tries again every second. If this stays, reload Kavach on Chrome's extensions page.";
 }
 
-export function showIdle({ vault, pass, stopped, status, question, pairing, turn }: PanelAnswer, state: State, hasLogins: boolean): void {
-  box.hidden = state.name === "asking" || vault !== "unlocked" || Boolean(pass || stopped || question || pairing || turn);
+export function showIdle(answer: PanelAnswer, state: State, hasLogins: boolean): void {
+  const { vault, pass, stopped, status, question, pairing, turn } = answer;
+  box.hidden = isNextShown(answer) || state.name === "asking" || vault !== "unlocked" || Boolean(pass || stopped || question || pairing || turn);
   firstLogin.hidden = hasLogins;
   const isConnected = status === "connected";
   title.textContent = isConnected ? "No pass" : status === "waiting" ? "No agent connected" : "Not paired yet";

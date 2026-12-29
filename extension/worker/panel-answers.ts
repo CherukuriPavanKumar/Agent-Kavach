@@ -11,6 +11,7 @@ import type { PassLog } from "./pass-log.ts";
 import type { PassKeeper } from "./pass.ts";
 import { buildReceipt, sitesIn } from "./receipt.ts";
 import type { ActivityRecord } from "./record.ts";
+import type { AgentSession } from "./session.ts";
 import { heldTabs, releaseTab } from "./tabs.ts";
 import type { Vault } from "./vault.ts";
 
@@ -20,7 +21,7 @@ const importProblems = {
 };
 
 export function createPanelAnswers(
-  vault: Vault, link: ReturnType<typeof startLink>, record: ActivityRecord, pass: PassKeeper, passLog: PassLog, border: Border, handoff: Handoff,
+  vault: Vault, link: ReturnType<typeof startLink>, record: ActivityRecord, pass: PassKeeper, passLog: PassLog, border: Border, handoff: Handoff, agent: AgentSession,
 ) {
   /** Made anew each time, because an action may still have been under way when the pass ended. */
   async function receiptNow() {
@@ -43,6 +44,7 @@ export function createPanelAnswers(
     switch (request.do) {
       case "opened":
         await link.connect();
+        await link.look();
         return {};
       case "status":
         await link.look(); // only while the panel is open, which asks this every second
@@ -122,7 +124,7 @@ export function createPanelAnswers(
       problem: error.message || "Something went wrong inside Kavach.",
     }));
     const held = (await heldTabs()).map(({ id, tab }) => ({ id, site: tab.url ? new URL(tab.url).origin : null }));
-    const now = { status: link.status(), pairing: link.pairing(), vault: await vault.state(), question: openQuestion() };
+    const now = { status: link.status(), pairing: link.pairing(), declined: link.isDeclined(), isNew: !(await agent.hasMet()), vault: await vault.state(), question: openQuestion() };
     const currentPass = (await pass.current()) ?? undefined; // first, because it ends one whose time is up
     const receipt = await receiptNow().catch(() => undefined); // one that can't be made mustn't take "Stop now" with it
     const stopped = await pass.isStopped();

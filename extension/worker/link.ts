@@ -11,7 +11,7 @@ import { localStore } from "./store.ts";
 export type LinkStatus = "not_paired" | "looking" | "pairing" | "waiting" | "connected";
 
 /** First the user agrees to connect, then types the number. "failed" says why the last try didn't work. */
-export type PairingStep = { id: string; step: "connect" | "type"; failed?: "wrong_number" | "ended" };
+export type PairingStep = { id: string; step: "connect" | "type"; failed?: "wrong_number" | "too_late" | "ended" };
 
 const LOOK_EVERY_MS = 2000;
 const AFTER_PAIRING_MS = 30_000; // the setup command checks the connection now, so connect without waiting for the alarm
@@ -101,7 +101,10 @@ export function startLink(
       const reveal = read(); // the server must stay silent until we send our half
       if ((await askUser("connect", reveal)) === null) return;
 
-      tooSlow = setTimeout(() => current.close(), KAVACH_PAIR_NUMBER_MS);
+      tooSlow = setTimeout(() => {
+        failed = "too_late";
+        current.close();
+      }, KAVACH_PAIR_NUMBER_MS);
       failed = "ended"; // unless it goes well
       if (key) lookUntil = Date.now() + PAIR_LOOK_MS; // so that the user can try again
       const mine = await newHalf();
@@ -203,7 +206,7 @@ export function startLink(
   }
 
   void connect();
-  return { connect, look, pairAgain, answerPairing, status, pairing };
+  return { connect, look, pairAgain, answerPairing, status, pairing, isDeclined: () => declined };
 }
 
 /** Gives a function that waits for the next message. It gives null once closed, or for a bad message. */

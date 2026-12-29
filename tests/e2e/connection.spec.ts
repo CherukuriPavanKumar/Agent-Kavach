@@ -7,6 +7,7 @@ import { test, expect } from "@playwright/test";
 import { readKey } from "../../server/key-file.ts";
 import { ExtensionLink } from "../../server/link.ts";
 import { refuse } from "../../shared/refusals.ts";
+import { SETUP_COMMAND } from "../../shared/start.ts";
 import { startKavach, typeNumber } from "./harness.ts";
 import { openTab } from "./shared.ts";
 
@@ -35,7 +36,7 @@ test("pairs when you type the number from the terminal", async () => {
   await expect(panel.locator("#status")).toHaveText("Connected");
 });
 
-test("a No pairs nothing, and Kavach doesn't ask again until you press Pair", async () => {
+test("a No pairs nothing, and Kavach doesn't ask again until you want it", async () => {
   const command = kavach.startPairCommand();
   try {
     const panel = await kavach.openPanel();
@@ -50,7 +51,12 @@ test("a No pairs nothing, and Kavach doesn't ask again until you press Pair", as
     expect(await readKey()).toBe(null);
     expect(await panel.evaluate(() => chrome.storage.local.get())).toEqual({});
 
-    await openTab(panel, "Settings");
+    await expect(panel.locator("#start")).toContainText("You pressed “No”");
+    await panel.getByRole("button", { name: "Try again" }).click();
+    await panel.getByRole("button", { name: "Connect" }).waitFor();
+    await panel.getByRole("button", { name: "No", exact: true }).click();
+    await panel.locator("#start").waitFor();
+    await openTab(panel, "Settings"); // the other way
     await panel.getByRole("button", { name: "Pair", exact: true }).click();
     await panel.getByRole("button", { name: "Connect" }).waitFor();
   } finally {
@@ -88,6 +94,18 @@ test("the panel never has the number, and a wrong one is used up at the first tr
   }
 });
 
+test("without a setup, a new user is told to start it again, and not to choose a passphrase yet", async () => {
+  const panel = await kavach.openPanel();
+  await expect(panel.locator("#start")).toContainText("Step 3 of 4");
+  await expect(panel.locator("#start")).toContainText("Setup isn't running", { timeout: 10_000 });
+  await expect(panel.locator("#start")).toContainText(SETUP_COMMAND);
+  await expect(panel.getByRole("button", { name: "Copy" })).toBeVisible();
+  await expect(panel.locator("#create")).toBeHidden();
+  const command = kavach.startPairCommand(); // and when it runs, the panel goes on by itself
+  await panel.getByRole("button", { name: "Connect" }).waitFor();
+  command.stop();
+});
+
 test("a number that is too old doesn't pair", async () => {
   await kavach.close();
   kavach = await startKavach({ pairNumberMs: 2000 });
@@ -97,7 +115,7 @@ test("a number that is too old doesn't pair", async () => {
     await panel.getByRole("button", { name: "Connect" }).click();
     await command.number;
     await panel.getByLabel("Number in your terminal").waitFor();
-    await expect(panel.locator("#pairing")).toContainText("no longer works");
+    await expect(panel.locator("#pairing")).toContainText("minutes are over");
     await expect(panel.getByLabel("Number in your terminal")).toBeHidden();
     expect(await readKey()).toBe(null);
   } finally {

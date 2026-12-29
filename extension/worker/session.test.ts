@@ -17,8 +17,10 @@ test("a new agent session makes Kavach forget the last one, before it counts as 
   const { open, forgotten } = start();
   const { agent, arrive } = open();
   assert.equal(await agent.id(), null);
+  assert.equal(await agent.hasMet(), false);
   assert.equal(await arrive("a"), "new");
   assert.equal(await agent.id(), "a");
+  assert.equal(await agent.hasMet(), true);
   await agent.note("hadPass", true);
   assert.equal(await arrive("a"), "same");
   assert.equal(await agent.had("hadPass"), true);
@@ -35,6 +37,7 @@ test("after a browser restart, the same agent session is recognised", async () =
 
   const after = open(); // a new, empty memory
   assert.equal(await after.agent.id(), null);
+  assert.equal(await after.agent.hasMet(), true); // so nobody is taken for a new user again
   assert.equal(await after.arrive("a"), "same_but_memory_lost");
   assert.equal(await after.agent.had("hadPass"), true);
   assert.equal(await after.agent.id(), "a");

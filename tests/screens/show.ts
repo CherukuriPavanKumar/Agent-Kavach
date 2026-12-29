@@ -30,7 +30,7 @@ export async function showAll(only: string, scale: number, work: Work): Promise<
   await rm(built, { recursive: true });
 }
 
-async function show(page: Page, { answer, record, entries, press = [], open, windowHeight, silent }: Sample, built: string): Promise<void> {
+async function show(page: Page, { answer, record, entries, press = [], open, windowHeight, silent, waitMs = 0 }: Sample, built: string): Promise<void> {
   await page.route("**/*", async (route) => {
     const file = new URL(route.request().url()).pathname;
     await route.fulfill({ body: await readFile(path.join(built, file)), contentType: types[file.split(".").at(-1)!] });
@@ -55,7 +55,7 @@ async function show(page: Page, { answer, record, entries, press = [], open, win
   }
   if (open) await page.locator(open).click();
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(silent === "later" ? 4500 : 900); // the buttons that wait for you to read are on by now
+  await page.waitForTimeout(silent === "later" ? 4500 : Math.max(900, waitMs)); // the buttons that wait for you to read are on by now
 }
 
 /** Types something in every field that is on show. */

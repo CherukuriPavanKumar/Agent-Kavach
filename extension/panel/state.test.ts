@@ -7,7 +7,7 @@ import { stateOf } from "./state.ts";
 
 const pass = { id: "p" } as Pass;
 const question: OpenQuestion = { id: "q", question: { kind: "details", site: "https://shop.example", values: [] } };
-const working: PanelAnswer = { status: "connected", vault: "unlocked", stopped: false, pass };
+const working: PanelAnswer = { status: "connected", vault: "unlocked", stopped: false, pass, declined: false, isNew: false };
 
 test("only a running pass of a connected agent counts as working", () => {
   assert.equal(stateOf(working).name, "working");

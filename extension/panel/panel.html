@@ -25,6 +25,32 @@
       <section id="pairing" hidden></section>
       <section id="turn" hidden></section>
       <section id="pass" hidden></section>
+      <section id="start" hidden>
+        <div data-shield="plain"></div>
+        <div class="content">
+          <p class="step"></p>
+          <h2></h2>
+          <p id="about-setup" role="status"></p>
+          <div id="command" class="sample" hidden>
+            <code></code>
+            <button type="button">Copy</button>
+          </div>
+        </div>
+        <div class="foot"><div class="actions"><button id="try-again" type="button" class="main" hidden>Try again</button></div></div>
+      </section>
+      <section id="next" hidden>
+        <div data-shield="gold"></div>
+        <div class="content">
+          <p class="step">One thing left</p>
+          <h2>Restart Claude Code</h2>
+          <p>Close it, start it again, and paste this:</p>
+          <blockquote class="sample"></blockquote>
+        </div>
+        <div class="foot">
+          <div class="actions"><button type="button" class="main">Copy</button></div>
+          <p class="quiet">It reads one public page, so it's safe. You can add a login later, under Vault.</p>
+        </div>
+      </section>
       <section id="idle" hidden>
         <div data-shield="plain"></div>
         <div class="content">
@@ -45,10 +71,10 @@
       <form id="create" autocomplete="off" hidden>
         <div data-shield="gold"></div>
         <div class="content">
+          <p class="step"></p>
           <h2>Choose a passphrase</h2>
           <p>
-            It opens your vault. If you forget it, <strong>it can't be recovered</strong>, not even by Kavach, so write it down
-            somewhere safe.
+            It opens your vault. Write it down somewhere safe. If you forget it, <strong>it can't be recovered</strong>.
           </p>
           <div class="label-row">
             <label for="new-passphrase">New passphrase, four or more random words</label>
@@ -58,10 +84,6 @@
           <output id="suggestion"></output>
           <label>Type it again <input name="again" type="password" autocomplete="off" required /></label>
           <p class="problem" role="alert"></p>
-          <ul class="steps">
-            <li id="agent-step"></li>
-            <li>Add your first login</li>
-          </ul>
         </div>
         <div class="foot"><div class="actions"><button class="main">Create my vault</button></div></div>
       </form>

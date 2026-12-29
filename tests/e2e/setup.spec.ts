@@ -8,6 +8,7 @@ import { buildPackage } from "../../scripts/build-package.ts";
 import { checkConnection } from "../../server/check.ts";
 import { readKey } from "../../server/key-file.ts";
 import { EXTENSION_ID } from "../../shared/config.ts";
+import { EXAMPLE } from "../../shared/start.ts";
 import type { Computer } from "../../setup/computer.ts";
 import { connectBrowser, type Desktop } from "../../setup/connect.ts";
 import { examine } from "../../setup/doctor.ts";
@@ -75,15 +76,27 @@ test("a new user: install, add the extension, type the number, choose a passphra
   browser = await startBrowser(extension);
   expect(browser.extensionId).toBe(EXTENSION_ID);
   const panel = await openPanel(browser.context);
+  await expect(panel.locator("#pairing .card-label")).toHaveText("Step 3 of 4");
+  await expect.poll(() => said.join("\n")).toContain("Step 3 of 4: Connect"); // the terminal is at the same step
   await panel.getByRole("button", { name: "Connect" }).click();
   await typeNumber(panel, await numberInTerminal());
   expect(await result).toBe("connected");
 
   const key = await readKey();
+  await expect(panel.locator("#create .step")).toHaveText("Step 4 of 4");
+  await expect(panel.getByLabel("New passphrase")).toBeFocused();
   await panel.getByLabel("New passphrase").fill(PASSPHRASE);
   await panel.getByLabel("Type it again").fill(PASSPHRASE);
   await panel.getByRole("button", { name: "Create my vault" }).click();
   await panel.getByRole("button", { name: "Lock now" }).waitFor();
+
+  // There is one thing to do next, and nothing about logins or passes to choose from.
+  await expect(panel.getByRole("heading", { name: "Restart Claude Code" })).toBeVisible();
+  await expect(panel.locator("#view-now").getByRole("button")).toHaveCount(1);
+  await panel.evaluate(() => Object.assign(navigator.clipboard, { writeText: async (text: string) => void Object.assign(globalThis, { copied: text }) })); // not into the clipboard of whoever runs this
+  await panel.getByRole("button", { name: "Copy" }).click();
+  await expect(panel.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await panel.evaluate(() => (globalThis as unknown as { copied: string }).copied)).toBe(EXAMPLE);
 
   const findings = await examine(computer, "connected");
   expect(findings.filter(({ state }) => state === "problem")).toEqual([]);
@@ -101,6 +114,7 @@ test("a new user: install, add the extension, type the number, choose a passphra
   const server = await startServer({ KAVACH_HOME: computer.places.keyFolder, KAVACH_PORT: String(port) }, path.join(computer.places.kavach, "server.mjs"));
   try {
     await expect(panel.locator("#status")).toHaveText("Connected", { timeout: 35_000 });
+    await expect(panel.getByRole("heading", { name: "Restart Claude Code" })).toBeHidden(); // that is done, for good
     expect(await server.call("open_page", { address: site.home })).toMatchObject({ ok: true });
     expect(await server.call("read_page")).toMatchObject({ ok: true });
   } finally {

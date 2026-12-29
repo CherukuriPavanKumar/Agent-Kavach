@@ -34,7 +34,7 @@ const handoff = createHandoff({ session: sessionStore, agent, now: Date.now });
 const passLog = createPassLog(sessionStore);
 const router = createRouter(vault, record, pass, passLog, border, handoff);
 const link = startLink(router.handleRequest, (id) => agent.arrive(id, () => router.startSession(forgetSession)));
-const answer = createPanelAnswers(vault, link, record, pass, passLog, border, handoff);
+const answer = createPanelAnswers(vault, link, record, pass, passLog, border, handoff, agent);
 
 /** No pass, no tabs, no item numbers, no labels, and nothing that was read or that you typed. */
 async function forgetSession(): Promise<void> {

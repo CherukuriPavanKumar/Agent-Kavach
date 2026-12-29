@@ -10,6 +10,7 @@ import { clearBackup, onRestore } from "./backup.ts";
 import { noteEntries } from "./activity.ts";
 import { ask, onAnswer, onSecondPress, onSubmit, problemOf } from "./ask.ts";
 import { clearEntries, hasLogins, loadEntries } from "./entries.ts";
+import { isConnectedFirst, showFirstTime } from "./first-time.ts";
 import { showState, showTrouble } from "./header.ts";
 import { showHeld } from "./held.ts";
 import { showIdle, showSilent } from "./idle.ts";
@@ -33,7 +34,6 @@ const statusWords: Record<LinkStatus, string> = {
 const createForm = document.querySelector<HTMLFormElement>("#create")!;
 const suggestion = document.querySelector<HTMLElement>("#suggestion")!;
 const unlockForm = document.querySelector<HTMLFormElement>("#unlock")!;
-const agentStep = document.querySelector<HTMLElement>("#agent-step")!;
 const deleteVault = document.querySelector<HTMLButtonElement>("#delete-vault")!;
 const lockButton = document.querySelector<HTMLButtonElement>("#lock")!;
 const toSettings = document.querySelector<HTMLButtonElement>("#to-settings")!;
@@ -64,16 +64,16 @@ function show(answer: PanelAnswer): void {
   showQuestion(answer.question, answer.pass !== undefined);
   showTurn(answer);
   showPass(answer, state);
+  showFirstTime(answer);
   showIdle(answer, state, hasLogins());
   showReceipt(answer);
   showHeld(answer.held ?? []);
 
   statusText.textContent = statusWords[answer.status];
-  agentStep.className = answer.status === "connected" ? "done" : "";
-  agentStep.textContent = answer.status === "connected" ? "Agent connected" : "Connect an agent";
   howToPair.hidden = answer.status !== "not_paired" && answer.status !== "looking";
   pairButton.textContent = answer.status === "not_paired" ? "Pair" : "Pair again";
   showPairing(answer);
+  showCreate(answer); // last, because a field that isn't on show yet can't get the focus
 }
 
 function showScreen(next: VaultState): void {
@@ -81,7 +81,6 @@ function showScreen(next: VaultState): void {
   lockPressed = false;
   screen = next;
   document.body.dataset.vault = next;
-  createForm.hidden = next !== "none";
   unlockForm.hidden = next !== "locked";
   if (next !== "unlocked") openView("now"); // where you create or unlock it
 
@@ -104,6 +103,12 @@ function showScreen(next: VaultState): void {
     problemOf(unlockForm).textContent =
       "Kavach locks after 30 minutes without agent activity. Anything you hadn't saved was cleared.";
   }
+}
+
+function showCreate(answer: PanelAnswer): void {
+  const wasHidden = createForm.hidden;
+  createForm.hidden = answer.vault !== "none" || !isConnectedFirst(answer) || answer.pairing !== undefined;
+  if (wasHidden && !createForm.hidden) createForm.querySelector("input")!.focus({ preventScroll: true });
 }
 
 onSubmit(createForm, async (fields) => {

@@ -12,6 +12,7 @@ let link: ExtensionLink | null = null;
 
 test.beforeEach(async () => {
   kavach = await startKavach();
+  await kavach.pair(); // a new user connects first, and then chooses a passphrase
 });
 test.afterEach(async () => {
   await link?.close();
@@ -40,7 +41,6 @@ async function addLogin(panel: Page) {
 
 test("the vault stays open through a worker stop, and locks on request and on restart", async () => {
   test.setTimeout(90_000);
-  await kavach.pair();
   link = new ExtensionLink({ port: kavach.port });
   let panel = await kavach.openPanel();
   await createVault(panel);
@@ -211,11 +211,10 @@ test("the panel recovers when the worker can't answer at first", async () => {
   });
   await panel.goto(`chrome-extension://${kavach.extensionId}/panel/panel.html`);
   await expect(panel.getByRole("button", { name: "Create my vault" })).toBeVisible();
-  await expect(panel.locator("#status")).toHaveText("Not paired");
+  await expect(panel.locator("#status")).toHaveText("Paired. Waiting for an agent to start.");
 });
 
 test("a forgotten passphrase: start over, and stay paired", async () => {
-  await kavach.pair();
   const panel = await kavach.openPanel();
   await createVault(panel);
   await addLogin(panel);

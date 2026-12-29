@@ -8,6 +8,7 @@ const PASSPHRASE = "maple-tiger-ocean-violin-desk"; // the harness creates vault
 let kavach: Awaited<ReturnType<typeof startKavach>>;
 test.beforeAll(async () => {
   kavach = await startKavach();
+  await kavach.pair();
 });
 test.beforeEach(async () => {
   await kavach.startOver();

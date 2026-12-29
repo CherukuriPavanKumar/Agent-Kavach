@@ -13,6 +13,7 @@ export type Sample = {
   press?: string[]; // the names of buttons to press first
   open?: string; // a selector of something to click after that, such as a part that is folded
   windowHeight?: number; // for the small window, and not the panel: what is left of the height in window.ts
+  waitMs?: number; // for what only shows after a while
   silent?: "always" | "later"; // when the worker stops answering
 };
 
@@ -23,7 +24,8 @@ const MANY = [SHOP, "https://the-internet.herokuapp.com", "https://maps.example"
 const start = new Date(2026, 11, 29, 19, 4).getTime();
 const minute = 60_000;
 const goal = "Buy the cheapest item from the practice shop";
-const base: PanelAnswer = { status: "connected", vault: "unlocked", stopped: false };
+const base: PanelAnswer = { status: "connected", vault: "unlocked", stopped: false, declined: false, isNew: false };
+const first: PanelAnswer = { ...base, vault: "none", status: "waiting", isNew: true };
 const terms: PassTerms = { sites: [SHOP], logins: ["sauce"], details: ["MY_NAME"], flows: [], forms: true, messages: false, minutes: 30 };
 
 const ask = (question: Question, more: Partial<PanelAnswer> = {}): PanelAnswer => ({ ...base, ...more, question: { id: question.kind, question } });
@@ -101,15 +103,20 @@ export const samples: Record<string, Sample> = {
   "5-vault": { answer: base, press: ["Vault"] },
   "5b-vault-empty": { answer: base, entries: none, press: ["Vault"] },
   "5c-vault-long-address": { answer: { ...base, pass: pass() }, entries: { ...sampleEntries, logins: [{ id: "1", name: "sauce", sites: [LONG, SHOP], codeDigits: 6 }] }, press: ["Vault"] },
-  "6-first-time": { answer: { ...base, vault: "none" } },
-  "6b-first-time-suggestion": { answer: { ...base, vault: "none", status: "waiting" }, press: ["Suggest one"] },
-  "6c-first-time-problem": { answer: { ...base, vault: "none", problem: "Use at least 16 characters, such as four or more random words." }, press: ["fill", "Create my vault"] },
+  "6-first-time": { answer: first },
+  "6b-first-time-suggestion": { answer: first, press: ["Suggest one"] },
+  "6c-first-time-problem": { answer: { ...first, problem: "Use at least 16 characters, such as four or more random words." }, press: ["fill", "Create my vault"] },
+  "6d-first-next": { answer: { ...first, vault: "unlocked" } },
   "7-locked": { answer: { ...base, vault: "locked" } },
   "7b-locked-forgot": { answer: { ...base, vault: "locked" }, open: "#unlock summary" },
   "7c-locked-problem": { answer: { ...base, vault: "locked", problem: "That passphrase isn't right." }, press: ["fill", "Unlock"] },
-  "8-connect": { answer: { ...base, vault: "none", status: "pairing", pairing: { id: "c", step: "connect" } } },
-  "8b-connect-failed": { answer: { ...base, vault: "none", status: "pairing", pairing: { id: "c", step: "connect", failed: "wrong_number" } } },
-  "8c-type-the-number": { answer: { ...base, vault: "none", status: "pairing", pairing: { id: "n", step: "type" } } },
+  "8-connect": { answer: { ...first, status: "pairing", pairing: { id: "c", step: "connect" } } },
+  "8b-connect-failed": { answer: { ...first, status: "pairing", pairing: { id: "c", step: "connect", failed: "wrong_number" } } },
+  "8c-type-the-number": { answer: { ...first, status: "pairing", pairing: { id: "n", step: "type" } } },
+  "8d-looking-for-setup": { answer: { ...first, status: "not_paired" } },
+  "8e-setup-not-running": { answer: { ...first, status: "not_paired" }, waitMs: 7000 },
+  "8f-declined": { answer: { ...first, status: "not_paired", declined: true } },
+  "8g-pair-again": { answer: { ...base, status: "pairing", pairing: { id: "c", step: "connect" } } },
   "9-your-turn": { answer: { ...base, pass: pass(), turn } },
   "9b-your-turn-other-site": { answer: { ...base, turn: { ...turn, reason: "Kavach says: “type your password here”", places: [{ site: LONG, hasLogin: false }, { site: SHOP, hasLogin: true }] } } },
   "9c-turn-refused": { answer: { ...base, pass: pass(), turnRefused: true }, record },
