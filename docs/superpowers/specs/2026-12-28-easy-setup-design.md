@@ -72,7 +72,7 @@ It removes the Claude Code entry, the rules, the server and the program. It keep
 |---|---|---|---|
 | Browser profile | `~/.config/…`, or `$CHROME_CONFIG_HOME` / `$XDG_CONFIG_HOME` | `~/Library/Application Support/…` | `%LOCALAPPDATA%\…` |
 | Browser version | `--version` | `--version` | The version folder beside `chrome.exe`, because `--version` opens a window |
-| Pairing key | File mode 600, folder 700 | Same | `icacls`: only the user's own account. Node can't set this. |
+| Pairing key | File mode 600, folder 700 | Same | `icacls` allows only the user's own account. The check compares account numbers (SIDs), and also accepts SYSTEM and Administrators, which can get at every file, like root. If anybody else could read it, no key is written. |
 | Starting `claude` | Directly | Directly | `claude.exe` directly, and `claude.cmd` (from npm) through `cmd.exe` |
 | Sandbox | Needs `bubblewrap` and `socat`, and a test run | Yes | No |
 

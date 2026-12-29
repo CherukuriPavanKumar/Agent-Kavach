@@ -93,6 +93,8 @@ async function examineServer(entry: unknown, { places, env }: Computer): Promise
 
 async function examineKey(): Promise<Finding[]> {
   if (!(await readKey())) return []; // the connection says it
-  if (await isKeyPrivate()) return [{ state: "fine", text: "Pairing key: only your account can read it" }];
+  const isPrivate = await isKeyPrivate().catch(() => null);
+  if (isPrivate === null) return [{ state: "problem", text: "Pairing key: couldn't find out which accounts can read it" }];
+  if (isPrivate) return [{ state: "fine", text: "Pairing key: ordinary other accounts can't read it" }];
   return [{ state: "problem", text: "Pairing key: other accounts on this computer can read it. Run setup again, and press \"Pair again\" in Kavach's panel" }];
 }
