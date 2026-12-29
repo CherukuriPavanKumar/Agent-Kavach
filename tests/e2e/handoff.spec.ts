@@ -278,7 +278,11 @@ test("it is noticed as you type: in a window that closes, a frame, a chat and si
   }
   await page.locator("#boxes input").first().click();
   await page.keyboard.type("482913");
-  await page.locator("#editor").press("Control+End");
+  await page.locator("#editor").focus();
+  await page.locator("#editor").evaluate((editor) => { // to its end. The keys for this differ between systems
+    getSelection()!.selectAllChildren(editor);
+    getSelection()!.collapseToEnd();
+  });
   await page.keyboard.type(", heron 77");
   await page.locator("#city").focus();
   await page.keyboard.press("Tab"); // you only passed through this one

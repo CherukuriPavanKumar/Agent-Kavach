@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { expectedTexts, refuse } from "../../shared/refusals.ts";
 import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
 
@@ -26,8 +26,8 @@ async function clickIsAsked(label: string) {
 test("logs in with no prompt", async () => {
   await shared.kavach.ask({ do: "save_detail", detail: { kind: "NAME", values: ["Priya Sharma"] } });
   await shared.kavach.ask({ do: "save_detail", detail: { kind: "EMAIL", values: ["priya@example.com"] } });
-  let asked = false;
-  shared.kavach.context.on("page", (page) => (asked ||= page.url().includes("approval")));
+  const opened: Page[] = []; // looked at afterwards, because a window may not have its address at first
+  shared.kavach.context.on("page", (page) => opened.push(page));
 
   await open("/login");
   expect(await fill(login)).toEqual(filled(2));
@@ -42,7 +42,7 @@ test("logs in with no prompt", async () => {
     address: `${shared.site.home}/account?session=[HIDDEN]`,
     items: [{ text: "Hello [MY_NAME], signed in as [MY_EMAIL]" }, {}, {}, {}],
   });
-  expect(asked).toBe(false);
+  expect(opened.filter((page) => page.url().includes("approval"))).toEqual([]);
 
   const panel = await shared.kavach.openPanel();
   await expect(panel.locator("#record > li").nth(3)).toContainText("used shop");

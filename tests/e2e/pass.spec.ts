@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { expectedTexts, refuse } from "../../shared/refusals.ts";
 import { MAX_ENTRIES, type LogEntry } from "../../extension/worker/pass-log.ts";
 import { approvalPages, approvalWindow, NO_MORE_FORMS, press, shareKavach } from "./shared.ts";
@@ -42,8 +42,9 @@ async function log(): Promise<LogEntry[]> {
 test("shopping with one approval", async () => {
   await givePass({ logins: ["shop"], details: ["MY_NAME"], forms: true }, null, "without asking");
   await noWindow();
-  let questions = 0;
-  shared.kavach.context.on("page", (page) => page.on("domcontentloaded", () => (questions += page.url().includes("approval") ? 1 : 0)));
+  const opened: Page[] = []; // a closed window still knows its address
+  shared.kavach.context.on("page", (page) => opened.push(page));
+  const questions = () => opened.filter((page) => page.url().includes("approval")).length;
 
   await open("/shop/login");
   expect(await fill(login)).toEqual(filled(2));
@@ -57,12 +58,12 @@ test("shopping with one approval", async () => {
   expect(await valueOf("#name")).toBe("Priya Sharma");
   expect(await click("Continue")).toEqual(clicked);
   expect((await read()).title).toBe("Payment");
-  expect(questions).toBe(0);
+  expect(questions()).toBe(0);
 
   const pay = click("Place order");
   await answer("Yes", "“Place order”", "This looks like paying.");
   expect(await pay).toEqual({ ...clicked, approved: true });
-  expect(questions).toBe(1);
+  expect(questions()).toBe(1);
   expect((await read()).title).toBe("Thank you");
 
   const entries = await log();
