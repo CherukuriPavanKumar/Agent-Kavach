@@ -22,6 +22,12 @@ You: *"Log in to my shop account and check my last order."*
 
 You are asked nothing here. If the agent tries to click "Delete account", Kavach asks you first.
 
+For a longer task, such as buying something, you approve a pass. This is Kavach's panel, with made-up data:
+
+| 1. The agent asks | 2. It works inside the pass | 3. You see what happened |
+|---|---|---|
+| <img src="docs/pictures/pass-request.webp" width="260" alt="A gold card: the pass is for https://shop.example, for 30 minutes, with the login “shop” and [MY_NAME]. Below it are two Approve buttons, Refuse and Edit."> | <img src="docs/pictures/protected.webp" width="260" alt="An emerald card that says Protected, a Stop now button, and a list of what the agent has done."> | <img src="docs/pictures/receipt.webp" width="260" alt="A receipt: 3 forms sent without asking, 2 questions, 0 blocked, and the login and details that were used."> |
+
 ## What it can do
 
 | | |
