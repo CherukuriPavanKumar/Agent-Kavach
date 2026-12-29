@@ -48,6 +48,7 @@ export function createPanelAnswers(
         return {};
       case "status":
         await link.look(); // only while the panel is open, which asks this every second
+        if (!(await agent.hasMet())) await link.connect(); // a new user is about to start the first agent, and shouldn't wait for the alarm
         return {};
       case "pair_again":
         link.pairAgain();

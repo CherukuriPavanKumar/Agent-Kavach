@@ -94,6 +94,20 @@ test("the panel never has the number, and a wrong one is used up at the first tr
   }
 });
 
+test("a new user's first agent is found at once, not at the next half minute", async () => {
+  test.setTimeout(60_000);
+  await kavach.pair();
+  const panel = await kavach.openPanel();
+  await panel.getByLabel("New passphrase").fill("maple-tiger-ocean-violin");
+  await panel.getByLabel("Type it again").fill("maple-tiger-ocean-violin");
+  await panel.getByRole("button", { name: "Create my vault" }).click();
+  await panel.getByRole("heading", { name: "Restart Claude Code" }).waitFor();
+  await panel.waitForTimeout(31_000); // after pairing, Kavach looks more often for half a minute
+
+  link = new ExtensionLink({ port: kavach.port });
+  await expect(panel.locator("#status")).toHaveText("Connected", { timeout: 10_000 }); // measured: 1 to 6 seconds, up to 30 before
+});
+
 test("without a setup, a new user is told to start it again, and not to choose a passphrase yet", async () => {
   const panel = await kavach.openPanel();
   await expect(panel.locator("#start")).toContainText("Step 3 of 4");
