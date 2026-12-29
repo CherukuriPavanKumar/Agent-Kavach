@@ -5,6 +5,7 @@ import { build, type Metafile } from "esbuild";
 import { buildExtension } from "./build-extension.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
+const GITHUB = "https://github.com/CherukuriPavanKumar/Agent-Kavach";
 
 // Some of these packages still use "require", which a JavaScript module doesn't have by itself.
 const banner = 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);';
@@ -32,8 +33,12 @@ export async function buildPackage({ out, ...forExtension }: Options): Promise<v
     name: "agent-kavach",
     version,
     description: "A privacy layer between an AI agent and your browser.",
+    keywords: ["mcp", "claude-code", "ai-agent", "privacy", "browser", "password"],
     license,
-    private: true, // so "npm publish" refuses, until we decide to publish
+    homepage: `${GITHUB}#readme`,
+    repository: { type: "git", url: `git+${GITHUB}.git` },
+    bugs: `${GITHUB}/issues`,
+    private: true, // so "npm publish" refuses. Everything else is ready for it
     type: "module",
     bin: { "agent-kavach": "kavach.mjs", kavach: "kavach.mjs" },
     engines: { node: ">=22" },

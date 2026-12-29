@@ -47,21 +47,15 @@ Works with Claude Code, in Chrome and Brave. Other agents that support MCP shoul
 
 ## Install
 
-You need Git, [Node.js](https://nodejs.org) 26 or newer, Chrome 140 or newer (or Brave), and Claude Code.
+You need [Node.js](https://nodejs.org) 22 or newer, Chrome 140 or newer (or Brave), and Claude Code. Run this in your own terminal:
 
 ```bash
-git clone https://github.com/CherukuriPavanKumar/Agent-Kavach.git
-cd Agent-Kavach
-npm install
-npm run package
-npx file:dist/agent-kavach-2.0.0.tgz setup
+npx --yes --allow-remote=root https://github.com/CherukuriPavanKumar/Agent-Kavach/releases/download/v2.1.0/agent-kavach-2.1.0.tgz setup
 ```
 
-Setup shows every change before it makes it, then guides you through adding the extension. Choose a passphrase in Kavach's panel and keep it safe, because it can't be recovered. Then start Claude Code again and try:
+Setup shows every change before it makes it, and guides you through 4 steps. If you stop, run it again: it continues where it stopped. At the end it shows how to check or remove Kavach.
 
-> Open example.com with Kavach and tell me the heading.
-
-To check or remove it, run the last command with `doctor` or `undo` in place of `setup`. `undo` leaves the extension and your vault.
+You can also download the file from the [release page](https://github.com/CherukuriPavanKumar/Agent-Kavach/releases) and run `npx ./agent-kavach-2.1.0.tgz setup` in its folder. To build it yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Benchmark
 

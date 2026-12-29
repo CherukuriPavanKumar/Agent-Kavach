@@ -1,5 +1,8 @@
 // Fixed values used by both the server and the extension.
 
+/** The same as in package.json and the manifest. setup/package.test.ts checks that. */
+export const VERSION = "2.1.0";
+
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 

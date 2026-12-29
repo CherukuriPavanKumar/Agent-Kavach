@@ -64,7 +64,7 @@ jobs:
       - run: npx playwright test setup.spec.ts
       - run: npm run package
       # The package as a user runs it, also with the oldest Node that it supports.
-      - run: npx --yes file:dist/agent-kavach-2.0.0.tgz help
+      - run: npx --yes ./dist/agent-kavach-*.tgz help
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22

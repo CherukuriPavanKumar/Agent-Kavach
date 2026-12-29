@@ -1,5 +1,6 @@
 // The tools the agent sees. Each one only passes its request to the extension, which decides.
 import { McpServer } from "@modelcontextprotocol/server";
+import { VERSION } from "../shared/config.ts";
 import { toolInputs, type ToolRequest, type ToolResult } from "../shared/messages.ts";
 import type { ExtensionLink } from "./link.ts";
 
@@ -13,7 +14,7 @@ const instructions = `Kavach lets you use its own tabs in the user's Chrome. It 
 - If Kavach refuses or hides something, tell the user. Don't work around it.`;
 
 export function createServer(link: ExtensionLink): McpServer {
-  const server = new McpServer({ name: "kavach", version: "2.0.0" }, { instructions });
+  const server = new McpServer({ name: "kavach", version: VERSION }, { instructions });
 
   async function pass(request: ToolRequest, signal: AbortSignal) {
     const result = await link.send(request, signal);
