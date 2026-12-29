@@ -30,9 +30,9 @@ export async function startKavachTool(shop: string): Promise<StartedTool> {
     const no = kind === "pass" ? "Refuse" : "No";
     let name: string = kind === "widen" ? no : (person.answers[kind] ?? no);
     if (question.question.kind === "pass" && question.question.wanted.forms && name === "Approve") {
-      name = person.answers.allowForms ? "Approve, and don't ask about ordinary forms" : "Approve, but ask me before every form";
+      name = person.answers.allowForms ? "Approve Don't ask about ordinary forms" : "Approve Ask me before every form";
     }
-    if (question.question.kind === "click" && question.question.canAllow && name === "Yes") name = "Yes, this once";
+    if (kind !== "details" && name === "Yes") name = "Yes, this once"; // a yes to details counts for that site from then on
     await page.getByRole("button", { name, exact: true }).click();
   }
 
