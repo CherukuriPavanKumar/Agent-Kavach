@@ -72,8 +72,7 @@ Start Claude Code again, and try something safe: *"Open https://example.com with
 | System | How well it is tested |
 |---|---|
 | Linux | Tested automatically. Kavach itself also by hand, but this new setup not yet |
-| macOS | Tested automatically, not yet by hand |
-| Windows | Not ready yet |
+| Windows, macOS | Tested automatically, not yet by hand |
 | Claude Code in WSL, with Chrome on Windows | Not supported yet. Setup notices it and says so. |
 
 The [recommended settings](docs/claude-code-settings.md) explain the rules and the sandbox, and list more that you can add yourself.
