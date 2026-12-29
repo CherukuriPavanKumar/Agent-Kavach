@@ -112,7 +112,7 @@ Read more: [design](docs/superpowers/specs/2026-12-27-agent-kavach-v2-design.md)
 
 | System | Automatic tests | Tried by hand |
 |---|:---:|:---:|
-| Linux | Yes | Yes, except the new setup, and passkeys, CAPTCHAs and one-time codes on real sites |
+| Linux | Yes | Yes, except passkeys, CAPTCHAs and one-time codes on real sites |
 | Windows | Yes | Not yet |
 | macOS | Yes | Not yet |
 
