@@ -5,11 +5,11 @@ import { ask, onSecondPress, onSubmit, problemOf } from "./ask.ts";
 
 const loginList = document.querySelector<HTMLElement>("#logins")!;
 const loginForm = document.querySelector<HTMLFormElement>("#login")!;
-const loginTitle = loginForm.querySelector("h3")!;
+const loginTitle = loginForm.querySelector("h4")!;
 const removeCode = loginForm.querySelector<HTMLElement>("#remove-code")!;
 const detailList = document.querySelector<HTMLElement>("#details")!;
 const detailForm = document.querySelector<HTMLFormElement>("#detail")!;
-const detailTitle = detailForm.querySelector("h3")!;
+const detailTitle = detailForm.querySelector("h4")!;
 
 let editedLogin: string | undefined; // the ID, while the form is changing a saved login
 let editedDetail: string | undefined; // the label, while the form is changing a saved detail

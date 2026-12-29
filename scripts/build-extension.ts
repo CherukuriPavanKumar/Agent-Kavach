@@ -8,7 +8,7 @@ const source = path.resolve(import.meta.dirname, "../extension");
 
 const modules = ["worker/main.ts", "panel/panel.ts", "approval/approval.ts"];
 const contentScripts = ["content/main.ts", "content/your-turn.ts"]; // Chrome runs these as plain scripts, not as modules
-const copied = ["manifest.json", "panel/panel.html", "panel/panel.css", "approval/approval.html"];
+const copied = ["manifest.json", "panel/panel.html", "panel/look.css", "panel/panel.css", "approval/approval.html", "fonts", "icons"];
 
 type Options = { out: string; port?: number; approvalMs?: number; passAskMs?: number; pairNumberMs?: number };
 
@@ -32,7 +32,7 @@ export async function buildExtension(chosen: Options): Promise<void> {
   await build({ ...options, format: "iife", entryPoints: contentScripts.map((file) => path.join(source, file)) });
   for (const file of copied) {
     await mkdir(path.dirname(path.join(out, file)), { recursive: true });
-    await cp(path.join(source, file), path.join(out, file));
+    await cp(path.join(source, file), path.join(out, file), { recursive: true });
   }
 }
 

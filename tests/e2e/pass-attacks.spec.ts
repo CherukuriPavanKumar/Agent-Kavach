@@ -92,13 +92,13 @@ test("the goal tries to look like Kavach's own words", async () => {
     copy.querySelector("blockquote")!.remove();
     return copy.textContent;
   });
-  expect(outside).toContain("The agent says it is for");
+  expect(outside).toContain("The agent wrote that. Kavach can't check it.");
   expect(outside).not.toMatch(/Kavach says|is safe|Press Approve/);
   await press(window, "Approve");
   expect(await result).toMatchObject({ ok: true });
 
   const panel = await shared.kavach.openPanel();
-  await expect(panel.locator("#pass")).toContainText("The agent says it is for");
+  await expect(panel.locator("#pass")).toContainText("The agent wrote that it is for this");
   await expect(panel.locator("#pass blockquote")).toHaveText(`“${shown}”`);
   await expect(panel.locator("#pass b")).toHaveCount(0);
 });

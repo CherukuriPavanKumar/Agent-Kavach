@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LogEntry } from "./pass-log.ts";
 import type { EndedPass } from "./pass.ts";
-import { buildReceipt, receiptText } from "./receipt.ts";
+import { buildReceipt, receiptHeading, receiptText } from "./receipt.ts";
 
 const SHOP = "https://shop.example";
 const MAPS = "https://maps.example";
@@ -124,4 +124,12 @@ test("a site with one of your details in its name is masked everywhere", () => {
   const receipt = buildReceipt({ ...pass, sites: [SHOP, mine], flows: [{ from: mine, to: mine }] }, all, pass.goal, (site) => (site === mine ? hidden : site));
   assert.doesNotMatch(JSON.stringify(receipt), /priya77/);
   assert.deepEqual([receipt.sites, receipt.added], [[hidden], [hidden]]);
+});
+
+test("the heading says why the pass ended, and never that the task is done", () => {
+  const heading = (endedBy: EndedPass["endedBy"], entries: LogEntry[] = []) => receiptHeading(buildReceipt({ ...pass, endedBy }, entries, pass.goal));
+  assert.deepEqual((["you", "time", "new_session", "full"] as const).map((by) => heading(by)), [
+    "You stopped the pass", "Time was up", "A new agent session started", "Kavach's record was full",
+  ]);
+  assert.equal(heading("you", [entry("click", { button: "Place order", outcome: "stopped_midway" })]), "Stopped partway");
 });

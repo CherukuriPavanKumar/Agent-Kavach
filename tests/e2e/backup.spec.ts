@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
 import { startKavach } from "./harness.ts";
+import { openTab } from "./shared.ts";
 
 const PASSPHRASE = "maple-tiger-ocean-violin-desk"; // the harness creates vaults with it
 
@@ -19,6 +20,7 @@ test.beforeEach(async () => {
 test.afterAll(async () => kavach.close());
 
 async function saveBackup(panel: Page) {
+  await openTab(panel, "Settings");
   const download = panel.waitForEvent("download");
   await panel.getByRole("button", { name: "Save a backup" }).click();
   const file = await download;
@@ -26,6 +28,7 @@ async function saveBackup(panel: Page) {
 }
 
 async function fillRestore(panel: Page, file: string | { name: string; mimeType: string; buffer: Buffer }, passphrase: string) {
+  if (!(await panel.locator("#view-settings").isVisible())) await openTab(panel, "Settings");
   const form = panel.getByRole("form", { name: "Restore a backup" });
   if (!(await form.isVisible())) await panel.getByText("Restore a backup").first().click();
   await form.getByLabel("Backup file").setInputFiles(file);
@@ -46,7 +49,7 @@ test("export, delete the vault, and import again", async () => {
   const form = await fillRestore(panel, backup.path, PASSPHRASE);
   await form.getByRole("button", { name: "Restore" }).click(); // there is no vault to lose, so no question
   await expect(panel.locator("#unlock")).toBeVisible();
-  await expect(panel.locator("#backup")).toContainText("Restored");
+  await expect(panel.locator("#unlock").getByText("Restored. Unlock it")).toBeVisible();
   await expect(panel.locator("#restore input[name=passphrase]")).toHaveValue(""); // folded away now
 
   await panel.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);

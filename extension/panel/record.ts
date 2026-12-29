@@ -6,11 +6,12 @@ import { ask } from "./ask.ts";
 const list = document.querySelector<HTMLElement>("#record")!;
 const rows = new Map<number, HTMLElement>(); // by the entry's time, so an opened row stays open
 
-export async function loadRecord(): Promise<void> {
+export async function loadRecord(): Promise<RecordEntry[]> {
   const entries = (await ask({ do: "record" })).record!;
   for (const time of rows.keys()) if (!entries.some((entry) => entry.time === time)) rows.delete(time);
   for (const entry of entries) if (!rows.has(entry.time)) rows.set(entry.time, row(entry));
   list.replaceChildren(...[...rows.values()].reverse()); // newest first
+  return entries;
 }
 
 export function clearRecord(): void {

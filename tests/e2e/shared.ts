@@ -99,20 +99,28 @@ export async function approvalWindow(kavach: Kavach): Promise<BrowserPage> {
   return approvalPages(kavach)[0]!;
 }
 
-export const APPROVE_FORMS = "Approve, and don't ask about ordinary forms";
-export const APPROVE_BUT_ASK = "Approve, but ask me before every form";
+export const APPROVE_FORMS = "Approve Don't ask about ordinary forms";
+export const APPROVE_BUT_ASK = "Approve Ask me before every form";
 export const NO_MORE_FORMS = "Don't ask again for ordinary forms in this pass";
 
 /** Presses a button in that window. It closes at once, sometimes before the click is reported as done. */
 export async function press(window: BrowserPage, name: "Yes" | "No" | "Approve" | "Refuse" | "Allow for this pass" | typeof APPROVE_FORMS | typeof APPROVE_BUT_ASK | typeof NO_MORE_FORMS): Promise<void> {
-  await window.getByRole("button", { name }).click().catch((error) => {
+  await window.getByRole("button", name === "Yes" ? { name } : { name, exact: true }).click().catch((error) => {
     if (!window.isClosed()) throw error;
   });
 }
 
 /** Shows the part of a pass request where you change it. */
 export async function openEdit(page: BrowserPage): Promise<void> {
-  await page.locator("#question summary", { hasText: "Edit" }).click();
+  await page.locator("#question").getByRole("button", { name: "Edit" }).click();
+}
+
+/** Opens one of the panel's tabs, or its Settings page. */
+export async function openTab(panel: BrowserPage, name: "Now" | "Vault" | "Record" | "Settings"): Promise<void> {
+  if (name !== "Settings") return panel.locator("#tabs").getByRole("button", { name }).click();
+  const direct = panel.locator("#to-settings");
+  if (!(await direct.isVisible())) await openTab(panel, "Vault");
+  await panel.locator("button[data-view=settings]").filter({ visible: true }).click();
 }
 
 export function approvalPages(kavach: Kavach): BrowserPage[] {

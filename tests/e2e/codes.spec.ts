@@ -2,7 +2,7 @@
 import { test, expect } from "@playwright/test";
 import { codeAt, parseCodeKey, periodAt } from "../../extension/worker/totp.ts";
 import { refuse } from "../../shared/refusals.ts";
-import { approvalWindow, press, shareKavach } from "./shared.ts";
+import { approvalWindow, openTab, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 const { open, read, click, fill, valueOf } = shared;
@@ -80,6 +80,7 @@ test("a page that repeats the code shows [PASSWORD], also after its time is over
 test("the panel warns that codes beside passwords are weaker, and never shows the key", async () => {
   const panel = await shared.kavach.openPanel();
   const form = panel.getByRole("form", { name: "Login", exact: true });
+  await openTab(panel, "Vault");
   await expect(form).toContainText("convenient but weaker");
   await expect(panel.locator("#logins li")).toContainText("One-time codes: ••••••");
   await panel.locator("#logins").getByRole("button", { name: "Edit" }).click();

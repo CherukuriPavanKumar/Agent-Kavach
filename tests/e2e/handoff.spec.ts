@@ -76,7 +76,7 @@ test("Done ends a call that is waiting, and the site counts as private from then
   const elsewhere = shared.agent.call("open_page", { address: `${shared.site.otherSite}/no-text?q=something+else` });
   const question = await approvalWindow(shared.kavach);
   await expect(question.locator("#question")).toContainText(`something private from: ${shared.site.home}`);
-  await question.getByRole("button", { name: "No" }).click().catch(() => {});
+  await question.getByRole("button", { name: "No", exact: true }).click().catch(() => {});
   expect(await elsewhere).toEqual(refuse("declined"));
 });
 
@@ -161,6 +161,7 @@ test("it never ends by itself", async () => {
 
   await shared.kavach.ask({ do: "stop_pass" }); // as when its time is up
   expect(await shared.agent.call("read_page")).toEqual(refuse("user_turn"));
+  await expect(panel.locator("#turn").getByRole("button", { name: "Done" })).toBeVisible(); // the receipt doesn't open over it
   // In this test Kavach tells the agent after 15 seconds, and not 10 minutes, to stop waiting.
   while (Date.now() < started + 15_500) await handOver();
   expect(await handOver()).toEqual(refuse("no_answer"));

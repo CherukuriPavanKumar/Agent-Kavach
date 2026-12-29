@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { ExtensionLink } from "../../server/link.ts";
 import { refuse } from "../../shared/refusals.ts";
 import { startKavach } from "./harness.ts";
+import { openTab } from "./shared.ts";
 
 const PASSPHRASE = "maple-tiger-ocean-violin-desk";
 const never = new AbortController().signal;
@@ -23,6 +24,7 @@ async function createVault(panel: Page) {
   await panel.getByLabel("Type it again").fill(PASSPHRASE);
   await panel.getByRole("button", { name: "Create vault" }).click();
   await expect(panel.getByRole("button", { name: "Lock now" })).toBeVisible();
+  await openTab(panel, "Vault");
 }
 
 async function addLogin(panel: Page) {
@@ -63,7 +65,7 @@ test("the vault stays open through a worker stop, and locks on request and on re
   await expect(panel.getByRole("button", { name: "Unlock" })).toBeVisible();
   await panel.getByLabel("Passphrase", { exact: true }).fill("maple-tiger-ocean-violin-dusk");
   await panel.getByRole("button", { name: "Unlock" }).click();
-  await expect(panel.getByRole("alert")).toHaveText("That passphrase isn't right.");
+  await expect(panel.locator("#unlock").getByRole("alert")).toHaveText("That passphrase isn't right.");
   await panel.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
   await panel.getByRole("button", { name: "Unlock" }).click();
   await expect(panel.locator("#logins")).toContainText("shop");
@@ -81,12 +83,12 @@ test("creating a vault asks for the same strong passphrase twice", async () => {
   await first.fill(PASSPHRASE);
   await second.fill(`${PASSPHRASE}s`);
   await create.click();
-  await expect(panel.getByRole("alert")).toHaveText("The two passphrases are different.");
+  await expect(panel.locator("#create").getByRole("alert")).toHaveText("The two passphrases are different.");
 
   await first.fill("too short");
   await second.fill("too short");
   await create.click();
-  await expect(panel.getByRole("alert")).toContainText("at least 16 characters");
+  await expect(panel.locator("#create").getByRole("alert")).toContainText("at least 16 characters");
 });
 
 test("a login can be changed without the panel ever receiving its password", async () => {
@@ -139,6 +141,7 @@ test("two open panels don't undo each other's changes", async () => {
   const first = await kavach.openPanel(); // each Chrome window has its own side panel
   await createVault(first);
   const second = await kavach.openPanel();
+  await openTab(second, "Vault");
   const save = async (panel: Page, kind: string, value: string) => {
     const form = panel.getByRole("form", { name: "Detail" });
     await form.getByLabel("Kind").selectOption(kind);

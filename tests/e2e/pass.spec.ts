@@ -95,7 +95,7 @@ test("at a question about an ordinary form, you can allow the others in this pas
   await open("/shop/kettle");
   const first = click("Add to cart");
   const window = await approvalWindow(shared.kavach);
-  await expect(question(window).getByRole("button")).toHaveText(["Yes, this once", NO_MORE_FORMS, "No"]);
+  await expect(question(window).getByRole("button")).toHaveText(["Yes, this once", "No", NO_MORE_FORMS, "Stop now"]);
   await expect(question(window)).toContainText("It also sends this one.");
   await press(window, NO_MORE_FORMS);
   expect(await first).toEqual({ ...clicked, approved: true });
@@ -121,10 +121,10 @@ test("at a question about an ordinary form, you can allow the others in this pas
 });
 
 /** The question must come without the button that allows the other forms too. */
-async function expectNoOffer(what: string, send: () => ReturnType<typeof click>) {
+async function expectNoOffer(what: string, send: () => ReturnType<typeof click>, hasPass = true) {
   const result = send();
   const window = await approvalWindow(shared.kavach);
-  await expect(question(window).getByRole("button"), what).toHaveText(["Yes", "No"]);
+  await expect(question(window).getByRole("button"), what).toHaveText(["Yes, this once", "No", ...(hasPass ? ["Stop now"] : [])]);
   await press(window, "No");
   expect(await result, what).toEqual(refuse("declined"));
   await noWindow();
@@ -132,7 +132,7 @@ async function expectNoOffer(what: string, send: () => ReturnType<typeof click>)
 
 test("that button is only there for an ordinary form, and a yes doesn't count as pressing it", async () => {
   await open("/shop/kettle");
-  await expectNoOffer("without a pass", () => click("Add to cart"));
+  await expectNoOffer("without a pass", () => click("Add to cart"), false);
   await givePass({});
   await open("/shop/payment");
   await expectNoOffer("paying", () => click("Place order"));
@@ -404,7 +404,7 @@ test("the panel shows the pass and the time left", async () => {
   const { home } = shared.site;
   await givePass({ logins: ["shop"], details: ["MY_NAME"], minutes: 5 }, tickForms);
   const pass = (await shared.kavach.openPanel()).locator("#pass");
-  for (const words of ["The agent says it is for", "“Buy the blue kettle”", home, "shop", "[MY_NAME]", "Sends forms without asking"]) {
+  for (const words of ["The agent wrote that it is for this. Kavach can't check it", "“Buy the blue kettle”", home, "shop", "[MY_NAME]", "Sends forms without asking"]) {
     await expect(pass).toContainText(words);
   }
   await expect(pass).toContainText(/[45] min/);

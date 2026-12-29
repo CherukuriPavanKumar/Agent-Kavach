@@ -8,6 +8,18 @@ export async function ask(request: PanelRequest): Promise<PanelAnswer> {
   return answer;
 }
 
+let redraw: (answer: PanelAnswer) => void = () => {};
+
+/** Says how this page shows an answer. Call it once. */
+export function onAnswer(show: (answer: PanelAnswer) => void): void {
+  redraw = show;
+}
+
+/** Sends one request, and shows how things are after it. */
+export async function act(request: PanelRequest): Promise<void> {
+  redraw(await ask(request));
+}
+
 const SURE_AFTER_MS = 800;
 
 /** Wait for this after a question appears, so that a double click can't answer it before it is read. */

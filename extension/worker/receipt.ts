@@ -33,7 +33,8 @@ export type Receipt = {
   failed: Refused[]; // for another reason, such as a page that has changed
 };
 
-const blockedWords: Partial<Record<RefusalCode, string>> = {
+/** Why something was blocked, in words. A code that isn't here means that it didn't work for another reason. */
+export const blockedWords: Partial<Record<RefusalCode, string>> = {
   declined: "you said no",
   no_answer: "you didn't answer",
   wrong_site: "a login on a site it isn't for",
@@ -120,11 +121,14 @@ function counted<T extends object>(all: T[]): (T & { times: number })[] {
 
 // ---- In words, for the panel and for the copy you can save ----
 
-const endWords: Record<Receipt["endedBy"], string> = {
+export const endWords: Record<Receipt["endedBy"], string> = {
   time: "Its time was up",
   you: "You pressed “Stop now”",
   new_session: "A new agent session started",
   full: "Kavach couldn't keep any more of its record",
+};
+const headings: Record<Receipt["endedBy"], string> = {
+  time: "Time was up", you: "You stopped the pass", new_session: "A new agent session started", full: "Kavach's record was full",
 };
 const answerWords: Record<Asked["answer"], string> = {
   yes: "you said yes", yes_for_pass: "you allowed it for the pass", no: "you said no", no_answer: "you didn't answer",
@@ -140,6 +144,7 @@ const askedWords: Record<Asked["kind"], string> = {
 };
 const partWords: Record<LoginPart, string> = { username: "username", password: "password", code: "one-time code" };
 
+export const CANT_KNOW_TITLE = "What Kavach can't know";
 const CANT_KNOW = [
   "Anything the agent did outside Kavach, such as in a terminal or with another tool.",
   "Whether the agent's goal was true, and what it does with what it has read.",
@@ -148,27 +153,34 @@ const CANT_KNOW = [
   "Files that a click may have saved.",
 ];
 
-export type ReceiptPart = { title: string; lines: string[] };
+/** "result" stands apart from "what" in the panel. In the copy, "between" stands between them, or else a colon. */
+export type ReceiptLine = { what: string; result?: string; between?: " " };
+export type ReceiptPart = { title: string; lines: ReceiptLine[] };
+
+/** The first thing the receipt says. It is why the pass ended, because Kavach can't know whether the task is done. */
+export function receiptHeading({ endedBy, unfinished }: Receipt): string {
+  return unfinished.length > 0 ? "Stopped partway" : headings[endedBy];
+}
 
 export function receiptParts(receipt: Receipt): ReceiptPart[] {
   const { sites, added, logins, details, masked, unasked, answers, flows, blocked, unfinished, failed } = receipt;
   const loginNames = unique(logins.map(({ login, site }) => ({ login, site })));
   const partsOf = (one: { login: string; site: string }) => logins.filter(({ login, site }) => login === one.login && site === one.site);
   return [
-    { title: "Forms and messages sent without asking you", lines: unasked.map(unaskedLine) },
+    { title: "Forms and messages sent without asking you", lines: unasked.map((one) => ({ what: unaskedLine(one) })) },
     { title: "What you were asked", lines: answers.map(answerLine) },
-    { title: "Blocked", lines: blocked.map((one) => `${one.tool}: ${blockedWords[one.code]}${place(one.site, ", on")}${often(one.times)}`) },
+    { title: "Blocked", lines: blocked.map((one) => ({ what: one.tool, result: `${blockedWords[one.code]}${place(one.site, ", on")}${often(one.times)}` })) },
     {
       title: "Stopped partway, so it may have happened",
-      lines: unfinished.map(({ tool, site, button }) => (button ? `${tool}: ${quote(button)}${place(site, " on")}` : `${tool}${place(site, " on")}`)),
+      lines: unfinished.map(({ tool, site, button }) => ({ what: button ? `${tool}: ${quote(button)}${place(site, " on")}` : `${tool}${place(site, " on")}` })),
     },
-    { title: "Sites opened", lines: sites.map((site) => `${site}${added.includes(site) ? " (added during the pass)" : ""}`) },
-    { title: "Logins used", lines: loginNames.map((one) => `${one.login}: ${partsOf(one).map(({ part }) => partWords[part]).join(", ")} on ${one.site}`) },
-    { title: "Your details used", lines: details.map(({ label, site }) => `[${label}] on ${site}`) },
-    { title: "Text you allowed between sites", lines: flows.map(({ from, to }) => `Text from ${from} may go to ${to}`) },
-    { title: "Hidden from the agent", lines: Object.entries(masked).map(([label, times]) => `${label}: ${times} times`) },
-    { title: "Didn't work", lines: failed.map(({ tool, site, code, times }) => `${tool}${place(site, " on")}: ${code}${often(times)}`) },
-    { title: "What Kavach can't know", lines: CANT_KNOW },
+    { title: "Sites opened", lines: sites.map((site) => ({ what: `${site}${added.includes(site) ? " (added during the pass)" : ""}` })) },
+    { title: "Logins used", lines: loginNames.map((one) => ({ what: one.login, result: `${partsOf(one).map(({ part }) => partWords[part]).join(", ")} on ${one.site}` })) },
+    { title: "Your details used", lines: details.map(({ label, site }) => ({ what: `[${label}]`, between: " ", result: `on ${site}` })) },
+    { title: "Text you allowed between sites", lines: flows.map(({ from, to }) => ({ what: `Text from ${from} may go to ${to}` })) },
+    { title: "Hidden from the agent", lines: Object.entries(masked).map(([label, times]) => ({ what: label, result: times === 1 ? "once" : `${times} times` })) },
+    { title: "Didn't work", lines: failed.map(({ tool, site, code, times }) => ({ what: `${tool}${place(site, " on")}`, result: `${code}${often(times)}` })) },
+    { title: CANT_KNOW_TITLE, lines: CANT_KNOW.map((what) => ({ what })) },
   ];
 }
 
@@ -179,8 +191,12 @@ export function endLine({ started, ended, endedBy }: Receipt): string {
 
 /** The copy you can save. */
 export function receiptText(receipt: Receipt): string {
-  const parts = receiptParts(receipt).map(({ title, lines }) => [title, ...(lines.length > 0 ? lines : ["None"]).map((line) => `- ${line}`)].join("\n"));
+  const parts = receiptParts(receipt).map(({ title, lines }) => [title, ...(lines.length > 0 ? lines.map(lineText) : ["None"]).map((line) => `- ${line}`)].join("\n"));
   return [`Kavach receipt\n${endLine(receipt)}\nThe agent said it was for: “${receipt.goal}”`, ...parts].join("\n\n") + "\n";
+}
+
+function lineText({ what, result, between }: ReceiptLine): string {
+  return result === undefined ? what : `${what}${between ?? ": "}${result}`;
 }
 
 function unaskedLine({ kind, button, site, time, isSure }: Receipt["unasked"][number]): string {
@@ -188,11 +204,11 @@ function unaskedLine({ kind, button, site, time, isSure }: Receipt["unasked"][nu
   return isSure ? sent : `${sent}. The browser stopped this form, but the page's script may have sent it.`;
 }
 
-function answerLine({ kind, answer, from = [], to = [], site, button, times }: Answered): string {
+function answerLine({ kind, answer, from = [], to = [], site, button, times }: Answered): ReceiptLine {
   const what = kind === "click" ? `${quote(button ?? "")}${place(site, " on")}`
     : kind === "border" ? `Text to${place(to.join(", "), "")} that may have come from${place(from.join(", "), "")}`
     : `${askedWords[kind]}${place(site, "")}`;
-  return `${what}: ${answerText({ kind, answer })}${often(times)}`;
+  return { what, result: `${answerText({ kind, answer })}${often(times)}` };
 }
 
 /** The words come from a website, so they mustn't be able to end the quote or start a line of their own. */

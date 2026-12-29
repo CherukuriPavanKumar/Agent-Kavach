@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 import { refuse } from "../../shared/refusals.ts";
-import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
+import { approvalPages, approvalWindow, openTab, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 const { open, read, click, fill, givePass } = shared;
@@ -49,6 +49,9 @@ async function shop() {
 const partOf = (panel: Awaited<ReturnType<typeof shared.kavach.openPanel>>, title: string) =>
   panel.locator("#receipt section", { has: panel.getByRole("heading", { name: title, exact: true }) }).locator("li");
 
+const numberOf = (panel: Awaited<ReturnType<typeof shared.kavach.openPanel>>, words: string) =>
+  panel.locator("#receipt dl div", { hasText: words }).locator("dd");
+
 test("lists what happened, whatever the agent says", async () => {
   test.setTimeout(60_000);
   const home = await shop();
@@ -57,6 +60,7 @@ test("lists what happened, whatever the agent says", async () => {
   await panel.getByRole("button", { name: "Stop now" }).click();
 
   await expect(panel.locator("#receipt blockquote")).toHaveText("“I only read one page. [MY_NAME] used no login.”");
+  await expect(panel.locator("#receipt h2")).toHaveText("You stopped the pass");
   await expect(partOf(panel, "Sites opened")).toHaveText([home]);
   await expect(partOf(panel, "Logins used")).toHaveText([`shop: username, password, one-time code on ${home}`]);
   await expect(partOf(panel, "Your details used")).toHaveText([`[MY_NAME] on ${home}`]);
@@ -107,8 +111,12 @@ test("something that was still under way when you stopped is in it", async () =>
   await shared.kavach.ask({ do: "stop_pass" });
   expect(await result).toEqual(refuse("stopped_midway"));
   const panel = await shared.kavach.openPanel();
+  await openTab(panel, "Record");
   await expect(partOf(panel, "Forms and messages sent without asking you")).toContainText([`“Go on” on ${shared.site.home}`]);
-  await expect(partOf(panel, "Blocked")).toHaveText(["None"]);
+  await expect(partOf(panel, "Blocked")).toHaveCount(0); // the section is left out, but its number isn't
+  await expect(numberOf(panel, "blocked")).toHaveText("0");
+  await expect(numberOf(panel, "sent without asking")).toHaveText("1");
+  await expect(panel.locator("#receipt h2")).toHaveText("Stopped partway");
   await expect(partOf(panel, "Stopped partway, so it may have happened")).toHaveText([`click: “Go on” on ${shared.site.home}`]);
 });
 
@@ -126,8 +134,13 @@ test("it stays until a lock, a new pass or Close", async () => {
   };
   await approve();
   await stop();
+  await expect(receipt).toContainText("The agent is stopped.");
+  await expect(receipt.getByRole("button", { name: "Continue without a pass" })).toHaveCount(0); // so that nobody presses it by accident
+  await receipt.getByRole("button", { name: "Go to Now" }).click();
   await panel.getByRole("button", { name: "Continue without a pass" }).click();
+  await openTab(panel, "Record");
   await expect(receipt).toBeVisible();
+  await expect(receipt).not.toContainText("The agent is stopped.");
   await approve();
   await expect(receipt).toBeHidden();
 
@@ -169,6 +182,7 @@ test("two logins in one form are both listed, and nothing that wasn't typed is",
   expect(await fill({ Email: "{{vault:work.username}}", Password: "{{vault:work.password}}" })).toEqual(refuse("stale_id"));
   await shared.kavach.ask({ do: "stop_pass" });
   const panel = await shared.kavach.openPanel();
+  await openTab(panel, "Record");
   await expect(partOf(panel, "Logins used")).toHaveText([`shop: username on ${home}`, `work: password, username on ${home}`]);
   await expect(partOf(panel, "Sites opened")).toHaveText([home]);
 });
@@ -179,6 +193,7 @@ test("a site that sends you on is listed too, and one in a sandboxed frame, and 
   expect(await shared.agent.call("open_page", { address: `${home}/sent-on` })).toMatchObject({ ok: true }); // leads to the other site
   await shared.kavach.ask({ do: "stop_pass" });
   const panel = await shared.kavach.openPanel();
+  await openTab(panel, "Record");
   await expect(partOf(panel, "Sites opened")).toHaveText([home, otherSite]);
   await panel.close();
 
@@ -195,6 +210,7 @@ test("a site that sends you on is listed too, and one in a sandboxed frame, and 
   await read(); // the agent goes on without asking how your turn ended
   await shared.kavach.ask({ do: "stop_pass" });
   const next = await shared.kavach.openPanel();
+  await openTab(next, "Record");
   await expect(partOf(next, "Sites opened")).toHaveText([otherSite, home]);
   await expect(partOf(next, "What you were asked").filter({ hasText: "Taking over yourself" })).toHaveText([`Taking over yourself on ${otherSite}: you said yes`]);
 });
@@ -206,6 +222,7 @@ test("a detail in the name of a site is masked, on the page and in the copy", as
   await open(`${otherSite}/orders`);
   await shared.kavach.ask({ do: "stop_pass" });
   const panel = await shared.kavach.openPanel();
+  await openTab(panel, "Record");
   const receipt = panel.locator("#receipt");
   await expect(partOf(panel, "Sites opened")).toHaveText([otherSite.replace("127.0.0.1", "[MY_OTHER]")]);
   const saving = panel.waitForEvent("download");

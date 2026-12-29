@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import type { Page } from "../../shared/messages.ts";
 import { refuse, type RefusalCode } from "../../shared/refusals.ts";
-import { shareKavach } from "./shared.ts";
+import { openTab, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 
@@ -184,6 +184,7 @@ test("the record shows exactly what was sent, and locking empties it", async () 
   await shared.agent.call("open_page", { address: "file:///etc/passwd" });
 
   const panel = await shared.kavach.openPanel();
+  await openTab(panel, "Record");
   const rows = panel.locator("#record > li");
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText("open_page");

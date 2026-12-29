@@ -9,6 +9,7 @@ const REPLACE = "Really replace your vault?";
 
 const saveButton = document.querySelector<HTMLButtonElement>("#save-backup")!;
 const done = document.querySelector<HTMLElement>("#backup-done")!;
+const restored = document.querySelector<HTMLElement>("#restored")!; // on the unlock screen, which comes next
 const form = document.querySelector<HTMLFormElement>("#restore")!;
 const restoreButton = form.querySelector("button")!;
 
@@ -19,6 +20,7 @@ export function clearBackup(state: VaultState): void {
   hasVault = state !== "none";
   saveButton.hidden = state !== "unlocked";
   done.textContent = "";
+  restored.textContent = "";
   form.reset();
 }
 
@@ -46,7 +48,7 @@ export function onRestore(send: (request: PanelRequest) => Promise<void>): void 
     await send({ do: "import_vault", file: await file.text(), passphrase, replace });
     form.reset();
     form.closest("details")!.open = false;
-    done.textContent = "Restored. Unlock it with the backup's passphrase.";
+    restored.textContent = "Restored. Unlock it with the backup's passphrase.";
   });
 }
 

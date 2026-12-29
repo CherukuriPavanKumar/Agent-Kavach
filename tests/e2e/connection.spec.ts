@@ -8,6 +8,7 @@ import { readKey } from "../../server/key-file.ts";
 import { ExtensionLink } from "../../server/link.ts";
 import { refuse } from "../../shared/refusals.ts";
 import { startKavach, typeNumber } from "./harness.ts";
+import { openTab } from "./shared.ts";
 
 let kavach: Awaited<ReturnType<typeof startKavach>>;
 let link: ExtensionLink | null = null;
@@ -49,6 +50,7 @@ test("a No pairs nothing, and Kavach doesn't ask again until you press Pair", as
     expect(await readKey()).toBe(null);
     expect(await panel.evaluate(() => chrome.storage.local.get())).toEqual({});
 
+    await openTab(panel, "Settings");
     await panel.getByRole("button", { name: "Pair", exact: true }).click();
     await panel.getByRole("button", { name: "Connect" }).waitFor();
   } finally {
@@ -113,6 +115,7 @@ test("a paired Kavach is asked nothing until you press Pair again, and keeps its
   expect(command.output()).not.toContain("Your number");
   expect(await readKey()).toBe(oldKey);
 
+  await openTab(panel, "Settings");
   await panel.getByRole("button", { name: "Pair again" }).click();
   await panel.getByRole("button", { name: "Connect" }).click();
   const number = await command.number;

@@ -109,7 +109,7 @@ export async function startKavach({ pairNumberMs }: { pairNumberMs?: number } = 
     const panel = await openPanel();
     const connected = panel.locator("#status", { hasText: /^Connected$/ });
     // Opening the panel makes Kavach try at once, in case the server wasn't ready the first time.
-    while (!(await connected.waitFor({ timeout: 1000 }).then(() => true, () => false))) await panel.reload();
+    while (!(await connected.waitFor({ state: "attached", timeout: 1000 }).then(() => true, () => false))) await panel.reload();
     await panel.close();
     return agent;
   }

@@ -3,12 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <title>Kavach asks</title>
+    <link rel="stylesheet" href="../panel/look.css" />
     <link rel="stylesheet" href="../panel/panel.css" />
     <script type="module" src="approval.js"></script>
   </head>
-  <body>
-    <h1>Kavach</h1>
-    <section id="question" hidden></section>
-    <section id="turn" hidden></section>
+  <body data-state="quiet" data-view="now">
+    <header>
+      <img src="../icons/icon.svg" alt="" width="22" height="22" />
+      <h1>Kavach</h1>
+      <span id="state" role="status"></span>
+      <button id="lock" type="button" title="Lock now" hidden>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.500 9V6.500a3.500 3.500 0 0 1 7 0V9M5 9h10v7.500H5z" /></svg>
+        <span>Lock now</span>
+      </button>
+    </header>
+    <p id="announce" class="unseen" role="alert"></p>
+
+    <main id="view-now">
+      <section id="question" hidden></section>
+      <section id="turn" hidden></section>
+    </main>
   </body>
 </html>

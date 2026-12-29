@@ -1,84 +1,388 @@
-:root {
-  color-scheme: light dark;
-  font: 15px/1.5 system-ui, sans-serif;
+/* How each screen is laid out. The shared look is in look.css. */
+
+/* ---- Now: a card, what you need to know, and the buttons at the bottom ---- */
+
+#view-now > *,
+#question form {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
 }
 
-body {
-  margin: 16px;
+#view-now > :is(#question, #pass) {
+  width: 100%;
 }
 
-h1 {
-  font-size: 18px;
+:is(#question, #pass) :is(.card, .cards) {
+  margin: 0 var(--side);
 }
 
-button {
-  font: inherit;
-  padding: 6px 16px;
+.cards > .card {
+  margin: 0 !important;
 }
 
-pre {
-  display: block;
-  padding: 10px;
-  border: 1px solid GrayText;
-  border-radius: 6px;
-  font: 15px/1.5 monospace;
-  user-select: all; /* one click selects all of it */
+/* A question has the whole tab, so that nothing else is mistaken for part of it. */
+#question:not([hidden]) ~ * {
+  display: none;
 }
 
-h2 {
-  margin-top: 28px;
+.content {
+  display: grid;
+  gap: 8px;
+  padding: 20px var(--side) 12px;
+}
+
+.content > p:not(.quiet) {
+  color: #d3d8d4;
   font-size: 16px;
 }
 
-h3 {
-  margin: 0;
-  font-size: 15px;
+.content > .claim + .quiet {
+  margin-top: -5px;
 }
 
-form:not([hidden]) {
+.heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.heading-row button.main {
+  flex: none;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 14px;
+}
+
+/* The buttons and the note stay in view, and only what is above them scrolls. */
+.foot {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: 0 var(--side) 18px;
+  background: linear-gradient(transparent, var(--back) 14px);
+}
+
+.actions {
+  position: relative;
   display: grid;
-  gap: 10px;
-  justify-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 14px;
 }
 
-form p {
+/* A main button that stands alone, and a problem, are as wide as the panel. */
+.actions > :is(.problem, .main:not(.main ~ .main):not(:has(~ .main))),
+#pass .actions > button {
+  grid-column: 1 / -1;
+}
+
+.actions > .main {
+  min-height: 56px;
+}
+
+/* Over the end of the text, while there is more of it below. */
+.actions > .more {
+  display: none;
+  position: absolute;
+  inset: auto 0 calc(100% - 14px);
+  padding: 12px 0 6px;
+  background: linear-gradient(transparent, var(--back) 12px);
+  color: var(--gold);
+  font-size: 13px;
+  line-height: 1;
+  text-align: center;
+  pointer-events: none;
+}
+
+.has-more .actions > .more {
+  display: block;
+}
+
+.actions > .problem:empty {
+  display: none;
+}
+
+.actions + .quiet {
+  margin-top: 12px;
+}
+
+/* Yes and No stand side by side, and whatever comes after them has a line of its own. */
+#question > .foot .actions > :not(.main, .more) {
+  grid-column: 1 / -1;
+}
+
+main {
+  scroll-padding-bottom: 210px; /* so that the buttons don't cover the field you go to */
+}
+
+/* When the text is long, only the buttons stay, and the note scrolls with the text: see fit.ts. */
+.long .foot {
+  display: contents;
+}
+
+.long .actions {
+  position: sticky;
+  bottom: 0;
+  order: 1;
+  margin-top: auto;
+  padding: 14px var(--side) 18px;
+  background: linear-gradient(transparent, var(--back) 14px);
+}
+
+.long .actions + .quiet {
   margin: 0;
+  padding: 0 var(--side) 8px;
 }
 
-label {
+/* The full list of what a pass allows. */
+#question dl {
   display: grid;
-  gap: 4px;
-  width: 100%;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 4px 0 0;
 }
 
-input,
-textarea,
-select {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 6px;
-  font: inherit;
+#question :is(dt, dd) {
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
 }
 
-ul,
-ol {
+#question dt {
+  max-width: 80px;
+  padding-right: 14px;
+  color: var(--quiet);
+}
+
+#edit {
+  display: grid;
+  gap: 14px;
+  padding-top: 8px;
+}
+
+#activity li {
+  display: flex;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+#activity time {
+  flex: none;
+  min-width: 38px;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+#pass details p {
+  margin-bottom: 6px;
+}
+
+/* ---- The receipt, on paper ---- */
+
+#view-record {
+  gap: 0;
+}
+
+#receipt {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.paper {
+  position: relative;
+  isolation: isolate; /* so that the pattern stays behind the words */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  margin: 0 var(--side);
+  padding: 20px 20px 14px;
+  border-radius: 18px;
+  background: #f3f4f1;
+  color: #131514;
+}
+
+.paper .quiet {
+  color: #475049;
+}
+
+.rosette + .quiet {
+  font-weight: 600;
+  font-stretch: 118%;
+}
+
+.paper h2 {
+  margin-top: 20px;
+}
+
+.paper h2 + .quiet {
+  margin: 6px 0 12px;
+  font-size: 14px;
+}
+
+.paper .stopped {
+  margin: -6px 0 6px;
+  font-weight: 600;
+}
+
+.paper .link {
+  color: inherit;
+}
+
+.paper button:focus-visible,
+.paper summary:focus-visible {
+  outline-color: #131514;
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: 4fr 3fr 3fr;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 0;
+  border: solid #cfd4cf;
+  border-width: 1px 0;
+}
+
+.numbers div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.numbers dt {
+  color: #475049;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.numbers dd {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.paper section,
+.paper details {
+  padding: 10px 0;
+  border-bottom: 1px solid #dde1dd;
+}
+
+.paper h3,
+.paper summary {
   padding: 0;
-  list-style: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.paper li {
+  padding: 4px 0 0;
+}
+
+/* The title at the left, and what it is about at the right. More about it stands below, over the whole width. */
+.paper .beside,
+.paper .beside :is(ul, li) {
+  display: contents;
+}
+
+.paper .beside {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.paper .beside li > span:first-child {
+  grid-column: 2;
+  font-weight: 600;
+  text-align: right;
+}
+
+.paper .beside li:first-child > span:first-child {
+  grid-row: 1;
+}
+
+.paper .beside li > span:last-child {
+  grid-column: 1 / -1;
+  color: #475049;
+  font-size: 13px;
+  text-align: right;
+}
+
+.paper .answers li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.paper .answers li > span:last-child {
+  flex: none;
+  max-width: 50%;
+  font-weight: 600;
+  text-align: right;
+}
+
+.paper :is(.beside, .answers) .between {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.rosette {
+  position: absolute;
+  z-index: -1;
+  top: -118px;
+  right: -112px;
+  width: 230px;
+  fill: none;
+  stroke: #cdd8d0;
+  stroke-width: 0.8;
+}
+
+.paper .claim {
+  font-size: 14px;
+}
+
+.paper > .quiet:last-child {
+  margin-top: 12px;
+}
+
+/* ---- The screens that get their own design in the next step ---- */
+
+#pairing,
+#turn,
+#idle,
+#held,
+#create,
+#unlock,
+#your-vault,
+#all-activity,
+#backup,
+#connection {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 8px var(--side) 20px;
+}
+
+#view-now > :is(#held, #turn, #pairing) {
+  flex: none;
+}
+
+#view-settings > .link {
+  align-self: start;
+  margin-left: var(--side);
+}
+
+#login,
+#detail,
+#restore {
+  display: grid;
+  gap: 12px;
 }
 
 li {
-  margin-bottom: 14px;
-  overflow-wrap: anywhere; /* long addresses would otherwise widen the panel */
-}
-
-li button {
-  margin: 4px 8px 0 0;
-  padding: 2px 10px;
-}
-
-#suggestion:not(:empty) {
-  font: 15px/1.5 monospace;
-  user-select: all;
+  padding: 8px 0;
 }
 
 #record pre {
@@ -89,100 +393,12 @@ li button {
   overflow-wrap: anywhere;
 }
 
-#pass:not([hidden]),
-#pairing:not([hidden]),
-#question:not([hidden]),
-#held:not([hidden]) {
-  margin-bottom: 16px;
-  padding: 4px 16px 16px;
-  border: 2px solid light-dark(#b3261e, #f2b8b5);
-  border-radius: 8px;
-  overflow-wrap: anywhere;
+#suggestion:not(:empty) {
+  font: 15px/1.5 monospace;
+  user-select: all;
 }
 
-#pass.running {
-  border-color: light-dark(#1e6b3a, #a8dab5);
-}
-
-#pass h2,
-#pairing h2,
-#question h2,
-#held h2 {
-  margin-top: 8px;
-}
-
-fieldset {
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid GrayText;
-  border-radius: 6px;
-}
-
-label:has(input[type="checkbox"]) {
-  display: block;
-}
-
-input[type="checkbox"] {
-  width: auto;
-}
-
-blockquote {
-  max-height: 200px;
-  margin: 0;
-  overflow: auto;
-  font-size: 18px;
-}
-
-details form,
-details fieldset {
-  margin-top: 10px;
-}
-
-dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 4px 12px;
-  width: 100%;
-  margin: 0;
-}
-
-dt {
-  font-weight: 600;
-}
-
-dd {
-  min-width: 0; /* so that a long address breaks instead of widening the window */
-  margin: 0;
-}
-
-summary {
-  cursor: pointer;
-}
-
-/* Approve and Refuse. They stay at the bottom of the window while you scroll through a long request. */
-.actions {
-  position: sticky;
-  bottom: 0;
-  width: 100%;
-  padding: 10px 0;
-  border-top: 1px solid GrayText;
-  background: Canvas;
-}
-
-:root:has(.actions) {
-  scroll-padding-bottom: 100px; /* so that they don't cover the field you go to */
-}
-
-/* The agent's own words. The box shows where they start and end. */
-.claim {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px;
-  border: 1px dashed GrayText;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.problem {
-  color: light-dark(#b3261e, #f2b8b5);
+#to-settings {
+  flex: none;
+  margin: 0 var(--side) 12px;
 }

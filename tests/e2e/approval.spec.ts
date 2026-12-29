@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { refuse } from "../../shared/refusals.ts";
-import { approvalPages, approvalWindow, press, shareKavach } from "./shared.ts";
+import { approvalPages, approvalWindow, openTab, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 const { open, read, click } = shared;
@@ -25,26 +25,32 @@ test("approve in the panel", async () => {
   await expect(panel.locator("#record > li").first()).toContainText("you said yes");
 });
 
-test("a new question comes into view, also if you have scrolled down in the panel", async () => {
+test("a new question comes into view and to the keyboard, whichever tab you are in", async () => {
   await open("/click");
   const panel = await shared.kavach.openPanel();
   await panel.setViewportSize({ width: 360, height: 420 });
-  const toTheEnd = () => panel.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  const now = panel.locator("#view-now");
   const heading = panel.locator("#question h2").first();
 
-  await toTheEnd();
+  await openTab(panel, "Vault");
+  await panel.getByRole("form", { name: "Login", exact: true }).getByLabel("Name", { exact: true }).fill("half");
   const result = click("Delete account");
-  await expect(heading).toHaveText("Let the agent click this?");
+  await expect(heading).toHaveText("Let the agent press “Delete account”?");
   await expect(heading).toBeInViewport({ ratio: 1 });
-  await toTheEnd(); // you may still look at something else, although the panel refreshes every second
+  await expect(heading).toBeFocused(); // so what you were typing goes nowhere, and not to a button
+  await expect(panel.locator("#announce")).toHaveText("Kavach needs your answer to a question.");
+  await now.evaluate((main) => main.scrollTo(0, main.scrollHeight)); // the panel refreshes every second, and must not undo this
+  const where = await now.evaluate((main) => main.scrollTop);
   await panel.waitForTimeout(2500);
-  await expect(heading).not.toBeInViewport();
+  expect(await now.evaluate((main) => main.scrollTop)).toBe(where);
   await panel.locator("#question").getByRole("button", { name: "No" }).click();
   expect(await result).toEqual(refuse("declined"));
 
-  await toTheEnd();
+  await openTab(panel, "Vault");
+  await expect(panel.getByRole("form", { name: "Login", exact: true }).getByLabel("Name", { exact: true })).toHaveValue("half"); // still there
+  await openTab(panel, "Record");
   const pass = shared.agent.call("request_pass", { goal: "Buy the blue kettle", sites: [shared.site.home] });
-  await expect(heading).toHaveText("The agent asks for a pass");
+  await expect(heading).toHaveText("Allow this task?");
   await expect(heading).toBeInViewport({ ratio: 1 });
   await panel.getByRole("button", { name: "Refuse" }).click();
   expect(await pass).toEqual(refuse("declined"));
