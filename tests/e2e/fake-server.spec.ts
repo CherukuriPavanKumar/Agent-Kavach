@@ -54,6 +54,7 @@ test("a program that changes its half after seeing ours gets no number and no ke
   const hungUp = new Promise<void>((resolve) => {
     server = new WebSocketServer({ host: "127.0.0.1", port: kavach.port });
     server.on("connection", async (socket) => {
+      server?.close(); // to new connections only: Kavach looks again within 2 seconds, and would be "Pairing" once more
       const say = (message: LinkMessage) => socket.send(JSON.stringify(message));
       say({ t: "pair_offer", fingerprint: await fingerprint(mine.half), sealed: newNonce() });
       socket.on("message", (data) => {
