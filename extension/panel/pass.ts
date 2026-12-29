@@ -15,7 +15,7 @@ const box = document.querySelector<HTMLElement>("#pass")!;
 keepFitting(box);
 let shown = "";
 let shownPass: string | undefined; // its ID
-let wasAsked = false; // whether a gold card stood here just now
+let wasAsked = false; // whether a gold card stood here before this pass
 
 /** Emerald is only for a state that is "working". A pass that goes on in any other state gets a plain card. */
 export function showPass({ pass, stopped, vault, receipt, question }: PanelAnswer, state: State): void {
@@ -28,7 +28,8 @@ export function showPass({ pass, stopped, vault, receipt, question }: PanelAnswe
     box.replaceChildren(...(pass ? describe(pass, state, wasAsked && pass.id !== shownPass) : hasEnded ? describeEnd(receipt !== undefined) : []));
     shownPass = pass?.id;
   }
-  wasAsked = question?.question.kind === "pass";
+  // After "Approve" there can be a moment without the question and without the pass, which doesn't count.
+  if (question || pass) wasAsked = question?.question.kind === "pass";
   if (pass) box.querySelector(".jade .card-label, .plain .card-label")!.textContent = timeLeft(pass);
 }
 

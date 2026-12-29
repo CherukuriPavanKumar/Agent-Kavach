@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { test, expect, type Locator, type Page as BrowserPage } from "@playwright/test";
 import { refuse } from "../../shared/refusals.ts";
-import { APPROVE_BUT_ASK, APPROVE_FORMS, openTab, shareKavach } from "./shared.ts";
+import { APPROVE_BUT_ASK, APPROVE_FORMS, approvalWindow, openTab, press, shareKavach } from "./shared.ts";
 
 const shared = shareKavach();
 const LONG = `https://accounts.${"shop-with-a-very-long-name.".repeat(6)}example:8443`;
@@ -154,6 +154,27 @@ test("emerald only while the pass is really on, and Stop now works while it pour
   await expect(emerald(panel)).toHaveCount(0);
 });
 
+test("emerald pours over the gold, also if the panel looks between the question and the pass", async () => {
+  const result = request();
+  const panel = await shared.kavach.openPanel();
+  await expect(panel.locator("#question .gold")).toBeVisible();
+  await panel.evaluate(() => { // the first look after "Approve" comes before the pass has begun
+    const real = chrome.runtime.sendMessage.bind(chrome.runtime) as (request: { do: string }) => Promise<{ question?: object }>;
+    let isDone = false;
+    const early = async (request: { do: string }) => {
+      const answer = await real(request);
+      if (isDone || request.do !== "status" || answer.question) return answer;
+      isDone = true;
+      return { ...answer, pass: undefined };
+    };
+    chrome.runtime.sendMessage = early as typeof chrome.runtime.sendMessage;
+  });
+  await panel.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(emerald(panel)).toBeVisible();
+  await expect(panel.locator(".pour")).toHaveCount(1);
+  expect(await result).toMatchObject({ status: "approved" });
+});
+
 test("a receipt doesn't open over the vault while you are busy there", async () => {
   await shared.givePass({});
   const panel = await shared.kavach.openPanel();
@@ -273,13 +294,14 @@ test("letters keep their true width, so the spaces between words are even", asyn
     await document.fonts.ready;
     const text = document.createElement("p");
     text.textContent = "m".repeat(100);
-    text.style.cssText = "position: absolute; font-size: 16px; white-space: nowrap";
+    // Mona Sans draws big letters a little narrower on purpose. That isn't rounding, so it is off here.
+    text.style.cssText = "position: absolute; font-size: 16px; white-space: nowrap; font-optical-sizing: none";
     document.body.append(text);
     const small = text.getBoundingClientRect().width;
     text.style.fontSize = "160px"; // so big that rounding to whole pixels doesn't matter
     return { small, true: text.getBoundingClientRect().width / 10 };
   });
-  expect(Math.abs(widths.small - widths.true) / widths.true).toBeLessThan(0.01);
+  expect(Math.abs(widths.small - widths.true) / widths.true).toBeLessThan(0.005);
 });
 
 test("your turn: the warning comes before the agent's words, and Stop now and Lock now stay in reach", async () => {
@@ -317,4 +339,66 @@ test("every screen without a list says so, and none is wider than the panel", as
   await openTab(panel, "Settings");
   await panel.getByRole("button", { name: "Back", exact: true }).click();
   await expect(panel.locator("#view-vault")).toBeVisible(); // where you came from
+});
+
+// ---- Found in real Chrome: on an extension's own pages it makes the text of <body> 75% as big, in another font ----
+
+/** How wide a button's words are drawn, and how wide they are in our font at the given size. */
+function drawnWidth(button: Locator, size: number) {
+  return button.evaluate(async (one, size) => {
+    await document.fonts.ready;
+    const text = document.createTreeWalker(one, NodeFilter.SHOW_TEXT);
+    while (text.nextNode() && !text.currentNode.textContent!.trim());
+    const range = document.createRange();
+    range.selectNodeContents(text.currentNode);
+    const same = document.createElement("span");
+    same.textContent = text.currentNode.textContent;
+    same.style.cssText = `position: absolute; white-space: nowrap; font: ${getComputedStyle(one).fontWeight} ${size}px "Mona Sans"`;
+    document.body.append(same);
+    const widths = { drawn: range.getBoundingClientRect().width, right: same.getBoundingClientRect().width };
+    same.remove();
+    return widths;
+  }, size);
+}
+
+/** Every text on show that is smaller than our smallest size, or not in our font. */
+function wrongTexts(page: BrowserPage): Promise<string[]> {
+  return page.evaluate(() => {
+    const text = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const wrong: string[] = [];
+    while (text.nextNode()) {
+      const parent = text.currentNode.parentElement!;
+      if (!text.currentNode.textContent!.trim() || !parent.checkVisibility()) continue;
+      const { fontSize, fontFamily } = getComputedStyle(parent);
+      if (parseFloat(fontSize) < 13 || !fontFamily.startsWith('"Mona Sans"')) wrong.push(`${text.currentNode.textContent!.trim()}: ${fontSize} ${fontFamily}`);
+    }
+    return wrong;
+  });
+}
+
+test("text without a size of its own is as big as in the design, and in our font", async () => {
+  const panel = await shared.kavach.openPanel();
+  await openTab(panel, "Vault");
+  await panel.getByRole("button", { name: "Add a login" }).click();
+  const tabs = ["Now", "Vault", "Record"].map((name) => panel.locator("#tabs").getByRole("button", { name }));
+  const buttons = [panel.locator("#login").getByRole("button", { name: "Cancel" }), panel.locator("#lock span"), ...tabs];
+  for (const button of buttons) {
+    await expect(button).toBeVisible();
+    const { drawn, right } = await drawnWidth(button, 14);
+    expect(Math.abs(drawn - right), `${await button.textContent()}: ${drawn} wide instead of ${right}`).toBeLessThan(0.5);
+  }
+  expect(await wrongTexts(panel), "Add a login").toEqual([]);
+  await buttons[0]!.click(); // the form would stay over the vault
+  for (const tab of ["Now", "Vault", "Record", "Settings"] as const) {
+    await openTab(panel, tab);
+    expect(await wrongTexts(panel), tab).toEqual([]);
+  }
+  await panel.close();
+
+  const result = request();
+  const window = await approvalWindow(shared.kavach);
+  await expect(window.locator("#question .card")).toBeVisible();
+  expect(await wrongTexts(window)).toEqual([]);
+  await press(window, "Refuse");
+  expect(await result).toEqual(refuse("declined"));
 });
