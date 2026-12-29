@@ -24,6 +24,7 @@ export class ExtensionLink {
   #results = new Map<string, (result: ToolResult) => void>(); // requests still waiting, by requestId
   #events = new EventEmitter(); // "connected", when the extension has proved itself
   #closing = new AbortController();
+  #lastRead: Promise<unknown> = Promise.resolve(); // of the key file
 
   constructor({ port = serverPort(), onRawMessage = () => {} }: Options = {}) {
     this.#port = port;
@@ -41,7 +42,7 @@ export class ExtensionLink {
   async send(request: ToolRequest, signal: AbortSignal): Promise<ToolResult> {
     try {
       // Without a key we don't listen, so the setup command can use the port.
-      if (!(await readKey())) return refuse("not_paired");
+      if (!(await this.#readKeyInTurn())) return refuse("not_paired");
       if (!(await this.#listen())) return refuse("busy");
       const extension = this.#extension ?? (await this.#waitForExtension(signal));
       if (signal.aborted) return refuse("cancelled");
@@ -50,6 +51,13 @@ export class ExtensionLink {
     } catch {
       return refuse("internal");
     }
+  }
+
+  /** One after another. Reading a file can take longer for one request than for the next, which would then overtake it. */
+  #readKeyInTurn(): Promise<string | null> {
+    const reading = this.#lastRead.then(readKey);
+    this.#lastRead = reading.catch(() => {}); // a problem with one read doesn't stop the next
+    return reading;
   }
 
   async close(): Promise<void> {

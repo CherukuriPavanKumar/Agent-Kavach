@@ -79,6 +79,23 @@ test("a request goes to the extension and its result comes back", async (t) => {
   assert.deepEqual(await answer, refuse("locked"));
 });
 
+// An agent may send a "fill" and a "click" at once, and the click must not come first.
+test("requests sent at the same time arrive in the order they were sent", async (t) => {
+  const { link, port } = await startLink(t);
+  const wanted = Array.from({ length: 300 }, (_, i) => i + 1);
+  const early = wanted.slice(0, 100).map((id) => link.send({ tool: "click", id }, never)); // the extension isn't there yet
+  const client = await connectFully(t, port);
+  const late = wanted.slice(100).map((id) => link.send({ tool: "click", id }, never));
+  const arrived: number[] = [];
+  while (arrived.length < wanted.length) {
+    const { request, requestId } = await client.next("request");
+    arrived.push((request as { id: number }).id);
+    client.say({ t: "result", requestId, result: refuse("locked") });
+  }
+  assert.deepEqual(arrived, wanted);
+  await Promise.all([...early, ...late]);
+});
+
 test("refuses a wrong origin", async (t) => {
   const { port } = await startLink(t);
   const { socket } = openClient(t, port, "https://evil.example");
