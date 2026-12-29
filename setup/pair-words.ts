@@ -1,8 +1,8 @@
 // What the terminal says while pairing.
 import type { PairNote } from "../server/pair.ts";
 
-export const numberText = (number: string) =>
-  `\n  Your number is  ${number}\n\nType it in Kavach's panel. It works once, for 2 minutes. Don't give it to anybody.`;
+export const numberText = (number: string) => `  Your number is  ${number}`;
+export const numberHelp = "\nType it in Kavach's panel. It works once, for 2 minutes. Don't give it to anybody.";
 
 export const connectText = 'In Kavach\'s panel, press "Connect". This window then shows a number.';
 

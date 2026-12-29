@@ -16,9 +16,9 @@ export type Finding = { state: "fine" | "note" | "problem"; text: string };
 const connections: Record<Connection, Finding> = {
   connected: { state: "fine", text: "Pairing: the browser and this computer are connected" },
   busy: { state: "note", text: `Pairing: can't be checked now, because port ${PORT} is in use. Usually that is an agent using Kavach, which is fine. If no agent is running, restart the computer` },
-  no_key: { state: "problem", text: "Pairing: not paired yet. Run setup again, and follow it in Kavach's panel" },
-  wrong_key: { state: "problem", text: "Pairing: the browser is paired with another key, or not at all. Run setup again to pair" },
-  nobody: { state: "problem", text: "Pairing: the browser didn't answer. Start it, open Kavach's panel, and look for Kavach at chrome://extensions" },
+  no_key: { state: "problem", text: "Pairing: not paired yet. Run setup again" },
+  wrong_key: { state: "problem", text: "Pairing: the browser is paired with another key, or not at all. Run setup again" },
+  nobody: { state: "problem", text: "Pairing: the browser didn't answer. Open Kavach in it, then run this again" },
 };
 
 /** Everything that can be checked. "connection" is given if the caller has just checked it. */

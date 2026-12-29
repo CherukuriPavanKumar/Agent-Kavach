@@ -11,6 +11,7 @@ export type Choice = { rules: boolean; sandbox: boolean };
 
 export type Plan = {
   files: string[]; // new or different ones
+  isUpdate: boolean; // setup put an earlier Kavach there
   entry: { now: unknown; wanted: ClaudeEntry } | null; // null if Claude Code isn't here, or has it already
   rules: string[]; // not there yet
   sandbox: { isWanted: boolean; inTheWay: string[] };
@@ -46,7 +47,8 @@ export async function readSettings({ claudeSettings }: Places): Promise<Settings
 export async function makePlan(computer: Computer, record: SetupRecord | null): Promise<Plan> {
   const { places, claude, pack } = computer;
   const files = await filesToChange(pack, places.kavach, (record ?? emptyRecord("")).files);
-  if (!claude) return { files, entry: null, rules: [], sandbox: { isWanted: false, inTheWay: [] } };
+  const isUpdate = (record?.files.length ?? 0) > 0;
+  if (!claude) return { files, isUpdate, entry: null, rules: [], sandbox: { isWanted: false, inTheWay: [] } };
 
   const now = await readEntry(places);
   const wanted = entryFor(places);
@@ -56,6 +58,7 @@ export async function makePlan(computer: Computer, record: SetupRecord | null): 
   const isWanted = !computer.sandboxProblem && JSON.stringify(sandbox.added) !== JSON.stringify(NOTHING_ADDED);
   return {
     files,
+    isUpdate,
     entry: sameEntry(now, wanted) ? null : { now, wanted },
     rules: rules.added.deny,
     sandbox: { isWanted, inTheWay: sandbox.inTheWay },
@@ -71,7 +74,7 @@ const commandOf = (entry: unknown) => {
 export function summarise(plan: Plan, computer: Computer): string[] {
   const { places } = computer;
   const lines: string[] = [];
-  if (plan.files.length > 0) lines.push(`Copy Kavach to ${short(places.kavach, places)}`);
+  if (plan.files.length > 0) lines.push(`${plan.isUpdate ? "Update Kavach in" : "Copy Kavach to"} ${short(places.kavach, places)}`);
   if (plan.entry) {
     const { now } = plan.entry;
     const file = short(places.claudeConfig, places);

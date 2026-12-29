@@ -144,6 +144,16 @@ test("with only the optional sandbox missing, the second time asks nothing", asy
   assert.equal(me.asked.length, 1);
 });
 
+test("a newer Kavach is called an update", async (t) => {
+  const me = await person(t, { claude: null });
+  me.answers.push("Install", "Install");
+  await install(me.terminal, me.computer);
+  await writeFile(path.join(me.places.kavach, "server.mjs"), "an older one");
+  me.forget();
+  await install(me.terminal, me.computer);
+  assert.match(me.text(), /Update Kavach in ~/);
+});
+
 test("after an interrupted setup, the next one does only what is left", async (t) => {
   if (!claude) return t.skip("Claude Code isn't installed here");
   const me = await person(t);
@@ -288,6 +298,10 @@ test("doctor finds what is wrong, and never shows the key", async (t) => {
   };
   assert.equal(await look(), "");
   assert.match((await examine(me.computer, "wrong_key")).map(({ text }) => text).join("\n"), /pairing/i);
+  for (const connection of ["no_key", "wrong_key", "nobody"] as const) { // what happened, and one thing to do
+    const [problem] = (await examine(me.computer, connection)).filter(({ state }) => state === "problem");
+    assert.equal(problem!.text.split(". ").length, 2, problem!.text);
+  }
 
   await rm(path.join(me.places.kavach, "server.mjs"));
   assert.match(await look(), /server\.mjs|missing/);

@@ -30,7 +30,7 @@ export async function install(terminal: Terminal, computer: Computer): Promise<b
     terminal.say("Everything is installed already.");
     return true;
   }
-  terminal.say(`Found Node ${node}, ${browserNames(browsers)}${claude ? " and Claude Code" : ""}.`);
+  terminal.say(`Found: ${[`Node ${node}`, ...browsers.map((browser) => browserNames([browser])), ...(claude ? ["Claude Code"] : [])].join(", ")}`);
   if (!claude) terminal.say(noClaudeText(computer));
   const choice = await ask(terminal, computer, plan);
   if (!choice) {

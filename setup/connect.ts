@@ -7,7 +7,7 @@ import { STEPS, stepNumber } from "../shared/start.ts";
 import type { Browser } from "./browsers.ts";
 import { usableBrowsers, type Computer } from "./computer.ts";
 import { copyText, extensionsPage, isRunning, openExtensionsPage } from "./desktop.ts";
-import { noteWords, numberText, tooManyText } from "./pair-words.ts";
+import { noteWords, numberHelp, numberText, tooManyText } from "./pair-words.ts";
 import { pathIn } from "./plan.ts";
 import type { System } from "./places.ts";
 import type { Terminal } from "./terminal.ts";
@@ -88,6 +88,11 @@ export async function connectBrowser(terminal: Terminal, computer: Computer, opt
     terminal.say(isAway && (await isClosed()) ? closedText() : noteWords[what]);
   };
 
+  const showNumber = (number: string) => {
+    terminal.heading(numberText(number));
+    terminal.say(numberHelp);
+  };
+
   let saidBusy = false;
   try {
     while (!signal.aborted) {
@@ -96,7 +101,7 @@ export async function connectBrowser(terminal: Terminal, computer: Computer, opt
         continue;
       }
       if (connection !== "no_key" && connection !== "wrong_key") break;
-      const result = await pair({ signal, onNumber: (number) => terminal.say(numberText(number)), onNote: (what) => void note(what) });
+      const result = await pair({ signal, onNumber: showNumber, onNote: (what) => void note(what) });
       if (result === "busy") {
         if (!saidBusy) terminal.say("\nAnother program is using Kavach's connection. Usually that is Claude Code.\nClose Claude Code, and setup goes on.");
         saidBusy = true;
@@ -129,14 +134,14 @@ function addSteps({ browser, folder, isCopied, opened, system }: Add): string {
     mac: "press Cmd+Shift+G, then Cmd+V, then Enter, and then Select",
     windows: 'press Ctrl+V beside "Folder:", then "Select Folder"',
   };
-  return `Browsers let only you add an extension, so this part is yours:
+  return `\nBrowsers let only you add an extension, so this part is yours:
 
   1. ${go[opened]}
   2. Turn on "Developer mode", at the top right
   3. Press "Load unpacked", and choose this folder:
 
        ${folder}
-${isCopied ? `\n     It is copied already: ${paste[system]}\n` : ""}
+${isCopied ? `\n     It is copied already. In the window that opens, ${paste[system]}\n` : ""}
   4. Kavach's page opens. Press "Open Kavach" there`;
 }
 

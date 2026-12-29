@@ -1,11 +1,11 @@
 // npm run pair: for developers. Everybody else uses the setup command, which also pairs.
 import { pair } from "../server/pair.ts";
-import { noteWords, numberText, tooManyText } from "../setup/pair-words.ts";
+import { noteWords, numberHelp, numberText, tooManyText } from "../setup/pair-words.ts";
 
 console.log('Open Kavach\'s side panel in your browser, and press "Connect" there. If it is paired already, press "Pair again" first.');
 const result = await pair({
   signal: AbortSignal.timeout(5 * 60_000),
-  onNumber: (number) => console.log(numberText(number)),
+  onNumber: (number) => console.log(`\n${numberText(number)}\n${numberHelp}`),
   onNote: (note) => console.log(noteWords[note]),
 });
 const words = {

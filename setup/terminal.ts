@@ -11,7 +11,7 @@ export type Terminal = {
 
 export const terminal: Terminal = {
   say: (text = "") => console.log(text),
-  heading: (text) => console.log(process.stdout.isTTY && !process.env.NO_COLOR ? `\n\x1b[1m${text}\x1b[0m\n` : `\n${text}\n`),
+  heading: (text) => console.log(process.stdout.isTTY && !process.env.NO_COLOR ? `\n\x1b[1m${text}\x1b[0m` : `\n${text}`),
 
   async choose(question, options) {
     console.log(`\n${question}`);
