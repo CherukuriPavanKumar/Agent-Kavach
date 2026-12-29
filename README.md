@@ -38,16 +38,22 @@ The agent has 8 tools: `open_page`, `read_page`, `click`, `fill`, `press_enter`,
 
 ## Setup
 
-You need Node 22 or newer, and Chrome 140 or newer. Brave works too.
+**The new setup is tested automatically on Linux, Windows and macOS, but nobody has tried it by hand yet.**
 
-**1. Get the package.** It isn't on npm yet, so build it once from this folder. This step needs Node 26:
+You need Git, [Node](https://nodejs.org) 26 or newer, and Chrome 140 or newer. Brave works too.
+
+**1. Download Kavach and build it:**
 
 ```
+git clone https://github.com/CherukuriPavanKumar/Agent-Kavach.git
+cd Agent-Kavach
 npm install
 npm run package
 ```
 
-**2. Run setup,** in your own terminal:
+Kavach isn't on npm. If you find a package with its name there, it isn't ours.
+
+**2. Run setup** in the same folder, in your own terminal:
 
 ```
 npx file:dist/agent-kavach-2.0.0.tgz setup
@@ -65,13 +71,13 @@ Start Claude Code again, and try something safe: *"Open https://example.com with
 
 | Afterwards | |
 |---|---|
-| `node ~/Kavach/kavach.mjs doctor` | Finds common problems. It changes nothing. |
-| `node ~/Kavach/kavach.mjs undo` | Removes what setup added. Your vault, the pairing key and the extension stay. |
-| Setup again | Is safe. It keeps your vault and pairing. After an update, reload Kavach at `chrome://extensions`. |
+| `node "$HOME/Kavach/kavach.mjs" doctor` | Finds common problems. It changes nothing. |
+| `node "$HOME/Kavach/kavach.mjs" undo` | Removes what setup added. Your vault, the pairing key and the extension stay. |
+| Setup again | Is safe. It keeps your vault and pairing. To update, run `git pull`, then steps 1 and 2 again without the download, and reload Kavach at `chrome://extensions`. |
 
 | System | How well it is tested |
 |---|---|
-| Linux | Tested automatically. Kavach itself also by hand, but this new setup not yet |
+| Linux | The new setup: tested automatically, not yet by hand. Kavach itself: both |
 | Windows, macOS | Tested automatically, not yet by hand |
 | Claude Code in WSL, with Chrome on Windows | Not supported yet. Setup notices it and says so. |
 

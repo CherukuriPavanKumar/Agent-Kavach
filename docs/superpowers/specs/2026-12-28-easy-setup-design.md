@@ -1,6 +1,6 @@
 # Easy setup: design
 
-Status: agreed on 2026-12-28. Changed on the same day: the user types the number, instead of comparing it. Built on the branch `setup`.
+Status: agreed on 2026-12-28. Changed on the same day: the user types the number, instead of comparing it. Built.
 
 **Goal:** a stranger can install Kavach with one command, by adding the extension and choosing a passphrase. No building, and only 6 digits to type.
 
