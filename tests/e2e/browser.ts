@@ -1,4 +1,4 @@
-import { chromium, type BrowserContext } from "@playwright/test";
+import { chromium, errors, type BrowserContext } from "@playwright/test";
 
 // Run with KAVACH_BROWSER=chrome or =brave to use the one installed here, always with a temporary profile.
 const installed = { chrome: { channel: "chrome" }, brave: { executablePath: "/usr/bin/brave-browser" } }[
@@ -10,6 +10,17 @@ const popupBlocker = "--disable-popup-blocking";
 
 /** Starts a browser that has only the given unpacked extension loaded. Without a profile, it is a fresh one. */
 export async function launchWithExtension(dir: string, profile = "") {
+  try {
+    return await launchOnce(dir, profile);
+  } catch (error) {
+    if (!(error instanceof errors.TimeoutError)) throw error;
+    // Seen on GitHub's Windows, before a test had begun. If the worker is broken, the second start fails too.
+    console.warn("The extension's worker didn't start in time, so the browser is started once more.");
+    return launchOnce(dir, profile);
+  }
+}
+
+async function launchOnce(dir: string, profile: string) {
   const context = installed ? await launchInstalled(dir, profile) : await launchChromium(dir, profile);
   try {
     const worker =
