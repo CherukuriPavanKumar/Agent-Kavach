@@ -1,6 +1,6 @@
 # Easy setup: design
 
-Status: agreed on 2026-12-28. Changed on the same day: the user types the number, instead of comparing it. Built.
+Status: agreed on 2026-12-28. Changed on the same day: the user types the number, instead of comparing it. Built. Version 2.1.0 made it shorter: see "Changed in 2.1.0" at the end, which counts where it differs.
 
 **Goal:** a stranger can install Kavach with one command, by adding the extension and choosing a passphrase. No building, and only 6 digits to type.
 
@@ -91,3 +91,23 @@ Nothing is published. The package is marked private, so that `npm publish` refus
 5. The workflow for Linux, Windows and macOS, and the README
 
 Each starts with its tests, in temporary folders. The full suites run once at the end.
+
+## Changed in 2.1.0
+
+**Goal:** somebody who has never seen Kavach runs one command, and always sees one thing to do next.
+
+| Step | Where | What the user does |
+|---|---|---|
+| 1 of 4: Install | Terminal | Reads the changes, and agrees |
+| 2 of 4: Add Kavach to your browser | Browser | Loads the folder, and presses "Open Kavach" on the page that opens |
+| 3 of 4: Connect | Panel | Presses "Connect", and types the 6 digits |
+| 4 of 4: Choose a passphrase | Panel | Chooses it |
+
+- **One file.** `npx` downloads the package from a GitHub release and starts it. The address contains the version, because npx keeps what it downloaded from an address and wouldn't notice a new file there. `--allow-remote=root` is needed since npm 12, which otherwise refuses addresses.
+- **One question.** Setup lists every change in short, and asks once. The exact paths and rules, the sandbox, and installing without the rules are behind "Show details and other choices".
+- **The browser's part.** Setup copies the folder's path and starts the browser. Chrome ignores `chrome://extensions` from another program on Linux, so there the user types it into the empty tab. By Chromium's source it is the same on Windows, and works on macOS. Neither was tried.
+- **Welcome page.** It opens only when Chrome reports a new install, and there is no vault or pairing. A press on its button may open the side panel, so no permission was added.
+- **The steps follow each other.** Setup notices when the panel opens, and the panel notices when setup runs. A new user can choose a passphrase only after connecting. A backup can be restored before that, under "Settings and backup".
+- **"Connect" stays a press of its own,** because the threat model promises it.
+- **The end.** Until an agent has connected for the first time, the panel shows only one sentence to paste into Claude Code.
+- **Problems** say what happened and one thing to do. Running setup again skips what is done.

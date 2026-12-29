@@ -2,12 +2,12 @@
 
 Kavach is a privacy layer between an AI agent and the user's own Chrome. The agent asks for actions; Kavach does them, hides personal data, and types passwords itself.
 
-Versions 1 and 2 are built. New work starts only when the user asks for it.
+Version 2.1.0 is built. New work starts only when the user asks for it.
 
 - Design (the authority): `docs/superpowers/specs/2026-12-27-agent-kavach-v2-design.md`. For anything it doesn't mention: `docs/superpowers/specs/2026-12-26-agent-kavach-design.md`
-- Design of the easy setup: `docs/superpowers/specs/2026-12-28-easy-setup-design.md`
-- Why, and the acceptance criteria: `docs/kavach-v2-brief.md`. Promises: `docs/threat-model.md`
-- Plan of version 2, for its history: `docs/superpowers/plans/2026-12-27-agent-kavach-v2.md`
+- Design of the setup: `docs/superpowers/specs/2026-12-28-easy-setup-design.md`. Its last part, "Changed in 2.1.0", counts where it differs.
+- Promises: `docs/threat-model.md`. Decisions and their reasons: `docs/architecture.md`
+- Building and making a release: `CONTRIBUTING.md`
 - Small known problems: `docs/later.md`. Testing by hand: `docs/v2-testing.md`
 
 ## How we work
@@ -18,7 +18,7 @@ Versions 1 and 2 are built. New work starts only when the user asks for it.
 - Run the closest tests while working, and the full logic and browser suites once at the end. Commit only when all pass.
 - No subagents unless asked.
 - Check current Chrome and MCP docs before relying on how they behave.
-- Commit locally on `v2`. Never push or merge.
+- Commit locally, on a branch and not on `main`. Never push, merge or publish.
 - Fix a bug at once only if it could mislead the agent, leak data or repeat an action. Put others in `docs/later.md`.
 - Don't change Kavach or a bench task just to improve a score.
 - A changed test is explained in its commit. Never weaken a password check, or a promise in the threat model. If a feature conflicts with one, stop and ask.
@@ -41,7 +41,8 @@ Versions 1 and 2 are built. New work starts only when the user asks for it.
 | `npm run e2e` | Tests in a real browser |
 | `npm run test:setup` | Tests of setup, doctor and undo, in temporary folders |
 | `npm run build` | Build the extension into `dist/extension` |
-| `npm run package` | Build and pack what users get. Nothing is published. |
+| `npm run package` | Build the one file that users get, `dist/agent-kavach-<version>.tgz`. Nothing is published. |
 | `npm run pair` | Pair the server with the extension, without the rest of setup |
 | `npm run bench` | Compare Kavach with the Playwright MCP server |
+| `npm run try` | Run setup as a new user would, apart from your own Chrome, vault and Claude Code. Only on Linux. |
 | `npm run site` | Start the practice site, to try Kavach by hand |

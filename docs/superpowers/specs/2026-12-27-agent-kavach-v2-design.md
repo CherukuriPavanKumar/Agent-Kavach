@@ -2,7 +2,7 @@
 
 Status: approved on 2026-12-27. Changed on 2026-12-28, after you tested version 2 by hand: what you type in your turn is hidden (section 7), and fewer questions about forms (sections 4, 5 and 7).
 
-This builds on the [version 1 design](2026-12-26-agent-kavach-design.md). Anything not mentioned here stays as it is in version 1. The [version 2 brief](../../kavach-v2-brief.md) says what to build and why. Where this document differs from the brief, the user agreed on 2026-12-27.
+This builds on the [version 1 design](2026-12-26-agent-kavach-design.md). Anything not mentioned here stays as it is in version 1.
 
 Items marked **[call]** are details settled while writing. Section 13 lists them for you to check.
 

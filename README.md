@@ -116,6 +116,6 @@ Read more: [design](docs/superpowers/specs/2026-12-27-agent-kavach-v2-design.md)
 | Windows | Yes | Not yet |
 | macOS | Yes | Not yet |
 
-Found a problem? [Open an issue](https://github.com/CherukuriPavanKumar/Agent-Kavach/issues).
+Found a problem? [Open an issue](https://github.com/CherukuriPavanKumar/Agent-Kavach/issues). For a security problem, see [SECURITY.md](SECURITY.md).
 
 <p align="center"><sub><i>Kavach</i> means armour.</sub></p>

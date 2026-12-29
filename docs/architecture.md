@@ -270,3 +270,13 @@ Status: decided on 2026-12-28. The [design](superpowers/specs/2026-12-28-easy-se
 - **The price:** a person can still type a number that somebody else gives them.
 - **Rejected:** a key file inside the extension's folder. It needs no digits, but then nothing shows who made the key.
 - Existing pairings stay valid.
+
+## Decision 14: a setup in four steps
+
+Status: decided on 2026-12-29. [Changed in 2.1.0](superpowers/specs/2026-12-28-easy-setup-design.md#changed-in-210) has the details.
+
+- Users get one file from a GitHub release, and one command that downloads and starts it. The terminal and the panel count the same four steps.
+- The extension opens a welcome page once, because Chrome hides a new extension behind the puzzle icon.
+- A new user connects first and chooses a passphrase afterwards. So the panel always has one thing to do next.
+- **The price:** the command is long, because it names the exact version. A short one needs the npm registry or the Chrome Web Store.
+- **Rejected:** connecting without a press on "Connect". The threat model promises that press.
