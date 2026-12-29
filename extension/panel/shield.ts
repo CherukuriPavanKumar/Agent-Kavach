@@ -16,6 +16,23 @@ export function shield(hasTick: boolean): SVGSVGElement {
   return picture;
 }
 
+/** The big shield above a screen that has no card. Every element with "data-shield" gets one, in "gold" or "plain". */
+export function drawShields(): void {
+  for (const box of document.querySelectorAll<HTMLElement>("[data-shield]")) box.replaceWith(bigShield(box.dataset.shield as "gold" | "plain"));
+}
+
+export function bigShield(name: "gold" | "plain"): HTMLElement {
+  const id = `metal-${++count}`;
+  const stops = [["0", "#f6e5bd"], ["0.35", "#cfaa64"], ["0.55", "#f0dbab"], ["1", "#a9803b"]] as const;
+  const metal = draw("linearGradient", { id, x2: "1", y2: "1" }, ...stops.map(([offset, color]) => draw("stop", { offset, "stop-color": color })));
+  const picture = shield(false);
+  picture.prepend(metal, draw("path", { d: OUTLINE, class: "body", ...(name === "gold" ? { fill: `url(#${id})` } : {}) }));
+  const box = document.createElement("div");
+  box.className = `hero ${name}`;
+  box.append(picture);
+  return box;
+}
+
 /** The same pattern without a shield, for the corner of the receipt. */
 export function rosette(): SVGSVGElement {
   const turns = Array.from({ length: 24 }, (_, i) => i * 7.5);

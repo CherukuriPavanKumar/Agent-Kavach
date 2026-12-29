@@ -80,7 +80,7 @@ test("a new user: install, add the extension, type the number, choose a passphra
   const key = await readKey();
   await panel.getByLabel("New passphrase").fill(PASSPHRASE);
   await panel.getByLabel("Type it again").fill(PASSPHRASE);
-  await panel.getByRole("button", { name: "Create vault" }).click();
+  await panel.getByRole("button", { name: "Create my vault" }).click();
   await panel.getByRole("button", { name: "Lock now" }).waitFor();
 
   const findings = await examine(computer, "connected");
@@ -120,7 +120,7 @@ test("a vault and pairing from another folder stay when the extension is loaded 
   expect(await result).toBe("connected");
   await panel.getByLabel("New passphrase").fill(PASSPHRASE);
   await panel.getByLabel("Type it again").fill(PASSPHRASE);
-  await panel.getByRole("button", { name: "Create vault" }).click();
+  await panel.getByRole("button", { name: "Create my vault" }).click();
   await panel.getByRole("button", { name: "Lock now" }).waitFor();
   const key = await readFile(path.join(computer.places.keyFolder, "pairing.key"), "utf8");
   await browser.close();

@@ -1,7 +1,7 @@
 // The small window that asks you something, or tells you that it is your turn, when the side panel is closed.
 import type { PanelAnswer } from "../panel-messages.ts";
 import { act, onAnswer } from "../panel/ask.ts";
-import { showState } from "../panel/header.ts";
+import { showState, showTrouble } from "../panel/header.ts";
 import { stateOf } from "../panel/state.ts";
 import { showQuestion } from "./question.ts";
 import { showTurn } from "./turn.ts";
@@ -10,6 +10,7 @@ const lock = document.querySelector<HTMLButtonElement>("#lock")!;
 
 function show(answer: PanelAnswer): void {
   if (!answer.question && !answer.turn) return window.close(); // answered, taken back or too late
+  showTrouble(false);
   showState(stateOf(answer));
   lock.hidden = answer.vault !== "unlocked";
   showQuestion(answer.question, answer.pass !== undefined);
@@ -18,5 +19,12 @@ function show(answer: PanelAnswer): void {
 
 onAnswer(show);
 lock.addEventListener("click", () => void act({ do: "lock" }));
-void act({ do: "status" });
-setInterval(() => void act({ do: "status" }).catch(() => {}), 1000); // the next try may work
+
+function refresh(): void {
+  act({ do: "status" }).catch(() => {
+    showTrouble(true); // the next try may work
+    showState(stateOf(null));
+  });
+}
+refresh();
+setInterval(refresh, 1000);

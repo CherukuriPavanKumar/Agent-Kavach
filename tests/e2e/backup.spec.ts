@@ -44,7 +44,7 @@ test("export, delete the vault, and import again", async () => {
   for (const secret of ["shop", "priya", "S3cret"]) expect(text).not.toContain(secret);
 
   await kavach.ask({ do: "delete_vault" });
-  await expect(panel.getByRole("button", { name: "Create vault" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Create my vault" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Save a backup" })).toBeHidden();
   const form = await fillRestore(panel, backup.path, PASSPHRASE);
   await form.getByRole("button", { name: "Restore" }).click(); // there is no vault to lose, so no question
@@ -63,7 +63,7 @@ test("asks before it replaces a vault, and a failed import changes nothing", asy
   const panel = await kavach.openPanel();
   const backup = await saveBackup(panel);
   await kavach.ask({ do: "save_detail", detail: { kind: "NAME", values: ["Priya Sharma"] } }); // newer than the backup
-  await expect(panel.locator("#details")).toContainText("Priya Sharma");
+  await expect(panel.locator("#details")).toContainText("[MY_NAME]");
 
   const form = await fillRestore(panel, backup.path, "maple-tiger-ocean-violin-dusk");
   await form.getByRole("button", { name: "Restore" }).click();
@@ -74,17 +74,28 @@ test("asks before it replaces a vault, and a failed import changes nothing", asy
   await form.getByRole("button", { name: "Restore" }).click();
   await really.click();
   await expect(form.getByRole("alert")).toContainText("isn't a Kavach backup");
-  await expect(panel.locator("#details")).toContainText("Priya Sharma");
+  await expect(panel.locator("#details")).toContainText("[MY_NAME]");
 
   await fillRestore(panel, backup.path, PASSPHRASE);
   await form.getByRole("button", { name: "Restore" }).click();
-  await expect(panel.locator("#details")).toContainText("Priya Sharma"); // one press only asks
+  await expect(panel.locator("#details")).toContainText("[MY_NAME]"); // one press only asks
   await really.click();
   await expect(panel.locator("#unlock")).toBeVisible();
   await expect(panel.locator("#unlock").getByRole("alert")).toBeEmpty(); // it didn't lock by itself
   await kavach.unlock();
   await expect(panel.locator("#logins")).toContainText("shop");
   await expect(panel.locator("#details")).toBeEmpty();
+});
+
+test("after restoring over a vault that is locked, you also land where you unlock it", async () => {
+  const { backup } = await kavach.ask({ do: "export_vault" });
+  await kavach.ask({ do: "lock" });
+  const panel = await kavach.openPanel();
+  const form = await fillRestore(panel, { name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup!) }, PASSPHRASE);
+  await form.getByRole("button", { name: "Restore" }).click();
+  await form.getByRole("button", { name: "Really replace your vault?" }).click();
+  await expect(panel.locator("#unlock").getByText("Restored. Unlock it")).toBeVisible();
+  await expect(panel.locator("#unlock").getByLabel("Passphrase", { exact: true })).toBeFocused();
 });
 
 test("a double press doesn't answer the question it brings up", async () => {
@@ -105,7 +116,7 @@ test("a double press doesn't answer the question it brings up", async () => {
   await panel.keyboard.down("Enter"); // held down, so it repeats
   await panel.keyboard.up("Enter");
   await panel.waitForTimeout(1000);
-  await expect(panel.locator("#details")).toContainText("Newer Than Backup");
+  expect((await kavach.ask({ do: "entries" })).entries!.details[0]!.values).toEqual(["Newer Than Backup"]);
 
   await kavach.ask({ do: "lock" });
   await panel.getByText("Forgot your passphrase?").click();

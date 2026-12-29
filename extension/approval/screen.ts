@@ -9,8 +9,9 @@ export function screen({ card: text, heading, content, buttons, note }: Screen):
   title.tabIndex = -1; // a new question puts the focus here, so that it is on no button
   const body = element("div", "", title, ...content);
   body.className = "content";
-  const more = element("p", "Scroll down to read all of it");
-  more.className = "more"; // only on show while there is something below: see fit.ts
+  const more = element("p");
+  more.className = "more"; // fit.ts writes in it what is still out of view
+  more.ariaHidden = "true"; // a screen reader reads everything anyway
   const actions = element("div", "", more, ...buttons);
   actions.className = "actions";
   const foot = element("div", "", actions, quiet(note));

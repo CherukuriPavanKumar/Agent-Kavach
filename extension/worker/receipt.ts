@@ -5,7 +5,7 @@ import type { RefusalCode } from "../../shared/refusals.ts";
 import type { LoginPart } from "./fill-rules.ts";
 import type { LogEntry } from "./pass-log.ts";
 import type { EndedPass } from "./pass.ts";
-import { asClaim } from "./pass-terms.ts";
+import { asClaim, quoted } from "./pass-terms.ts";
 import type { Asked } from "./turn.ts";
 
 type Answered = Asked & {
@@ -192,7 +192,7 @@ export function endLine({ started, ended, endedBy }: Receipt): string {
 /** The copy you can save. */
 export function receiptText(receipt: Receipt): string {
   const parts = receiptParts(receipt).map(({ title, lines }) => [title, ...(lines.length > 0 ? lines.map(lineText) : ["None"]).map((line) => `- ${line}`)].join("\n"));
-  return [`Kavach receipt\n${endLine(receipt)}\nThe agent said it was for: “${receipt.goal}”`, ...parts].join("\n\n") + "\n";
+  return [`Kavach receipt\n${endLine(receipt)}\nThe agent said it was for: ${quoted(receipt.goal)}`, ...parts].join("\n\n") + "\n";
 }
 
 function lineText({ what, result, between }: ReceiptLine): string {
@@ -213,7 +213,7 @@ function answerLine({ kind, answer, from = [], to = [], site, button, times }: A
 
 /** The words come from a website, so they mustn't be able to end the quote or start a line of their own. */
 function quote(words: string): string {
-  return `“${asClaim(words)}”`;
+  return quoted(asClaim(words));
 }
 
 function place(site: string | null, before: string): string {

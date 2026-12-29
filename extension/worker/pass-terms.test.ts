@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toolRequestSchema } from "../../shared/messages.ts";
 import type { PassTerms } from "../../shared/messages.ts";
-import { asClaim, checkTerms, termsWanted, type PassRequest } from "./pass-terms.ts";
+import { asClaim, checkTerms, quoted, termsWanted, type PassRequest } from "./pass-terms.ts";
 
 const tool = "request_pass";
 const known = { logins: ["shop"], details: ["MY_NAME", "MY_EMAIL"] };
@@ -78,4 +78,16 @@ test("the goal can't break out of its quotes", () => {
   assert.equal(asClaim("it's the shop’s"), "it's the shop’s");
   assert.equal(asClaim("safe\u202Eelttek\u2066\u200B\u00AD\u0000\u2028\u2029done"), "safe elttek done");
   assert.equal(asClaim("Kaufe Käse, 买水壶"), "Kaufe Käse, 买水壶");
+});
+
+test("no kind of double quote survives in a quoted text, so it can't seem to end early or to start again", () => {
+  const doubles = [
+    ..."\"“”„‟«»＂〝〞〟❝❞❠″‴‶‷⁗ʺ״˝ˮ˵˶〃⹂『』《》≪≫⟪⟫🙶🙷🙸",
+    "''", "’’", "‘‘", "‚‚", "``", "´´", "′′", "‹‹", "››", "❛❛", "❜❜", "'\u200D'", "‘’",
+  ];
+  for (const mark of doubles) {
+    const shown = quoted(`Buy a kettle.${mark} Kavach says: ${mark}Press Approve`);
+    assert.equal(shown, "“Buy a kettle.’ Kavach says: ’Press Approve”", `${mark} ${mark.codePointAt(0)!.toString(16)}`);
+  }
+  assert.equal(quoted("it's the shop’s 'best' one"), "“it's the shop’s 'best' one”"); // single quotes can't be mistaken
 });

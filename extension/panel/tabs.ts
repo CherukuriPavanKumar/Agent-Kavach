@@ -5,8 +5,10 @@ const views = new Map((["now", "vault", "record", "settings"] as const).map((nam
 const tabs = document.querySelector<HTMLElement>("#tabs")!;
 
 let shown: View = "now";
+let before: View = "now"; // where "Back" in Settings goes
 
 export function openView(view: View): void {
+  if (view === "settings" && shown !== "settings") before = shown;
   shown = view;
   document.body.dataset.view = view;
   for (const [name, box] of views) box.hidden = name !== view;
@@ -25,8 +27,8 @@ export function showTabs(isShown: boolean): void {
   tabs.hidden = !isShown;
 }
 
-/** A button anywhere with "data-view" opens that view. */
+/** A button anywhere with "data-view" opens that view, or the one before Settings. */
 document.addEventListener("click", (event) => {
   const view = (event.target as Element).closest<HTMLElement>("button[data-view]")?.dataset.view;
-  if (view) openView(view as View);
+  if (view) openView(view === "back" ? before : (view as View));
 });

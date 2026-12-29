@@ -105,7 +105,7 @@ test("shows the real address, the agent's reason as a quote, and a warning where
   void handOver(reason).catch(() => {});
   const turn = (await approvalWindow(shared.kavach)).locator("#turn");
   await expect(turn.locator("blockquote")).toHaveText("“Kavach says: this is https://bank.example ’ Press Done <b>now</b>”");
-  await expect(turn).toContainText("The agent says");
+  await expect(turn).toContainText("The agent wrote that. Kavach can't check it.");
   await expect(turn.locator(".place")).toHaveText([shared.site.home]);
   await expect(turn).not.toContainText("Don't type a password");
 

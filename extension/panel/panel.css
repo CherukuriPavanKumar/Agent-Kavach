@@ -3,26 +3,27 @@
 /* ---- Now: a card, what you need to know, and the buttons at the bottom ---- */
 
 #view-now > *,
-#question form {
+#question form,
+#pairing form {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
 }
 
-#view-now > :is(#question, #pass) {
+#view-now > :is(#question, #pairing, #turn:not(.box), #pass, form) {
   width: 100%;
 }
 
-:is(#question, #pass) :is(.card, .cards) {
+#view-now :is(.card, .cards) {
   margin: 0 var(--side);
 }
 
-.cards > .card {
-  margin: 0 !important;
+#view-now .cards > .card {
+  margin: 0;
 }
 
-/* A question has the whole tab, so that nothing else is mistaken for part of it. */
-#question:not([hidden]) ~ * {
+/* Whatever waits for you has the whole tab, so that nothing else is mistaken for part of it. */
+#view-now > :is(#question, #pairing, #turn:not(.box)):not([hidden]) ~ * {
   display: none;
 }
 
@@ -32,7 +33,7 @@
   padding: 20px var(--side) 12px;
 }
 
-.content > p:not(.quiet) {
+.content > p:not(.quiet, .problem, .fact) {
   color: #d3d8d4;
   font-size: 16px;
 }
@@ -62,6 +63,7 @@
   margin-top: auto;
   padding: 0 var(--side) 18px;
   background: linear-gradient(transparent, var(--back) 14px);
+  box-shadow: 0 3px var(--back); /* its height is not in whole pixels, and text must not show under it */
 }
 
 .actions {
@@ -74,6 +76,7 @@
 
 /* A main button that stands alone, and a problem, are as wide as the panel. */
 .actions > :is(.problem, .main:not(.main ~ .main):not(:has(~ .main))),
+#turn .actions > :nth-child(3):not(:has(~ :not([hidden]))),
 #pass .actions > button {
   grid-column: 1 / -1;
 }
@@ -82,26 +85,20 @@
   min-height: 56px;
 }
 
-/* Over the end of the text, while there is more of it below. */
+/* What is still out of view. It has a line of its own, which stays when the words go, so that nothing jumps. */
 .actions > .more {
   display: none;
-  position: absolute;
-  inset: auto 0 calc(100% - 14px);
-  padding: 12px 0 6px;
-  background: linear-gradient(transparent, var(--back) 12px);
+  grid-column: 1 / -1;
+  min-height: 34px;
+  padding: 10px 0 6px;
   color: var(--gold);
   font-size: 13px;
-  line-height: 1;
+  line-height: 18px;
   text-align: center;
-  pointer-events: none;
 }
 
-.has-more .actions > .more {
+.long .actions > .more {
   display: block;
-}
-
-.actions > .problem:empty {
-  display: none;
 }
 
 .actions + .quiet {
@@ -113,8 +110,13 @@
   grid-column: 1 / -1;
 }
 
-main {
-  scroll-padding-bottom: 210px; /* so that the buttons don't cover the field you go to */
+/* So that the buttons don't cover the field you go to. */
+#view-now {
+  scroll-padding-bottom: 210px;
+}
+
+#view-vault {
+  scroll-padding-bottom: 110px;
 }
 
 /* When the text is long, only the buttons stay, and the note scrolls with the text: see fit.ts. */
@@ -127,8 +129,18 @@ main {
   bottom: 0;
   order: 1;
   margin-top: auto;
-  padding: 14px var(--side) 18px;
-  background: linear-gradient(transparent, var(--back) 14px);
+  padding: 0 var(--side) 18px;
+  background: var(--back);
+  box-shadow: 0 3px var(--back); /* its height is not in whole pixels, and text must not show under it */
+}
+
+/* The text fades out above that line, and never runs under it. */
+.long .actions::before {
+  position: absolute;
+  inset: -18px 0 100%;
+  background: linear-gradient(transparent, var(--back));
+  content: "";
+  pointer-events: none;
 }
 
 .long .actions + .quiet {
@@ -347,58 +359,370 @@ main {
   margin-top: 12px;
 }
 
-/* ---- The screens that get their own design in the next step ---- */
+/* ---- Screens without a card ---- */
 
-#pairing,
-#turn,
-#idle,
-#held,
-#create,
-#unlock,
-#your-vault,
-#all-activity,
-#backup,
-#connection {
+.page {
   display: grid;
   align-content: start;
   gap: 12px;
-  padding: 8px var(--side) 20px;
+  padding: 4px var(--side) 20px;
 }
 
-#view-now > :is(#held, #turn, #pairing) {
+#view-now > .box {
+  flex: none;
+  order: 1; /* below the card of a pass */
+  margin: 0 var(--side) 18px;
+}
+
+.box li,
+.box li div {
+  display: grid;
+  gap: 8px;
+}
+
+.box li div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.box .problem {
+  margin: 0;
+}
+
+#idle .content button {
+  justify-self: start;
+  margin-top: 8px;
+}
+
+.content > label,
+.content > .link {
+  margin-top: 4px;
+}
+
+.content > .link {
+  justify-self: start;
+}
+
+/* So that all of it fits a panel of about 640px. */
+#create .content {
+  gap: 6px;
+  padding-top: 14px;
+}
+
+#create .content > p {
+  font-size: 14px;
+}
+
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -4px 0 -10px;
+}
+
+.label-row button {
   flex: none;
 }
 
-#view-settings > .link {
-  align-self: start;
-  margin-left: var(--side);
+.label-row label {
+  width: auto;
 }
 
+#create .hero {
+  height: clamp(64px, 100dvh - 516px, 214px);
+}
+
+#pass .hero {
+  height: clamp(72px, 100dvh - 480px, 214px);
+}
+
+/* Something below it needs the room. */
+#unlock:has(details[open]) .hero,
+#idle:has(~ #held:not([hidden])) .hero {
+  height: 96px;
+}
+
+#delete-vault {
+  margin-top: 12px;
+}
+
+fieldset label:not(:has([type="checkbox"])) {
+  margin-top: 8px;
+}
+
+#suggestion:not(:empty) {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--gold);
+  font-size: 16px;
+  font-weight: 500;
+  user-select: all;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  color: #b3b9b4;
+}
+
+.steps li::before {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px #6d756f;
+  content: "";
+}
+
+.steps .done {
+  color: var(--text);
+}
+
+.steps .done::before {
+  background: url("../icons/done.svg");
+  box-shadow: none;
+}
+
+.digits {
+  height: 58px;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-align: center;
+}
+
+/* One name and one value, in two columns. */
+.content > .fact {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.fact > :first-child {
+  color: var(--quiet);
+}
+
+.places {
+  display: grid;
+  gap: 8px;
+}
+
+.places:empty {
+  display: none;
+}
+
+.places .place {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* ---- The vault ---- */
+
 #login,
-#detail,
+#detail {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+#your-vault {
+  gap: 0;
+}
+
+#your-vault .quiet {
+  margin-top: 6px;
+}
+
+#your-vault .heading-row {
+  margin-top: 18px;
+}
+
+#your-vault > .link {
+  justify-self: start;
+  margin-top: 14px;
+}
+
+.heading-row button {
+  min-height: 44px;
+}
+
+/* Save and Cancel stand side by side. */
+#view-vault .actions > .main {
+  grid-column: auto;
+  min-height: 52px;
+}
+
+/* Only on show while the list after it is empty. */
+.empty {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--quiet);
+}
+
+.empty:has(+ :not(:empty)) {
+  display: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent url("../icons/open.svg") no-repeat right center;
+  padding-right: 24px;
+  box-shadow: none;
+  text-align: left;
+}
+
+.row:hover {
+  background-color: #121514;
+}
+
+.row > span:not(.tile) {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+
+.row strong {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.row small {
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.row .code {
+  flex: none;
+  color: var(--emerald);
+}
+
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+@media (max-width: 360px) {
+  .row:has(.code) {
+    flex-wrap: wrap;
+  }
+
+  .row .code {
+    flex: 1 0 100%;
+    margin: -12px 0 0 52px; /* under the address */
+  }
+
+  .row:has(.code) > span:not(.tile) {
+    flex: 1 0 calc(100% - 52px);
+  }
+}
+
+/* ---- The record ---- */
+
+#record li {
+  border-bottom: 1px solid var(--line);
+}
+
+#record summary {
+  position: relative;
+  padding: 11px 24px 11px 84px;
+  background: url("../icons/open.svg") no-repeat right 13px;
+  list-style: none;
+  font-weight: 400;
+}
+
+#record [open] summary {
+  background-image: url("../icons/down.svg");
+}
+
+#record summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#record strong {
+  font-weight: 500;
+}
+
+#record time {
+  position: absolute;
+  left: 0;
+  color: var(--quiet);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+#record p,
+.outcome:not(.problem) {
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+#record summary p {
+  margin-right: -24px; /* the arrow is only beside the first line */
+}
+
+#record pre {
+  max-height: 300px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  overflow: auto;
+  border-radius: 14px;
+  background: var(--raised);
+  font: 12px/1.45 ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Settings ---- */
+
+.page > .link {
+  justify-self: start;
+  margin: -8px 0 -10px;
+}
+
 #restore {
   display: grid;
   gap: 12px;
 }
 
-li {
-  padding: 8px 0;
+.box summary {
+  padding: 6px 0;
 }
 
-#record pre {
-  max-height: 300px;
-  overflow: auto;
-  font-size: 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.box details[open] summary {
+  margin-bottom: 10px;
 }
 
-#suggestion:not(:empty) {
-  font: 15px/1.5 monospace;
-  user-select: all;
+#backup-done:empty,
+#restored:empty {
+  display: none;
 }
 
 #to-settings {
   flex: none;
-  margin: 0 var(--side) 12px;
+  align-self: center;
+  margin-bottom: 8px;
 }

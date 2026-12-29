@@ -167,7 +167,7 @@ test("you edit it before you approve", async () => {
   await openEdit(panel);
   await panel.getByLabel(shared.site.otherSite).uncheck();
   await panel.getByRole("group", { name: "Logins" }).getByLabel("shop").uncheck();
-  await panel.getByLabel("MY_EMAIL").uncheck();
+  await panel.locator("#question").getByLabel("MY_EMAIL").uncheck();
   await panel.getByLabel("Add a site").fill("https://maps.example/route?x=1");
   await panel.getByLabel("Minutes").fill("10");
   await panel.getByLabel("Send messages").check();
@@ -305,7 +305,7 @@ test("one more login during a pass asks only about that, even in a request for a
   await noWindow();
   const more = request({ goal: "Something else", sites: [home], details: ["MY_NAME"], forms: true, messages: true, minutes: 120 });
   const window = await approvalWindow(shared.kavach);
-  await expect(question(window)).toHaveText(/^Add to your passlogin “shop”not in the pass yetAdd this to the pass\?Login: shopScroll down to read all of itYesNoStop nowNo answer in 90 seconds counts as no\.$/);
+  await expect(question(window)).toHaveText(/^Add to your passlogin “shop”not in the pass yetAdd this to the pass\?Login: shopYesNoStop nowNo answer in 90 seconds counts as no\.$/);
   await press(window, "Yes");
   expect(await more).toEqual(approved({ ...terms(), sites: [home], details: ["MY_NAME"] })); // no forms, no messages, 30 minutes
   expect((await shared.kavach.ask({ do: "status" })).pass).toMatchObject({ goal: "Buy the blue kettle" });

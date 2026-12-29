@@ -81,9 +81,9 @@ test("the panel warns that codes beside passwords are weaker, and never shows th
   const panel = await shared.kavach.openPanel();
   const form = panel.getByRole("form", { name: "Login", exact: true });
   await openTab(panel, "Vault");
+  await expect(panel.locator("#logins li")).toContainText("One-time code");
+  await panel.locator("#logins li").getByRole("button").click();
   await expect(form).toContainText("convenient but weaker");
-  await expect(panel.locator("#logins li")).toContainText("One-time codes: ••••••");
-  await panel.locator("#logins").getByRole("button", { name: "Edit" }).click();
   await expect(form.getByLabel("Username")).toHaveValue("priya@example.com");
   expect(await panel.evaluate((key) => document.documentElement.outerHTML.includes(key), KEY)).toBe(false);
   expect(await form.getByLabel("Setup key for one-time codes").inputValue()).toBe("");
@@ -93,5 +93,5 @@ test("the panel warns that codes beside passwords are weaker, and never shows th
   await form.getByLabel("Setup key for one-time codes").fill("");
   await form.getByLabel("Remove the saved setup key").check();
   await form.getByRole("button", { name: "Save" }).click();
-  await expect(panel.locator("#logins li")).not.toContainText("One-time codes");
+  await expect(panel.locator("#logins li")).not.toContainText("One-time code");
 });

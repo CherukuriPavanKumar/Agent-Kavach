@@ -18,6 +18,7 @@
       </button>
     </header>
     <p id="announce" class="unseen" role="alert"></p>
+    <p id="trouble" role="status" hidden>Kavach isn't answering, so this may be out of date. It tries again every second.</p>
 
     <main id="view-now">
       <section id="question" hidden></section>
@@ -25,74 +26,111 @@
       <section id="turn" hidden></section>
       <section id="pass" hidden></section>
       <section id="idle" hidden>
-        <h2></h2>
-        <p></p>
+        <div data-shield="plain"></div>
+        <div class="content">
+          <h2></h2>
+          <p></p>
+          <button id="first-login" type="button" data-view="vault" hidden>Add your first login</button>
+        </div>
       </section>
-      <section id="held" hidden>
-        <h2>Your window</h2>
+      <section id="held" class="box" hidden>
+        <h3>Your window</h3>
         <p>
-          You opened this from a Kavach tab. The agent can't see or use it. Press "Done" when you have finished there and the
+          You opened this from a Kavach tab. The agent can't see or use it. Press “Done” when you have finished there and the
           agent may go on in it.
         </p>
         <ul></ul>
       </section>
 
       <form id="create" autocomplete="off" hidden>
-        <h2>Create your vault</h2>
-        <p>
-          The passphrase opens your vault. <strong>A forgotten passphrase can't be recovered</strong>, not even by
-          Kavach, so keep a copy somewhere safe.
-        </p>
-        <button id="suggest" type="button">Suggest one</button>
-        <output id="suggestion"></output>
-        <label>New passphrase <input name="passphrase" type="password" autocomplete="off" required /></label>
-        <label>Type it again <input name="again" type="password" autocomplete="off" required /></label>
-        <button>Create vault</button>
-        <p class="problem" role="alert"></p>
+        <div data-shield="gold"></div>
+        <div class="content">
+          <h2>Choose a passphrase</h2>
+          <p>
+            It opens your vault. If you forget it, <strong>it can't be recovered</strong>, not even by Kavach, so write it down
+            somewhere safe.
+          </p>
+          <div class="label-row">
+            <label for="new-passphrase">New passphrase, four or more random words</label>
+            <button id="suggest" type="button" class="link">Suggest one</button>
+          </div>
+          <input id="new-passphrase" name="passphrase" type="password" autocomplete="off" required />
+          <output id="suggestion"></output>
+          <label>Type it again <input name="again" type="password" autocomplete="off" required /></label>
+          <p class="problem" role="alert"></p>
+          <ul class="steps">
+            <li id="agent-step"></li>
+            <li>Add your first login</li>
+          </ul>
+        </div>
+        <div class="foot"><div class="actions"><button class="main">Create my vault</button></div></div>
       </form>
 
       <form id="unlock" autocomplete="off" hidden>
-        <h2>Your vault is locked</h2>
-        <p id="restored" role="status"></p>
-        <label>Passphrase <input name="passphrase" type="password" autocomplete="off" required /></label>
-        <button>Unlock</button>
-        <p class="problem" role="alert"></p>
-        <details>
-          <summary>Forgot your passphrase?</summary>
-          <p>It can't be recovered. You can delete this vault and make a new one. All its logins and details are lost.</p>
-          <button id="delete-vault" type="button">Delete this vault</button>
-        </details>
+        <div data-shield="gold"></div>
+        <div class="content">
+          <h2>Your vault is locked</h2>
+          <p id="restored" role="status"></p>
+          <label>Passphrase <input name="passphrase" type="password" autocomplete="off" required /></label>
+          <p class="problem" role="alert"></p>
+          <details>
+            <summary>Forgot your passphrase?</summary>
+            <p>It can't be recovered. You can delete this vault and make a new one. All its logins and details are lost.</p>
+            <button id="delete-vault" type="button">Delete this vault</button>
+          </details>
+        </div>
+        <div class="foot"><div class="actions"><button class="main">Unlock</button></div></div>
       </form>
     </main>
 
     <main id="view-vault" hidden>
-      <section id="your-vault">
+      <section id="your-vault" class="page">
         <h2>Vault</h2>
         <p class="quiet">The agent sees names and labels, never what's behind them.</p>
-        <h3>Logins</h3>
+        <p id="vault-problem" class="problem" role="alert"></p>
+        <div class="heading-row">
+          <h3>Logins</h3>
+          <button id="add-login" type="button" aria-label="Add a login">Add</button>
+        </div>
+        <p class="empty">No logins yet. Add one, and Kavach types it for the agent, which never sees the password.</p>
         <ul id="logins"></ul>
-        <form id="login" aria-label="Login" autocomplete="off">
-          <h4>Add a login</h4>
-          <label>Name <input name="name" placeholder="shop" required /></label>
+        <div class="heading-row">
+          <h3>My details</h3>
+          <button id="add-detail" type="button" aria-label="Add a detail">Add</button>
+        </div>
+        <p class="empty">No details yet. Add your name, email or phone, and Kavach hides them from the agent.</p>
+        <ul id="details"></ul>
+        <button type="button" class="link" data-view="settings">Settings and backup</button>
+      </section>
+
+      <form id="login" aria-label="Login" autocomplete="off" hidden>
+        <div class="page">
+          <h2>Add a login</h2>
+          <label>Name, which the agent sees <input name="name" placeholder="shop" required /></label>
           <label>Sites, one per line <textarea name="sites" rows="2" placeholder="https://shop.example" required></textarea></label>
           <label>Username <input name="username" autocomplete="off" /></label>
           <label>Password <input name="password" type="password" autocomplete="off" /></label>
           <label>Setup key for one-time codes, if you want <input name="code" type="password" autocomplete="off" /></label>
-          <p>
+          <label id="remove-code" hidden><input name="removeCode" type="checkbox" /> Remove the saved setup key</label>
+          <p class="quiet">
             This is the key that a site shows when you add it to an authenticator app. With it, Kavach types the site's codes.
             Keeping codes beside passwords is convenient but weaker: whoever opens your vault has both.
           </p>
-          <label id="remove-code" hidden><input name="removeCode" type="checkbox" /> Remove the saved setup key</label>
-          <button>Save</button>
-          <button type="reset">Clear</button>
-          <p class="problem" role="alert"></p>
-        </form>
+          <button id="delete-login" type="button" hidden>Delete this login</button>
+        </div>
+        <div class="foot">
+          <div class="actions">
+            <p class="problem" role="alert"></p>
+            <button class="main">Save</button>
+            <button type="reset">Cancel</button>
+          </div>
+        </div>
+      </form>
 
-        <h3>My details</h3>
-        <p>Kavach hides these from the agent. It sees only the label, such as [MY_EMAIL].</p>
-        <ul id="details"></ul>
-        <form id="detail" aria-label="Detail" autocomplete="off">
-          <h4>Add a detail</h4>
+      <form id="detail" aria-label="Detail" autocomplete="off" hidden>
+        <div class="page">
+          <h2>Add a detail</h2>
+          <p class="quiet">Kavach hides these from the agent. It sees only the label, such as [MY_EMAIL].</p>
           <label>
             Kind
             <select name="kind">
@@ -105,52 +143,60 @@
           </label>
           <label>
             Values: one per line, for different ways of writing the same thing
-            <textarea name="values" rows="2" required></textarea>
+            <textarea name="values" rows="4" required></textarea>
           </label>
-          <button>Save</button>
-          <button type="reset">Clear</button>
-          <p class="problem" role="alert"></p>
-        </form>
-        <button type="button" data-view="settings">Settings and backup</button>
-      </section>
+          <button id="delete-detail" type="button" hidden>Delete this detail</button>
+        </div>
+        <div class="foot">
+          <div class="actions">
+            <p class="problem" role="alert"></p>
+            <button class="main">Save</button>
+            <button type="reset">Cancel</button>
+          </div>
+        </div>
+      </form>
     </main>
 
     <main id="view-record" hidden>
       <section id="receipt" hidden></section>
-      <section id="all-activity">
+      <section class="page">
         <h2>Record</h2>
         <p class="quiet">What the agent asked for, newest first. Open one to see exactly what it was sent. Locking clears this.</p>
+        <p class="empty">Nothing yet. Whatever the agent asks for appears here.</p>
         <ol id="record" reversed></ol>
       </section>
     </main>
 
     <main id="view-settings" hidden>
-      <button type="button" class="link" data-view="now">Back</button>
-      <section id="backup">
-        <h2>Backup</h2>
-        <p>
-          Removing the extension deletes your vault. A backup is an encrypted file, and it opens only with the passphrase
-          your vault has now. Save a new one after you change something.
-        </p>
-        <button id="save-backup" type="button" hidden>Save a backup</button>
-        <p id="backup-done" role="status"></p>
-        <details>
-          <summary>Restore a backup</summary>
-          <form id="restore" aria-label="Restore a backup" autocomplete="off">
-            <label>Backup file <input name="file" type="file" accept=".json" required /></label>
-            <label>The backup's passphrase <input name="passphrase" type="password" autocomplete="off" required /></label>
-            <button>Restore</button>
-            <p class="problem" role="alert"></p>
-          </form>
-        </details>
-      </section>
+      <div class="page">
+        <button type="button" class="link" data-view="back">Back</button>
+        <h2>Settings</h2>
+        <section id="backup" class="box">
+          <h3>Backup</h3>
+          <p>
+            Removing the extension deletes your vault. A backup is an encrypted file, and it opens only with the passphrase
+            your vault has now. Save a new one after you change something.
+          </p>
+          <button id="save-backup" type="button" class="main" hidden>Save a backup</button>
+          <p id="backup-done" role="status"></p>
+          <details>
+            <summary>Restore a backup</summary>
+            <form id="restore" aria-label="Restore a backup" autocomplete="off">
+              <label>Backup file <input name="file" type="file" accept=".json" required /></label>
+              <label>The backup's passphrase <input name="passphrase" type="password" autocomplete="off" required /></label>
+              <button>Restore</button>
+              <p class="problem" role="alert"></p>
+            </form>
+          </details>
+        </section>
 
-      <section id="connection">
-        <h2>Connection</h2>
-        <p id="status">Checking…</p>
-        <p id="how-to-pair" hidden>Run Kavach's setup command in your own terminal, and keep this panel open.</p>
-        <button id="pair" type="button">Pair</button>
-      </section>
+        <section id="connection" class="box">
+          <h3>Connection</h3>
+          <p id="status">Checking…</p>
+          <p id="how-to-pair" class="quiet" hidden>Run Kavach's setup command in your own terminal, and keep this panel open.</p>
+          <button id="pair" type="button">Pair</button>
+        </section>
+      </div>
     </main>
 
     <button id="to-settings" type="button" class="link" data-view="settings" hidden>Settings and backup</button>

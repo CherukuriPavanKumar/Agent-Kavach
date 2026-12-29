@@ -1,13 +1,17 @@
 // Makes room for what you have to read. If a screen doesn't fit, the card gets smaller. If that isn't enough,
-// the note under the buttons scrolls with the text, and a line above the buttons says so while there is more to read.
+// the note under the buttons scrolls with the text, and a line above the buttons says what you haven't seen yet.
+import { belowText } from "./below.ts";
+
 const main = document.querySelector<HTMLElement>("#view-now")!;
 
 /** Call it once for a box with a card in it. */
 export function keepFitting(box: HTMLElement): void {
   const isLonger = () => main.scrollHeight > main.clientHeight + 1;
   const showCue = () => {
-    const isAtEnd = main.scrollTop + main.clientHeight >= main.scrollHeight - 24;
-    box.classList.toggle("has-more", isLonger() && !isAtEnd);
+    const cue = box.querySelector(".more");
+    if (!cue) return;
+    const text = box.classList.contains("long") ? whatIsBelow(box, box.querySelector(".actions")!.getBoundingClientRect().top) : "";
+    if (cue.textContent !== text) cue.textContent = text;
   };
   const measure = () => {
     box.classList.remove("tight", "long");
@@ -22,4 +26,16 @@ export function keepFitting(box: HTMLElement): void {
     const content = box.querySelector(".content");
     if (content) sizes.observe(content); // it measures at once, and again when you open "Edit"
   }).observe(box, { childList: true });
+}
+
+/** In words. Something that is only partly in view counts as not seen. */
+function whatIsBelow(box: HTMLElement, edge: number): string {
+  const seen: string[] = [];
+  const hidden: string[] = [];
+  for (const one of box.querySelectorAll<HTMLElement>("[data-kind], .content p, .claim, fieldset label, .foot > .quiet")) {
+    if (!one.checkVisibility()) continue;
+    const kind = one.dataset.kind ?? (one.localName === "label" ? "choice" : one.classList.contains("quiet") ? "note" : one.classList.contains("problem") ? "warning" : "text");
+    (one.getBoundingClientRect().bottom > edge + 1 ? hidden : seen).push(kind);
+  }
+  return belowText(seen, hidden);
 }

@@ -25,6 +25,23 @@
 
 * {
   box-sizing: border-box;
+  /* Letters keep their true width. Otherwise Chrome rounds each one to whole pixels on some screens, and spaces look uneven. */
+  text-rendering: geometricPrecision;
+}
+
+/* A web address stays on one line if it can. If not, it only breaks after a dot,
+   or inside one of its pieces if that is too long for a whole line. */
+.address {
+  display: inline-block;
+  max-width: 100%;
+  text-wrap: balance; /* so that no short end stands alone */
+  vertical-align: top;
+}
+
+.piece {
+  display: inline-block;
+  max-width: 100%;
+  word-break: break-all;
 }
 
 [hidden] {
@@ -63,7 +80,7 @@ body::after {
   background: radial-gradient(closest-side, rgb(38 190 132 / 0.3), rgb(38 190 132 / 0));
 }
 
-body[data-view="now"][data-state="asking"]::before,
+body[data-view="now"]:is([data-state="asking"], [data-vault="none"], [data-vault="locked"])::before,
 body[data-view="now"][data-state="working"]::after {
   opacity: 1;
 }
@@ -113,7 +130,7 @@ header h1 {
 /* A padlock beside the state, and in words in the vault, where there is room. */
 #lock {
   min-width: 44px;
-  margin-right: -13px;
+  margin-right: -12px;
   padding: 0 12px;
   background: transparent;
   box-shadow: none;
@@ -143,6 +160,25 @@ body:not([data-view="vault"]) #lock span,
 
 body[data-view="vault"] #lock svg {
   display: none;
+}
+
+/* The first-time screen begins with the shield, and there is nothing to say yet. */
+body[data-vault="none"][data-state="quiet"][data-view="now"] header {
+  display: none;
+}
+
+/* In the vault there is only room for the words that matter there. */
+body[data-view="vault"][data-state="quiet"] #state {
+  display: none;
+}
+
+#trouble {
+  flex: none;
+  margin: 0 var(--side) 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #2a1714;
+  color: var(--problem);
 }
 
 /* ---- Text ---- */
@@ -303,6 +339,33 @@ input[type="checkbox"] {
   accent-color: #e9d3a1;
 }
 
+input[type="file"] {
+  padding: 5px;
+  font-size: 13px;
+}
+
+input[type="file"]::file-selector-button {
+  min-height: 36px;
+  margin-right: 12px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #2d3330;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #8f9791;
+}
+
+select {
+  appearance: none;
+  background: var(--raised) url("../icons/down.svg") no-repeat right 14px center;
+}
+
 fieldset {
   min-width: 0;
   margin: 0;
@@ -321,6 +384,37 @@ summary {
   padding: 12px 0;
   font-weight: 500;
   cursor: pointer;
+}
+
+/* A quieter part of a screen, on a surface of its own. */
+.box {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.box button:not(.main) {
+  background: #1f2421;
+}
+
+.box input {
+  background: var(--back);
+}
+
+.box p {
+  color: #d3d8d4;
+}
+
+.box p.problem {
+  color: var(--problem);
+}
+
+/* It takes no room, but stays there, so that a screen reader notices when it gets words. */
+.problem:empty {
+  position: absolute;
 }
 
 /* The words of the agent or of a website. */
@@ -395,7 +489,7 @@ summary {
 
 .card-label {
   position: relative;
-  max-width: 55%;
+  max-width: 48%; /* so that it never reaches the shield */
   font-size: 13px;
   font-weight: 600;
   font-stretch: 118%;
@@ -441,6 +535,38 @@ summary {
 .shield g.light,
 .shield path.light {
   transform: translate(0.8px, 0.9px); /* the light edge of each engraved line */
+}
+
+/* The big shield above a screen without a card. It gives up its room first when the panel is low. */
+.hero {
+  flex: none;
+  height: clamp(72px, 100dvh - 440px, 214px);
+  margin-top: 14px;
+}
+
+.hero .shield {
+  position: static;
+  display: block;
+  height: 100%;
+  margin: 0 auto;
+}
+
+.hero.gold {
+  background: none;
+  box-shadow: none;
+}
+
+.hero.gold .edge {
+  stroke: #f6e5bd;
+}
+
+.hero.plain {
+  background: none;
+  box-shadow: none;
+}
+
+.hero.plain .body {
+  fill: var(--raised);
 }
 
 .gold {

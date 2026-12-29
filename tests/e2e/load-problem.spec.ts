@@ -116,7 +116,9 @@ test("a click or Enter that leads to a page that can't be loaded", async () => {
   await press(await approvalWindow(shared.kavach), "Yes");
   expect(await form).toEqual(refuse("site_unreachable"));
   const panel = await shared.kavach.openPanel();
-  await expect(panel.locator("#record > li").first()).toContainText("you said yes · site_unreachable");
+  const row = panel.locator("#record > li").first();
+  await expect(row.locator(".outcome")).toHaveText("site_unreachable");
+  await expect(row).toContainText("you said yes");
   expect(shared.agent.rawOutput()).not.toContain("abc123");
 });
 

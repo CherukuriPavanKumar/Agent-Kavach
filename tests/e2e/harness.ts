@@ -71,7 +71,7 @@ export async function startKavach({ pairNumberMs }: { pairNumberMs?: number } = 
     if (await create.isVisible()) {
       await create.fill(PASSPHRASE);
       await panel.getByLabel("Type it again").fill(PASSPHRASE);
-      await panel.getByRole("button", { name: "Create vault" }).click();
+      await panel.getByRole("button", { name: "Create my vault" }).click();
     } else {
       await locked.fill(PASSPHRASE);
       await panel.getByRole("button", { name: "Unlock" }).click();

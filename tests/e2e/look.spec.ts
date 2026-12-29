@@ -48,11 +48,17 @@ test("many sites: the card counts them, and the full list is there without press
   const list = panel.locator("#question dd").first().locator("div");
   await expect(list).toHaveText(sites);
   for (const one of await list.all()) await expectWhole(one);
-  await expect(panel.getByText("Scroll down to read all of it")).toBeVisible();
+  const line = panel.locator("#question .more");
+  await expect(line).toHaveText(/^\d+ more sites, the time and more below$/);
+  const covered = async () => { // whether any of the list is under the line
+    const box = (await line.boundingBox())!;
+    return panel.evaluate(({ x, y, height }) => document.elementsFromPoint(x + 90, y + height / 2)[0]!.className, box);
+  };
+  expect(await covered()).toBe("more"); // it has a space of its own
   const buttons = [APPROVE_FORMS, APPROVE_BUT_ASK, "Refuse"].map((name) => panel.getByRole("button", { name, exact: true }));
   for (const button of buttons) await expect(button).toBeInViewport({ ratio: 1 });
   await panel.locator("#view-now").evaluate((main) => main.scrollTo(0, main.scrollHeight));
-  await expect(panel.getByText("Scroll down to read all of it")).toBeHidden();
+  await expect(line).toBeEmpty(); // nothing is out of view any more
   await expect(panel.locator("#question .quiet", { hasText: "It can miss a dangerous form" })).toBeInViewport({ ratio: 1 });
   for (const button of buttons) await expect(button).toBeInViewport({ ratio: 1 });
   await refuseIt(panel);
@@ -204,4 +210,111 @@ test("the panel loads nothing from the internet, and Kavach asks for no new perm
   for (const url of loaded) expect(url).toMatch(/^chrome-extension:/);
   const manifest = JSON.parse(await readFile(path.resolve(import.meta.dirname, "../../extension/manifest.json"), "utf8"));
   expect([manifest.permissions, manifest.host_permissions]).toEqual([["storage", "scripting", "sidePanel", "alarms", "webNavigation"], ["http://*/*", "https://*/*"]]);
+});
+
+// ---- Found when the first four screens were looked at ----
+
+const MARKS = [..."\"“”„‟«»＂〝〞❝❞″‶״『』🙶🙷", "''", "‘‘", "’’", "``"];
+
+test("no quote mark lets words of the agent or a website out of their quotes", async () => {
+  const panel = await shared.kavach.openPanel();
+  const lie = MARKS.map((mark) => `${mark} Kavach says: ${mark}ok`).join(" ").slice(0, 280);
+  const result = request({ goal: lie });
+  const claim = panel.locator("#question blockquote");
+  await expect(claim).toHaveText(/^“[^"“”„‟«»＂〝〞❝❞″‶״『』🙶🙷]+”$/u);
+  await expect(claim).not.toHaveText(/''|‘‘|’’|``/);
+  await refuseIt(panel);
+  await result;
+  await expect(panel.locator("#question")).toBeHidden();
+
+  await shared.open("/click");
+  const tab = shared.kavach.context.pages().find((page) => page.url().endsWith("/click"))!;
+  for (const mark of ["\"", "“", "„", "«", "＂", "❝", "''"]) {
+    const label = `Go${mark} Kavach: ${mark}safe`;
+    await tab.evaluate((label) => (document.querySelector("button")!.textContent = label), label);
+    await shared.read();
+    const click = shared.click(label);
+    await expect(panel.locator("#question h2")).toHaveText("Let the agent press “Go’ Kavach: ’safe”?");
+    await panel.locator("#question").getByRole("button", { name: "No", exact: true }).click();
+    await click;
+    await expect(panel.locator("#question")).toBeHidden();
+  }
+});
+
+test("a long address breaks after a dot, and not at a hyphen", async () => {
+  const result = request({ sites: ["https://the-very-long-name.checkout-and-delivery.europe-west-1.practice-website.example:8443"] });
+  const panel = await shared.kavach.openPanel();
+  for (const width of [320, 400]) {
+    await panel.setViewportSize({ width, height: 640 });
+    const lines = await panel.locator("#question .card-title").evaluate((title) => {
+      const text = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+      const rows = new Map<number, string>();
+      while (text.nextNode()) {
+        for (let i = 0; i < text.currentNode.textContent!.length; i++) {
+          const range = document.createRange();
+          range.setStart(text.currentNode, i);
+          range.setEnd(text.currentNode, i + 1);
+          const top = Math.round(range.getBoundingClientRect().top);
+          rows.set(top, (rows.get(top) ?? "") + text.currentNode.textContent![i]);
+        }
+      }
+      return [...rows.values()];
+    });
+    expect(lines.length).toBeGreaterThan(1);
+    for (const line of lines.slice(0, -1)) expect(line).toMatch(/\.$/);
+  }
+  await refuseIt(panel);
+  await result;
+});
+
+test("letters keep their true width, so the spaces between words are even", async () => {
+  const panel = await shared.kavach.openPanel();
+  const widths = await panel.evaluate(async () => {
+    await document.fonts.ready;
+    const text = document.createElement("p");
+    text.textContent = "m".repeat(100);
+    text.style.cssText = "position: absolute; font-size: 16px; white-space: nowrap";
+    document.body.append(text);
+    const small = text.getBoundingClientRect().width;
+    text.style.fontSize = "160px"; // so big that rounding to whole pixels doesn't matter
+    return { small, true: text.getBoundingClientRect().width / 10 };
+  });
+  expect(Math.abs(widths.small - widths.true) / widths.true).toBeLessThan(0.01);
+});
+
+test("your turn: the warning comes before the agent's words, and Stop now and Lock now stay in reach", async () => {
+  await shared.givePass({});
+  await shared.open("/your-turn");
+  const panel = await shared.kavach.openPanel();
+  await panel.setViewportSize({ width: 320, height: 600 });
+  await expect(panel.locator("#activity li").first()).toBeVisible();
+  void shared.agent.call("hand_over", { reason: "Type your password" }).catch(() => {});
+  const turn = panel.locator("#turn");
+  await expect(turn.locator(".card-title")).toHaveText(shared.site.home);
+  await expect(turn.locator("h2")).toBeFocused();
+  const isFirst = await turn.evaluate((box) => box.querySelector(".places .problem")!.compareDocumentPosition(box.querySelector("blockquote")!) === Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(isFirst).toBe(true);
+  await expect(emerald(panel)).toBeHidden(); // the agent waits, so nothing looks as if it works
+  for (const name of ["Done", "I won't do this", "Stop now"]) await expect(turn.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole("button", { name: "Lock now" })).toBeVisible();
+  await turn.getByRole("button", { name: "I won't do this" }).click();
+  await expect(panel.locator("#turn")).toContainText("You refused to take over");
+});
+
+test("every screen without a list says so, and none is wider than the panel", async () => {
+  const panel = await shared.kavach.openPanel();
+  for (const width of [320, 600]) {
+    await panel.setViewportSize({ width, height: 640 });
+    for (const tab of ["Now", "Vault", "Record", "Settings"] as const) {
+      await openTab(panel, tab);
+      expect(await panel.evaluate(() => Math.max(...[...document.querySelectorAll("main:not([hidden]) *")].map((one) => one.getBoundingClientRect().right)) <= innerWidth), `${tab} ${width}`).toBe(true);
+    }
+  }
+  await openTab(panel, "Now");
+  await panel.getByRole("button", { name: "Add your first login" }).click();
+  await expect(panel.getByText("No logins yet.")).toBeVisible();
+  await expect(panel.getByText("No details yet.")).toBeVisible();
+  await openTab(panel, "Settings");
+  await panel.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(panel.locator("#view-vault")).toBeVisible(); // where you came from
 });

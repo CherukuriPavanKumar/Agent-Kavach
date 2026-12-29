@@ -8,6 +8,7 @@ import { activityList, showActivity } from "./activity.ts";
 import { act, timeToRead } from "./ask.ts";
 import { card, pouredCard, type CardText } from "./card.ts";
 import { claim, element, flowText } from "./element.ts";
+import { bigShield } from "./shield.ts";
 import type { State } from "./state.ts";
 
 const box = document.querySelector<HTMLElement>("#pass")!;
@@ -39,14 +40,13 @@ function describe(pass: Pass, state: State, isNew: boolean): HTMLElement[] {
   const row = element("div", "", element("h2", isWorking ? "Protected" : "Waiting"), button(mainButton("Stop now"), { do: "stop_pass" }));
   row.className = "heading-row";
   showActivity(pass.started);
-  const content = element("div", "", row, ...(isWorking ? [] : [element("p", whyWaiting(state))]), activityList, allowed(pass));
+  const content = element("div", "", row, ...(isWorking || state.words === "Not answering" ? [] : [element("p", whyWaiting(state))]), activityList, allowed(pass));
   content.className = "content";
   return [isWorking && isNew ? pouredCard(text, goldText) : card(text, isWorking ? "jade" : "plain"), content];
 }
 
 function whyWaiting({ words }: State): string {
   if (words === "Your turn" || words === "Needs your answer") return "The agent waits for you. The pass goes on until its time is up.";
-  if (words === "Not answering") return "Kavach isn't answering, so this may be out of date. It tries again every second.";
   return "No agent is connected now. The pass goes on until its time is up.";
 }
 
@@ -88,7 +88,7 @@ function describeEnd(hasReceipt: boolean): HTMLElement[] {
   actions.className = "actions";
   const foot = element("div", "", actions);
   foot.className = "foot";
-  return [content, foot];
+  return [bigShield("plain"), content, foot];
 }
 
 function button(made: HTMLButtonElement, request: PanelRequest): HTMLButtonElement {

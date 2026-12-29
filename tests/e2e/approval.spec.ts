@@ -33,7 +33,8 @@ test("a new question comes into view and to the keyboard, whichever tab you are 
   const heading = panel.locator("#question h2").first();
 
   await openTab(panel, "Vault");
-  await panel.getByRole("form", { name: "Login", exact: true }).getByLabel("Name", { exact: true }).fill("half");
+  await panel.getByRole("button", { name: "Add a login" }).click();
+  await panel.getByRole("form", { name: "Login", exact: true }).getByLabel("Name, which the agent sees").fill("half");
   const result = click("Delete account");
   await expect(heading).toHaveText("Let the agent press “Delete account”?");
   await expect(heading).toBeInViewport({ ratio: 1 });
@@ -47,7 +48,7 @@ test("a new question comes into view and to the keyboard, whichever tab you are 
   expect(await result).toEqual(refuse("declined"));
 
   await openTab(panel, "Vault");
-  await expect(panel.getByRole("form", { name: "Login", exact: true }).getByLabel("Name", { exact: true })).toHaveValue("half"); // still there
+  await expect(panel.getByRole("form", { name: "Login", exact: true }).getByLabel("Name, which the agent sees")).toHaveValue("half"); // still there
   await openTab(panel, "Record");
   const pass = shared.agent.call("request_pass", { goal: "Buy the blue kettle", sites: [shared.site.home] });
   await expect(heading).toHaveText("Allow this task?");

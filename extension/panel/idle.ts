@@ -5,9 +5,18 @@ import type { State } from "./state.ts";
 const box = document.querySelector<HTMLElement>("#idle")!;
 const title = box.querySelector("h2")!;
 const about = box.querySelector("p")!;
+const firstLogin = box.querySelector<HTMLElement>("#first-login")!;
 
-export function showIdle({ vault, pass, stopped, status, question, pairing, turn }: PanelAnswer, state: State): void {
+/** For when the worker hasn't answered yet, so there is nothing to show. */
+export function showSilent(): void {
+  box.hidden = false;
+  title.textContent = "Kavach isn't answering";
+  about.textContent = "It tries again every second. If this stays, reload Kavach on Chrome's extensions page.";
+}
+
+export function showIdle({ vault, pass, stopped, status, question, pairing, turn }: PanelAnswer, state: State, hasLogins: boolean): void {
   box.hidden = state.name === "asking" || vault !== "unlocked" || Boolean(pass || stopped || question || pairing || turn);
+  firstLogin.hidden = hasLogins;
   const isConnected = status === "connected";
   title.textContent = isConnected ? "No pass" : status === "waiting" ? "No agent connected" : "Not paired yet";
   about.textContent = isConnected

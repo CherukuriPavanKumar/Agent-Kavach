@@ -1,5 +1,5 @@
 // Groups of checkboxes, for what you can take out before you say yes.
-import { element } from "../panel/element.ts";
+import { element, textNodes } from "../panel/element.ts";
 
 /** The value is what is approved. The text beside it is for you. */
 export function checkbox(value: string, isOn: boolean, text: string): HTMLLabelElement {
@@ -7,7 +7,7 @@ export function checkbox(value: string, isOn: boolean, text: string): HTMLLabelE
   box.type = "checkbox";
   box.value = value;
   box.checked = isOn;
-  return element("label", "", box, document.createTextNode(` ${text}`));
+  return element("label", "", box, document.createTextNode(" "), element("span", "", ...textNodes(text)));
 }
 
 export function isTicked(label: HTMLLabelElement): boolean {

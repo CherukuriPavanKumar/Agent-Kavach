@@ -41,13 +41,19 @@ export function checkTerms(terms: PassTerms | undefined, wanted: PassTerms): Pas
 export function asClaim(text: string): string {
   return withoutQuotes(text)
     .replace(/(?:(?![\u200C\u200D])[\p{C}\p{Z}\s])+/gu, " ") // but Hindi, for example, needs these two invisible letters
-    .replace(/['’‘‛`´ʹʼ′‵＇](?:[\u200C\u200D]*['’‘‛`´ʹʼ′‵＇])+/g, "’") // two single quotes look like a double one
     .trim();
 }
 
-/** So that a text in quotes can't seem to end before it does. */
+/** So that a text in quotes can't seem to end before it does, or to start again. */
 export function withoutQuotes(text: string): string {
-  return text.replace(/["“”„‟«»＂〝〞〟❝❞❠″‴‶‷⁗ʺ״]/g, "’");
+  return text
+    .replace(/["“”„‟«»＂〝〞〟❝❞❠″‴‶‷⁗ʺ״˝ˮ˵˶〃⹂『』《》≪≫⟪⟫🙶🙷🙸]/gu, "’")
+    .replace(/['’‘‚‛`´ʹʼʻʽˋˊ′‵＇‹›❛❜❟](?:[\u200C\u200D]*['’‘‚‛`´ʹʼʻʽˋˊ′‵＇‹›❛❜❟])+/g, "’"); // two single quotes look like a double one
+}
+
+/** Words of an agent or a website, in quotes. Everything that shows such words goes through here. */
+export function quoted(words: string): string {
+  return `“${withoutQuotes(words)}”`;
 }
 
 export function isSameFlow(a: Flow, b: Flow): boolean {

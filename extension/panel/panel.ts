@@ -9,14 +9,15 @@ import { showTurn } from "../approval/turn.ts";
 import { clearBackup, onRestore } from "./backup.ts";
 import { noteEntries } from "./activity.ts";
 import { ask, onAnswer, onSecondPress, onSubmit, problemOf } from "./ask.ts";
-import { clearEntries, loadEntries } from "./entries.ts";
-import { showState } from "./header.ts";
+import { clearEntries, hasLogins, loadEntries } from "./entries.ts";
+import { showState, showTrouble } from "./header.ts";
 import { showHeld } from "./held.ts";
-import { showIdle } from "./idle.ts";
+import { showIdle, showSilent } from "./idle.ts";
 import { showPairing } from "./pairing.ts";
 import { showPass } from "./pass.ts";
 import { showReceipt } from "./receipt.ts";
 import { clearRecord, loadRecord } from "./record.ts";
+import { drawShields } from "./shield.ts";
 import { stateOf } from "./state.ts";
 import { openView, showTabs, viewNow } from "./tabs.ts";
 import { words } from "./words.ts";
@@ -32,6 +33,7 @@ const statusWords: Record<LinkStatus, string> = {
 const createForm = document.querySelector<HTMLFormElement>("#create")!;
 const suggestion = document.querySelector<HTMLElement>("#suggestion")!;
 const unlockForm = document.querySelector<HTMLFormElement>("#unlock")!;
+const agentStep = document.querySelector<HTMLElement>("#agent-step")!;
 const deleteVault = document.querySelector<HTMLButtonElement>("#delete-vault")!;
 const lockButton = document.querySelector<HTMLButtonElement>("#lock")!;
 const toSettings = document.querySelector<HTMLButtonElement>("#to-settings")!;
@@ -48,24 +50,27 @@ function show(answer: PanelAnswer): void {
   last = answer;
   const state = stateOf(answer);
   showState(state);
+  showTrouble(false);
   if (answer.vault !== screen) showScreen(answer.vault);
   // Whatever waits for you brings you to Now, once. A pass that ends brings you to its receipt,
   // unless you are busy in another tab or something still waits for you.
   const isNew = [answer.question?.id !== before?.question?.id && answer.question, answer.pairing?.id !== before?.pairing?.id && answer.pairing, answer.turn && !before?.turn];
   if (isNew.some(Boolean)) openView("now");
   else if (before?.pass && !answer.pass && answer.receipt && viewNow() === "now" && !answer.question && !answer.pairing && !answer.turn) openView("record");
-  showTabs(answer.vault === "unlocked" && !answer.question);
-  toSettings.hidden = answer.vault === "unlocked" || viewNow() === "settings";
+  showTabs(answer.vault === "unlocked" && !answer.question && !answer.pairing && !answer.turn);
+  toSettings.hidden = answer.vault === "unlocked" || answer.pairing !== undefined || viewNow() === "settings";
   lockButton.hidden = answer.vault !== "unlocked";
 
   showQuestion(answer.question, answer.pass !== undefined);
   showTurn(answer);
   showPass(answer, state);
-  showIdle(answer, state);
+  showIdle(answer, state, hasLogins());
   showReceipt(answer);
   showHeld(answer.held ?? []);
 
   statusText.textContent = statusWords[answer.status];
+  agentStep.className = answer.status === "connected" ? "done" : "";
+  agentStep.textContent = answer.status === "connected" ? "Agent connected" : "Connect an agent";
   howToPair.hidden = answer.status !== "not_paired" && answer.status !== "looking";
   pairButton.textContent = answer.status === "not_paired" ? "Pair" : "Pair again";
   showPairing(answer);
@@ -75,6 +80,7 @@ function showScreen(next: VaultState): void {
   const lockedByItself = screen === "unlocked" && next === "locked" && !lockPressed;
   lockPressed = false;
   screen = next;
+  document.body.dataset.vault = next;
   createForm.hidden = next !== "none";
   unlockForm.hidden = next !== "locked";
   if (next !== "unlocked") openView("now"); // where you create or unlock it
@@ -116,6 +122,8 @@ onRestore(async (request) => {
   lockPressed = true; // you will know why it is locked
   try {
     show(await ask(request));
+    openView("now"); // where you unlock it, also if it was locked before
+    unlockForm.querySelector("input")!.focus();
   } finally {
     lockPressed = false;
   }
@@ -151,10 +159,13 @@ async function refresh(request: PanelRequest): Promise<void> {
     statusText.textContent = (error as Error).message; // the next try may work
     const unsure = stateOf(null); // so nothing may look protected now
     showState(unsure);
+    showTrouble(last !== undefined);
     if (last) showPass(last, unsure);
+    else showSilent();
   }
 }
 
+drawShields();
 onAnswer(show);
 openView("now");
 void refresh({ do: "opened" });

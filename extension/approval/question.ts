@@ -2,9 +2,9 @@
 import type { OpenQuestion, Question } from "../worker/approvals.ts";
 import type { AskReason } from "../worker/click-rules.ts";
 import type { Spot } from "../worker/pass-rules.ts";
-import { asClaim } from "../worker/pass-terms.ts";
+import { asClaim, quoted } from "../worker/pass-terms.ts";
 import { act, ask } from "../panel/ask.ts";
-import { claim, element, siteName } from "../panel/element.ts";
+import { claim, element, fact, siteName } from "../panel/element.ts";
 import { announce } from "../panel/header.ts";
 import { keepFitting } from "./fit.ts";
 import { passForm } from "./pass-request.ts";
@@ -44,7 +44,7 @@ export function showQuestion(open: OpenQuestion | undefined, hasPass: boolean): 
   announce(open ? (open.question.kind === "pass" ? "Kavach needs your answer. An agent asks for a pass." : "Kavach needs your answer to a question.") : "");
   if (!open) return;
   box.scrollIntoView(); // you may have scrolled down
-  box.querySelector("h2")!.focus(); // so that the keyboard starts here, and on no button
+  box.querySelector("h2")!.focus({ preventScroll: true }); // so that the keyboard starts here, and on no button
 }
 
 function contentOf({ id, question }: OpenQuestion, hasPass: boolean): HTMLElement[] {
@@ -62,7 +62,7 @@ function contentOf({ id, question }: OpenQuestion, hasPass: boolean): HTMLElemen
         card: { label: "Question", title: question.values.map(({ label }) => `[${label}]`).join(", "), about: question.site },
         heading: "Let the agent type these here?",
         content: [
-          ...question.values.map(({ label, value }) => element("p", `[${label}]: ${value}`)),
+          ...question.values.map(({ label, value }) => fact(`[${label}]`, value)),
           element("p", `On ${question.site}`),
           quiet("This site hasn't had them from Kavach before. The agent sees only the names in brackets."),
         ],
@@ -76,12 +76,12 @@ function contentOf({ id, question }: OpenQuestion, hasPass: boolean): HTMLElemen
 function clickScreen(id: string, question: Extract<Question, { kind: "click" }>, hasPass: boolean): HTMLElement[] {
   // The label comes from the page, so it is always in quotes that it can't end, and never passes as Kavach's own words.
   const label = asClaim(question.label);
-  const quoted = `“${label}”`;
+  const inQuotes = quoted(label);
   const isShort = label !== "" && label.length <= SHORT_LABEL;
   const isClick = question.by === "click";
   return screen({
-    card: { label: "Question", title: isShort ? quoted : isClick ? "A button on this site" : "Enter on this site", about: question.site },
-    heading: !isClick ? "Let the agent press Enter here?" : isShort ? `Let the agent press ${quoted}?` : "Let the agent press this?",
+    card: { label: "Question", title: isShort ? inQuotes : isClick ? "A button on this site" : "Enter on this site", about: question.site },
+    heading: !isClick ? "Let the agent press Enter here?" : isShort ? `Let the agent press ${inQuotes}?` : "Let the agent press this?",
     content: [
       ...(isShort && isClick ? [] : [claim(label)]),
       element("p", `${reasons[question.why]}${hasPass ? " Your pass doesn't cover that, so it's your call." : ""}`),
@@ -104,9 +104,9 @@ function borderScreen(id: string, question: Extract<Question, { kind: "border" }
     content: [
       element("p", isLink ? "This link may have something in it that the agent wrote:" : "The agent wrote:"),
       ...texts.map(claim),
-      element("p", `It would go to: ${names(to)}`),
-      ...(copiedFrom.length > 0 ? [element("p", `Some of it is copied from: ${names(copiedFrom)}`)] : []),
-      ...(maybeFrom.length > 0 ? [element("p", `It may have something private from: ${names(maybeFrom)}`)] : []),
+      fact("It would go to", names(to)),
+      ...(copiedFrom.length > 0 ? [fact("Some of it is copied from", names(copiedFrom))] : []),
+      ...(maybeFrom.length > 0 ? [fact("It may have something private from", names(maybeFrom))] : []),
       ...(canAllow ? [quiet("“Allow for this pass” means that any text may go that way until the pass ends.")] : []),
     ],
     ...answers(id, hasPass, canAllow ? { forPass: "Allow for this pass" } : {}),
