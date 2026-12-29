@@ -69,6 +69,7 @@ const settingsOf = async (file: string) => JSON.parse(await readFile(file, "utf8
 const backupsIn = async (folder: string) => (await readdir(folder)).filter((name) => name.includes(".before-kavach-"));
 
 test("shows every change, asks once, and does what was shown", async (t) => {
+  if (!claude) return t.skip("Claude Code isn't installed here");
   const me = await person(t);
   me.answers.push("recommended");
   assert.equal(await install(me.terminal, me.computer), true);
@@ -113,6 +114,7 @@ test("the second time there is nothing to change", async (t) => {
 });
 
 test("undo after two runs gives back the user's own settings, and keeps the key and the extension", async (t) => {
+  if (!claude) return t.skip("Claude Code isn't installed here");
   const me = await person(t);
   await writeKey("the-key");
   me.answers.push("without", "sandbox");
@@ -203,6 +205,7 @@ test("a folder called Kavach that setup didn't make is left alone", async (t) =>
 });
 
 test("damaged settings stop setup before any change", async (t) => {
+  if (!claude) return t.skip("Claude Code isn't installed here");
   const me = await person(t);
   await writeFile(me.places.claudeSettings, "{ oops");
   await assert.rejects(install(me.terminal, me.computer), /isn't valid JSON/);
@@ -211,6 +214,7 @@ test("damaged settings stop setup before any change", async (t) => {
 });
 
 test("where there is no sandbox, it isn't offered, and the reason is said", async (t) => {
+  if (!claude) return t.skip("Claude Code isn't installed here");
   const me = await person(t, { sandboxProblem: "The reason." });
   me.answers.push("change nothing");
   await install(me.terminal, me.computer);

@@ -6,6 +6,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { isKeyPrivate, readKey, writeKey } from "./key-file.ts";
 
+/** What Windows itself says about the folder and the key, to explain a failure. */
+function whoMayUse(folder: string): string {
+  if (process.platform !== "win32") return "The key isn't private";
+  const tell = (name: string, ...words: string[]) => execFileSync(path.join(process.env.SystemRoot!, "System32", name), words, { encoding: "utf8" });
+  return [tell("whoami.exe", "/user"), tell("icacls.exe", folder), tell("icacls.exe", path.join(folder, "pairing.key"))].join("\n");
+}
+
 test("the key is kept in a file only you can read", async (t) => {
   const base = await mkdtemp(path.join(tmpdir(), "kavach key "));
   t.after(() => rm(base, { recursive: true }));
@@ -17,7 +24,7 @@ test("the key is kept in a file only you can read", async (t) => {
   await writeKey("first");
   await writeKey("second"); // pairing again replaces the key
   assert.equal(await readKey(), "second");
-  assert.equal(await isKeyPrivate(), true);
+  assert.equal(await isKeyPrivate(), true, whoMayUse(home));
 
   if (process.platform === "win32") {
     // Windows has no modes. "icacls" lists who may use a file: one line, for one account.

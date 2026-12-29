@@ -6,6 +6,8 @@ import { approvalPages, approvalWindow, shareKavach } from "./shared.ts";
 const shared = shareKavach();
 const { open, read, click, fill } = shared;
 
+test.afterEach(() => void delete process.env.PLAYWRIGHT_SKIP_NAVIGATION_CHECK); // one test sets it
+
 const PASSWORD = "S3cret!pass-word";
 const SECRET = "maroon-dolphin-7261";
 const done = { ok: true, tool: "hand_over", status: "done" };
@@ -261,6 +263,9 @@ test("it is noticed as you type: in a window that closes, a frame, a chat and si
   await open("/your-turn-places");
   const window = await yourTurn();
   const page = siteTab();
+  // Playwright sometimes takes the loading of the frame for that of the whole page, and then waits forever before a click.
+  // The page has loaded: Kavach opened it.
+  process.env.PLAYWRIGHT_SKIP_NAVIGATION_CHECK = "1";
   const opening = shared.kavach.context.waitForEvent("page");
   await page.getByRole("button", { name: "Open a window" }).click();
   const popUp = await opening;
