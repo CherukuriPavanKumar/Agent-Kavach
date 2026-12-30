@@ -148,7 +148,7 @@ section{scroll-margin-top:-56px;padding:clamp(84px,10vw,148px) 0 0}
 .gets p{color:var(--soft);margin-top:12px;max-width:46ch}
 .bit{font-size:16px;line-height:1.45}
 .field{border-radius:13px;box-shadow:inset 0 0 0 1px #59625c;padding:11px 18px 13px;background:var(--raised)}.field span{display:block;color:var(--quiet);font-size:14px}.field b{font-weight:500;letter-spacing:.16em;font-size:19px}
-.told{margin-top:16px;padding-left:18px;color:var(--soft)}.told code,.bit code{font:inherit;color:var(--text)}
+.told{margin-top:14px;color:var(--soft)}.told code,.bit code{font:inherit;color:var(--text)}
 .cross{display:grid;grid-template-columns:1fr 1fr;border-radius:15px;box-shadow:inset 0 0 0 1px var(--line);background:var(--raised);position:relative}
 .cross>div{padding:20px 20px 74px}.cross>div+div{border-left:1px dashed #59625c}.cross small{display:block;font-size:14px;color:var(--quiet);margin-bottom:6px}
 .asks{position:absolute;left:50%;bottom:16px;translate:-50%;white-space:nowrap;border-radius:10px;padding:8px 15px;font-size:15px;font-weight:600;color:#241a08;background:linear-gradient(122deg,#efd9a8,#d3b06c 55%,#e6cb90)}
@@ -158,7 +158,7 @@ section{scroll-margin-top:-56px;padding:clamp(84px,10vw,148px) 0 0}
 
 /* benchmark */
 .split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px clamp(40px,6vw,96px);align-items:start}
-.split .lead{margin-top:20px}
+.split .lead{margin-top:20px}@media(min-width:961px){.split>div:first-child{position:sticky;top:112px}}
 .nums{width:100%;table-layout:fixed;border-collapse:collapse}
 .nums th,.nums td{text-align:left;font-weight:400;padding:18px 20px 18px 0;border-bottom:1px solid var(--line);vertical-align:top}
 .nums thead th{color:var(--quiet);font-size:15px;padding-top:0}.nums thead th:first-child{width:38%}.nums tbody th{color:var(--soft);padding-top:23px;line-height:1.35}
@@ -170,19 +170,23 @@ section{scroll-margin-top:-56px;padding:clamp(84px,10vw,148px) 0 0}
 
 /* install */
 .cmd{border:1px solid var(--edge);border-radius:18px;background:#101312;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;padding:26px 26px 26px 30px}
-.cmd code{font-size:16.500px;line-height:1.7;overflow-wrap:anywhere;color:var(--text)}
-.cmd .btn{min-width:116px}@media(min-width:1240px){.cmd{position:relative;padding:30px}.cmd code{grid-column:1/-1;font-size:16px;line-height:2}.cmd code span{white-space:nowrap}.cmd .btn{position:absolute;right:16px;top:14px;min-height:42px}.cmd{padding-block:26px 26px}.cmd code{line-height:2.2}}
+.cmd code{font-size:16px;line-height:1.7;overflow-wrap:anywhere;color:var(--text)}
+.cmd .btn{min-width:116px}@media(min-width:1300px){.cmd code{font-size:15px;line-height:1.9}.cmd code span{white-space:nowrap}}
 .need{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px clamp(40px,6vw,96px);margin-top:44px}
 .need h3{font-size:18px;margin-bottom:12px}.need li,.need p{color:var(--soft)}.need ul li{padding:3px 0}
-.need ol{counter-reset:s;display:grid;grid-template-columns:1fr 1fr;gap:14px 36px}.need ol li{counter-increment:s;display:flex;gap:14px}.need ol li::before{content:counter(s);color:var(--quiet)}
+.need ol{counter-reset:s;display:grid;grid-template-columns:1fr 1fr;gap:14px 36px}.need ol li{counter-increment:s;display:flex;gap:14px}.need ol li::before{content:counter(s);color:var(--quiet);flex:none;width:.6em}
 
 .lims{border-top:1px solid var(--line)}.lims li{padding:22px 0;border-bottom:1px solid var(--line)}.lims b{font-weight:500;font-size:19px;letter-spacing:-.01em;display:block;margin-bottom:4px}.lims span{color:var(--soft)}
-.warn{margin-top:28px;font-size:18px;color:var(--text)}
+.warn{margin-top:30px;padding-top:28px;border-top:1px solid var(--edge);max-width:19em;font-size:clamp(21px,1.95vw,27px);font-weight:500;letter-spacing:-.015em;line-height:1.28;color:var(--text)}
+.after{margin-top:20px}
 
 .end{padding-top:clamp(110px,13vw,190px)}
 .end .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:40px;padding-bottom:clamp(80px,10vw,140px)}
 .end h2{font-size:clamp(34px,4.35vw,58px);line-height:1.06;max-width:13em}.end .acts{margin-top:34px}
-.end svg{height:clamp(220px,26vw,340px);fill:none}
+.crest{margin-right:-28px;height:clamp(250px,29vw,390px);aspect-ratio:200/212;perspective:1300px;filter:drop-shadow(0 26px 34px rgb(0 0 0/.75))}
+.crest>div{position:relative;width:100%;height:100%;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+.crest canvas{position:absolute;inset:0;width:100%;height:100%;display:block;clip-path:url(#crest)}
+.crest svg{position:absolute;inset:0;width:100%;height:100%;fill:none}.crest.gl svg .flat{display:none}
 .foot{border-top:1px solid var(--line);color:var(--quiet);font-size:15px}.foot .wrap{display:flex;flex-wrap:wrap;gap:6px 28px;padding-block:26px 34px;align-items:center}.foot p{margin-right:auto}.foot a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}.foot a:hover{color:#fff}
 
 @media(min-width:961px) and (max-height:760px){
@@ -195,13 +199,15 @@ section{scroll-margin-top:-56px;padding:clamp(84px,10vw,148px) 0 0}
 .hero .wrap{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:44px;gap:52px}
 .stage{--w:min(100%,460px)}.words .title{font-size:22px}
 .head,.split,.need,.gets>li{grid-template-columns:minmax(0,1fr)}.head .lead{justify-self:start}
-.end .wrap{grid-template-columns:minmax(0,1fr)}.end svg{display:none}}
+.end .wrap{grid-template-columns:minmax(0,1fr);gap:56px}.crest{height:260px;margin:0 0 0 -20px;justify-self:start;order:-1}}
 @media(max-width:720px){
 body{font-size:16px}.lead{font-size:17px}
 .steps{grid-template-columns:minmax(0,1fr);gap:56px}.steps li:nth-child(n){margin-top:0}
 .steps img{max-width:400px}
-.hero .btn{padding:0 17px}.hero .wrap{padding-top:32px;gap:36px}.hero .lead{margin:18px 0 24px}.hero .note{margin-top:18px}
+.hero .wrap{padding-top:32px;gap:36px}.hero .lead{margin:18px 0 24px}.hero .note{margin-top:18px}
+.turn{padding:18px;gap:12px}.turn b{font-size:17px}.turn i{padding:11px 17px}.cross{grid-template-columns:minmax(0,1fr)}.cross>div{padding:20px 20px 38px}.cross>div+div{border:0;border-top:1px dashed #59625c;padding:38px 20px 20px}.asks{bottom:auto;top:50%;translate:-50% -50%}
 .cmd{grid-template-columns:minmax(0,1fr);padding:22px}.cmd code{font-size:15px}
+.acts{gap:10px}.acts .btn{padding:0 17px}.foot{font-size:14px}.foot .wrap{gap:2px 20px;padding-block:22px 26px}.foot p{flex:0 0 100%;margin:0 0 4px}
 .need ol{grid-template-columns:minmax(0,1fr)}
 .nums td{font-size:19px;padding-right:12px}.nums tbody th{padding-top:18px;padding-right:12px;font-size:15px}
 .pick{--py:12px;--px:13px}.words .about{font-size:15px}.view h2{font-size:25px}.view .note{margin-top:3px}.slot{left:12px;right:12px}.paper{padding-inline:18px}.sums{gap:18px}}
@@ -305,7 +311,7 @@ body{font-size:16px}.lead{font-size:17px}
 
 <section id="install"><div class="wrap">
 <div class="head"><h2>Install Kavach</h2><p class="lead">Run this in your own terminal. Setup shows every change before it makes it, and asks first.</p></div>
-<div class="cmd"><code id="command">npx --yes --allow-remote=root <span>https://github.com/CherukuriPavanKumar/Agent-Kavach/releases/download/v2.1.0/agent-kavach-2.1.0.tgz</span> setup</code><button class="btn main" id="copy" type="button" aria-label="Copy the install command">Copy</button></div>
+<div class="cmd"><code id="command">npx --yes --allow-remote=root <span>https://github.com/<wbr>CherukuriPavanKumar/<wbr>Agent-Kavach/<wbr>releases/download/<wbr>v2.1.0/<wbr>agent-kavach-2.1.0.tgz</span> setup</code><button class="btn main" id="copy" type="button" aria-label="Copy the install command">Copy</button></div>
 <p id="copied" class="note" role="status" style="min-height:24px;margin-top:10px"></p>
 <div class="need" style="margin-top:20px"><div><h3>You need</h3><ul><li><a href="https://nodejs.org">Node.js</a> 22 or newer</li><li>Chrome 140 or newer, or Brave</li><li>Claude Code</li></ul></div>
 <div><h3>Setup guides you through 4 steps</h3><ol><li>Agree to the changes</li><li>Add Kavach to your browser</li><li>Connect, with 6 digits from your terminal</li><li>Choose a passphrase. It can't be recovered</li></ol></div></div>
@@ -323,7 +329,8 @@ body{font-size:16px}.lead{font-size:17px}
 </div></section>
 
 <div class="end"><div class="wrap"><div><h2>Hand your agent one task, and keep the rest to yourself.</h2><div class="acts"><a class="btn main" href="#install">Install Kavach</a><a class="btn" href="https://github.com/CherukuriPavanKumar/Agent-Kavach">View on GitHub</a></div></div>
-<svg viewBox="0 0 200 212" aria-hidden="true"><path d="M100 6l84 30v66c0 52-34 84-84 102C50 186 16 154 16 102V36z" fill="#121514"/><g clip-path="url(#sc)" stroke="#39423d" stroke-width=".6" data-ring="shield"></g><path d="M100 6l84 30v66c0 52-34 84-84 102C50 186 16 154 16 102V36z" stroke="#6b756f" stroke-width="1"/></svg></div></div>
+<div class="crest" aria-hidden="true"><div><canvas></canvas><svg viewBox="0 0 200 212"><clipPath id="crest" clipPathUnits="objectBoundingBox"><path transform="scale(.005 .004717)" d="M100 6l84 30v66c0 52-34 84-84 102C50 186 16 154 16 102V36z"/></clipPath><linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#aab3ad"/><stop offset=".5" stop-color="#4b544f"/><stop offset="1" stop-color="#2b312e"/></linearGradient>
+<g class="flat"><path d="M100 6l84 30v66c0 52-34 84-84 102C50 186 16 154 16 102V36z" fill="#1a1e1c"/><g clip-path="url(#sc)" stroke="#39423d" stroke-width=".6" data-ring="shield"></g></g><path d="M100 6l84 30v66c0 52-34 84-84 102C50 186 16 154 16 102V36z" stroke="url(#rim)" stroke-width=".9"/></svg></div></div></div></div>
 </main>
 <footer class="foot"><div class="wrap"><p>Kavach means armour.</p><a href="https://github.com/CherukuriPavanKumar/Agent-Kavach">GitHub</a><a href="https://github.com/CherukuriPavanKumar/Agent-Kavach/blob/main/SECURITY.md">Report a security problem</a><a href="https://github.com/CherukuriPavanKumar/Agent-Kavach/blob/main/LICENSE">MIT licence</a></div></footer>
 <script>{
@@ -337,14 +344,17 @@ $$('[data-ring]').forEach(g=>g.innerHTML=g.dataset.ring==='shield'?ring(30,112,4
 
 /* ---- The metal ---- */
 const stage=$('.stage'),pass=$('.pass'),canvas=$('.metal canvas');
-const GOLD=0,JADE=1,PLAIN=2;let from=GOLD,to=GOLD,wave=1,waveAt=0;
-const light={x:.3,y:.16,tx:.3,ty:.16};let draw=()=>{},frame=0,last=0;
+const GOLD=0,JADE=1,PLAIN=2;let waveAt=0;
+/* One piece of metal: where its light is, which metal it was and becomes, and how far the change is. */
+const piece=(kind,x,y)=>({x,y,tx:x,ty:y,from:kind,to:kind,wave:1,draw(){}});
+const light=piece(GOLD,.3,.16);let frame=0,last=0;
 const sweep={on:false,at:0};
 const OUT='M100 6l84 30v66c0 52-34 84-84 102C50 186 16 154 16 102V36z';
-function metal(){
+/* "whole" is for a shield that fills its canvas. On a card it is a part of it, at the top right. */
+function metal(canvas,box,m,mark,whole){
   const gl=canvas.getContext('webgl',{antialias:false,alpha:false,powerPreference:'low-power'});if(!gl)return;
   const vs='attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}';
-  const fs=`precision highp float;varying vec2 v;uniform sampler2D H;uniform vec2 R,L;uniform float A,B,P;
+  const fs=`precision highp float;varying vec2 v;uniform sampler2D H;uniform vec2 R,L;uniform float A,B,P,W;
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
@@ -365,11 +375,12 @@ void main(){vec2 u=vec2(v.x,1.-v.y);float as=R.x/R.y;vec2 q=vec2(u.x*as,u.y);vec
  float spot=exp(-pow(distance(q,l)*1.55,2.));
  vec2 c=min(u,1.-u)*vec2(as,1.);float rim=1.-smoothstep(0.,.020,min(c.x,c.y));
  vec3 ca=ramp(A,env+spot*.10),cb=ramp(B,env+spot*.10);vec3 col=mix(ca,cb,b);
- float m=mix(A,B,b);vec2 ld=normalize(l-q+vec2(.0001));float lit=-dot(n,ld);
+ float m=mix(A,B,b);vec2 ld=normalize(l-q+vec2(.0001));float lit=-dot(n,ld)*mix(1.,smoothstep(0.,.3,distance(q,l)),W);
  float dark=(m<.5)?.30:(m<1.5?.34:.24);
  col*=1.-cut*dark;col+=lit*((m<.5)?vec3(.34,.29,.18):(m<1.5?vec3(.22,.40,.32):vec3(.17,.19,.18)));
  col+=spot*((m<.5)?vec3(.030,.026,.016):(m<1.5?vec3(.018,.050,.038):vec3(.045)));
- col+=rim*((m<.5)?vec3(.10,.09,.06):vec3(.05,.07,.06));
+ col+=(1.-W)*rim*((m<.5)?vec3(.10,.09,.06):vec3(.05,.07,.06));
+ col+=W*spot*(vec3(.105,.118,.110)+lit*vec3(.16,.18,.17)+g*.10);
  col+=lip*((B<.5)?vec3(.45,.38,.22):(B<1.5?vec3(.28,.62,.46):vec3(.10)));
  col+=(h1(px.x*.37+px.y*91.7)-.5)*.008;
  gl_FragColor=vec4(col,1.);}`;
@@ -378,35 +389,51 @@ void main(){vec2 u=vec2(v.x,1.-v.y);float as=R.x/R.y;vec2 q=vec2(u.x*as,u.y);vec
   if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return;
   gl.useProgram(pr);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,'a');const a=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
-  const U=n=>gl.getUniformLocation(pr,n),u={R:U('R'),L:U('L'),A:U('A'),B:U('B'),P:U('P')};
+  const U=n=>gl.getUniformLocation(pr,n),u={R:U('R'),L:U('L'),A:U('A'),B:U('B'),P:U('P'),W:U('W')};
   const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
   for(const [k,x] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,x);
   const engrave=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,w,h);
-    const H=h*.59,k=H/212;x.translate(w-w*.045-200*k,h*.065);x.scale(k,k);const p=new Path2D(OUT);x.save();x.clip(p);x.strokeStyle='#fff';x.lineWidth=Math.max(.75,1.05/k);
-    for(let i=0;i<30;i++){x.beginPath();x.ellipse(100,98,112,40,Math.PI/30*i,0,7);x.stroke()}x.restore();x.strokeStyle='#fff';x.lineWidth=1.9;x.stroke(p);
+    const H=whole?h:h*.59,k=H/212;x.translate(whole?0:w-w*.045-200*k,whole?0:h*.065);x.scale(k,k);const p=new Path2D(OUT);x.save();x.clip(p);x.strokeStyle='#fff';x.lineWidth=Math.max(.75,1.05/k);
+    for(let i=0;i<30;i++){x.beginPath();x.ellipse(100,98,112,40,Math.PI/30*i,0,7);x.stroke()}x.restore();x.strokeStyle='#fff';x.lineWidth=whole?3.4:1.9;x.stroke(p);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c)};
-  const size=()=>{const d=Math.min(devicePixelRatio||1,2),w=Math.round(pass.offsetWidth*d),h=Math.round(pass.offsetHeight*d);if(!w||canvas.width===w&&canvas.height===h)return;canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);engrave(w,h);draw()};
-  draw=()=>{gl.uniform2f(u.R,canvas.width,canvas.height);gl.uniform2f(u.L,light.x,light.y);gl.uniform1f(u.A,from);gl.uniform1f(u.B,to);gl.uniform1f(u.P,wave);gl.drawArrays(gl.TRIANGLES,0,3)};
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();stage.classList.remove('gl');canvas.hidden=true;draw=()=>{}});
-  stage.classList.add('gl');const ro=new ResizeObserver(size);ro.observe(pass);size();
+  const size=()=>{const d=Math.min(devicePixelRatio||1,2),w=Math.round(box.offsetWidth*d),h=Math.round(box.offsetHeight*d);if(!w||canvas.width===w&&canvas.height===h)return;canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);engrave(w,h);m.draw()};
+  m.draw=()=>{gl.uniform2f(u.R,canvas.width,canvas.height);gl.uniform2f(u.L,m.x,m.y);gl.uniform1f(u.A,m.from);gl.uniform1f(u.B,m.to);gl.uniform1f(u.P,m.wave);gl.uniform1f(u.W,whole?1:0);gl.drawArrays(gl.TRIANGLES,0,3)};
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();mark.classList.remove('gl');canvas.hidden=true;m.draw=()=>{}});
+  mark.classList.add('gl');new ResizeObserver(size).observe(box);size();
 }
-metal();
+metal(canvas,pass,light,stage,false);
+/* Moves the light a step towards where it should be. Says whether there is more to do. */
+function ease(m,dt){const k=1-Math.exp(-dt*9);m.x+=(m.tx-m.x)*k;m.y+=(m.ty-m.y)*k;return Math.abs(m.tx-m.x)+Math.abs(m.ty-m.y)>.0012}
 /* Draws only while something moves, then stops. */
 function tick(now){
   const dt=Math.min(now-last,40)/1000;last=now;let busy=false;
   if(sweep.on){const t=(now-sweep.at)/1900;if(t<1){const k=1-Math.pow(1-t,3);light.tx=-.55+k*.85;light.x=light.tx;light.ty=light.y=.16;busy=true}else{sweep.on=false;light.tx=.3}}
-  const k=1-Math.exp(-dt*9);light.x+=(light.tx-light.x)*k;light.y+=(light.ty-light.y)*k;
-  if(Math.abs(light.tx-light.x)+Math.abs(light.ty-light.y)>.0012)busy=true;
-  if(wave<1){wave=Math.min(1,(now-waveAt)/1050);const e=wave;wave=e<1?e:1;busy=wave<1||busy;if(wave===1)from=to}
+  if(ease(light,dt))busy=true;
+  if(light.wave<1){light.wave=Math.min(1,(now-waveAt)/1050);if(light.wave<1)busy=true;else light.from=light.to}
   pass.style.setProperty('--ry',((light.x-.3)*9).toFixed(2)+'deg');pass.style.setProperty('--rx',((.16-light.y)*7).toFixed(2)+'deg');
-  draw();frame=busy?requestAnimationFrame(tick):0;
+  light.draw();frame=busy?requestAnimationFrame(tick):0;
 }
 const go=()=>{if(!frame){last=performance.now();frame=requestAnimationFrame(tick)}};
-function become(m){stage.dataset.m=['gold','jade','plain'][m];if(calm.matches){from=to=m;wave=1;draw();return}from=wave<1?to:from;to=m;wave=0;waveAt=performance.now();go()}
+function become(m){stage.dataset.m=['gold','jade','plain'][m];if(calm.matches){light.from=light.to=m;light.wave=1;light.draw();return}if(light.wave<1)light.from=light.to;light.to=m;light.wave=0;waveAt=performance.now();go()}
 const tilt=$('.tilt');
 tilt.addEventListener('pointermove',e=>{if(calm.matches||e.pointerType==='touch')return;const b=tilt.getBoundingClientRect();sweep.on=false;light.tx=(e.clientX-b.left)/b.width;light.ty=(e.clientY-b.top)/b.height;go()});
 tilt.addEventListener('pointerleave',()=>{light.tx=.3;light.ty=.16;go()});
 if(!calm.matches){sweep.on=true;sweep.at=performance.now()+250;light.x=light.tx=-.55;go()}
+
+/* ---- The shield at the end ---- */
+/* It draws only while its light moves and it is on the screen. The light follows the mouse, or on a touch screen the scrolling. */
+const crest=$('.crest'),plate=$('.crest>div'),closing=$('.end'),glow=piece(PLAIN,.3,.2);let crestFrame=0,crestLast=0,crestSeen=false,crestMade=false;
+function crestTick(now){
+  const dt=Math.min(now-crestLast,40)/1000;crestLast=now;const busy=ease(glow,dt);
+  plate.style.setProperty('--ry',((glow.x-.5)*11).toFixed(2)+'deg');plate.style.setProperty('--rx',((.5-glow.y)*8).toFixed(2)+'deg');
+  glow.draw();crestFrame=busy&&crestSeen?requestAnimationFrame(crestTick):0;
+}
+function shine(x,y){if(calm.matches)return;glow.tx=Math.min(1.3,Math.max(-.6,x));glow.ty=Math.min(1.2,Math.max(-.3,y));if(crestSeen&&!crestFrame){crestLast=performance.now();crestFrame=requestAnimationFrame(crestTick)}}
+new IntersectionObserver(([e],o)=>{if(!e.isIntersecting||crestMade)return;crestMade=true;o.disconnect();metal($('.crest canvas'),plate,glow,crest,true)},{rootMargin:'500px'}).observe(crest);
+new IntersectionObserver(([e])=>{crestSeen=e.isIntersecting;if(crestSeen)shine(glow.tx,glow.ty)}).observe(crest);
+closing.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const b=crest.getBoundingClientRect();shine((e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height)});
+closing.addEventListener('pointerleave',()=>shine(.3,.2));
+if(matchMedia('(hover: none)').matches)addEventListener('scroll',()=>{if(crestSeen){const b=crest.getBoundingClientRect();shine(1.2-1.4*(b.top+b.height/2)/innerHeight,.2)}},{passive:true});
 
 /* ---- The demo ---- */
 const label=$('.label'),title=$('.title'),about=$('.about'),status=$('#status'),log=$('.log');
